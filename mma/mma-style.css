@@ -376,3 +376,109 @@
   font-size: 0.78rem;
   font-weight: 700;
 }
+
+
+/* === v97: Urgent High-Contrast Dark Commentary Override (blocks global .hit light-mint bleed) === */
+#tab-mma-gym .mma-logbox,
+#tab-mma-gym #mma-live-log {
+  background: #0b1120 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  border-radius: 10px !important;
+  padding: 12px 13px !important;
+  height: 320px !important;
+  overflow-y: auto !important;
+  color: #f1f5f9 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", ui-monospace, monospace !important;
+  font-size: 0.84rem !important;
+  line-height: 1.72 !important;
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.55) !important;
+}
+#tab-mma-gym .mma-log-line,
+#tab-mma-gym .mma-logbox > div {
+  background: #111827 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 7px !important;
+  padding: 8px 11px !important;
+  margin: 0 0 7px 0 !important;
+  font-weight: 500 !important;
+  word-break: keep-all !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28) !important;
+}
+#tab-mma-gym .mma-log-line.hit {
+  background: #111827 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-left: 3px solid #38bdf8 !important;
+  font-weight: 500 !important;
+}
+#tab-mma-gym .mma-log-line.round,
+#tab-mma-gym .mma-log-line.head {
+  background: #1e293b !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+  border-left: 3px solid #fbbf24 !important;
+  font-weight: 800 !important;
+  margin-top: 10px !important;
+}
+#tab-mma-gym .mma-log-line.corner {
+  background: #162033 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(56, 189, 248, 0.32) !important;
+  border-left: 3px solid #38bdf8 !important;
+}
+#tab-mma-gym .mma-log-line.sig {
+  background: #172033 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(251, 191, 36, 0.38) !important;
+  border-left: 3px solid #fbbf24 !important;
+  font-weight: 700 !important;
+}
+#tab-mma-gym .mma-log-line.sub {
+  background: #13221f !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(74, 222, 128, 0.36) !important;
+  border-left: 3px solid #4ade80 !important;
+  font-weight: 600 !important;
+}
+#tab-mma-gym .mma-log-line.finish {
+  background: #231620 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(248, 113, 113, 0.5) !important;
+  border-left: 4px solid #f87171 !important;
+  font-weight: 800 !important;
+}
+#tab-mma-gym .mma-log-line.result {
+  background: #102420 !important;
+  color: #4ade80 !important;
+  border: 1px solid rgba(74, 222, 128, 0.5) !important;
+  border-left: 4px solid #4ade80 !important;
+  font-weight: 800 !important;
+  margin-top: 8px !important;
+}
+#tab-mma-gym .mma-log-line .log-ts {
+  color: #94a3b8 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-weight: 700 !important;
+  margin-right: 4px;
+}
+#tab-mma-gym .mma-log-line .log-corner-a {
+  color: #38bdf8 !important;
+  font-weight: 800 !important;
+}
+#tab-mma-gym .mma-log-line .log-corner-b {
+  color: #f87171 !important;
+  font-weight: 800 !important;
+}
+#tab-mma-gym .mma-log-line .log-hl-ko {
+  color: #fbbf24 !important;
+  font-weight: 800 !important;
+}
+#tab-mma-gym .mma-log-line .log-hl-sub {
+  color: #4ade80 !important;
+  font-weight: 800 !important;
+}
+#tab-mma-gym .mma-log-meta {
+  color: #94a3b8 !important;
+  font-weight: 600 !important;
+}

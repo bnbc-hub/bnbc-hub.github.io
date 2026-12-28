@@ -248,12 +248,12 @@
     MN: { skins: [2,3,4], hairs: ["BUZZ","BALD","SHORT","LONG_BUN","FADE"], hairCols: [0,0,1], beards: ["NONE","STUBBLE","MUSTACHE","FULL"], shorts: ["#0284c7","#dc2626","#1e3a8a","#f59e0b"], accents: ["#facc15","#ef4444","#ffffff"], tatProb: 0.20 },
     RU: { skins: [0,1,2,3], hairs: ["BUZZ","FADE","SHORT","BALD","PAPAKHA"], hairCols: [0,1,2,3,5], beards: ["FULL","FULL","STUBBLE","GOATEE","NONE"], shorts: ["#f8fafc","#1d4ed8","#dc2626","#3f4d36","#111827"], accents: ["#dc2626","#3b82f6","#f8fafc"], tatProb: 0.30 },
     GE: { skins: [1,2,3,4], hairs: ["CURLY","FADE","BUZZ","SHORT","PAPAKHA"], hairCols: [0,0,1,1,2], beards: ["FULL","FULL","GOATEE","STUBBLE"], shorts: ["#f8fafc","#b91c1c","#111827","#f59e0b"], accents: ["#dc2626","#facc15","#e5e7eb"], tatProb: 0.26 },
-    BR: { skins: [2,3,4,5,6,7], hairs: ["BALD","FADE","BUZZ","AFRO","CURLY","LONG_BUN","SHORT"], hairCols: [0,0,1,2,3], beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"], shorts: ["#16a34a","#eab308","#111827","#3f4d36","#0284c7"], accents: ["#facc15","#22c55e","#ffffff"], tatProb: 0.58 },
+    BR: { skins: [2,3,4,5,6,7], hairs: ["BALD","FADE","BUZZ","AFRO","CURLY","LONG_BUN","SHORT"], hairCols: [0,0,1,2,3], beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"], shorts: ["#16a34a","#eab308","#111827","#3f4d36","#0284c7"], accents: ["#facc15","#22c55e","#ffffff"], tatProb: 0.58 },
     PT: { skins: [1,2,3,4], hairs: ["FADE","SHORT","TWOBLOCK","CURLY","BUZZ"], hairCols: [0,1,1,2], beards: ["STUBBLE","FULL","GOATEE","NONE","MUSTACHE"], shorts: ["#b91c1c","#15803d","#111827","#f59e0b"], accents: ["#facc15","#22c55e","#ffffff"], tatProb: 0.40 },
-    US: { skins: [0,1,2,3,4,5,6,7], hairs: ["FADE","BUZZ","BALD","AFRO","CURLY","SPIKY","SHORT","LONG_BUN","TWOBLOCK"], hairCols: [0,1,2,3,4,5], beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"], shorts: ["#1e3a8a","#dc2626","#f8fafc","#3f4d36","#111827","#b45309"], accents: ["#ef4444","#3b82f6","#facc15"], tatProb: 0.62 },
-    CA: { skins: [0,1,2,3,4,5,6], hairs: ["FADE","SHORT","CURLY","BUZZ","BALD","SPIKY","LONG_BUN"], hairCols: [0,1,2,3,4], beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"], shorts: ["#dc2626","#f8fafc","#111827","#3f4d36"], accents: ["#ef4444","#ffffff","#f59e0b"], tatProb: 0.48 },
-    GB: { skins: [0,1,2,5,6,7], hairs: ["FADE","BUZZ","BALD","SHORT","TWOBLOCK","CURLY","AFRO"], hairCols: [0,1,2,3,4,5], beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"], shorts: ["#1d4ed8","#dc2626","#f8fafc","#111827"], accents: ["#ef4444","#f8fafc","#3b82f6"], tatProb: 0.50 },
-    FR: { skins: [0,1,2,4,5,6,7], hairs: ["AFRO","CURLY","FADE","BUZZ","BALD","SHORT"], hairCols: [0,0,1,2,3], beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"], shorts: ["#1d4ed8","#f8fafc","#dc2626","#111827"], accents: ["#ef4444","#ffffff","#3b82f6"], tatProb: 0.42 },
+    US: { skins: [0,1,2,3,4,5,6,7], hairs: ["FADE","BUZZ","BALD","AFRO","CURLY","SPIKY","SHORT","LONG_BUN","TWOBLOCK"], hairCols: [0,1,2,3,4,5], beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"], shorts: ["#1e3a8a","#dc2626","#f8fafc","#3f4d36","#111827","#b45309"], accents: ["#ef4444","#3b82f6","#facc15"], tatProb: 0.62 },
+    CA: { skins: [0,1,2,3,4,5,6], hairs: ["FADE","SHORT","CURLY","BUZZ","BALD","SPIKY","LONG_BUN"], hairCols: [0,1,2,3,4], beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"], shorts: ["#dc2626","#f8fafc","#111827","#3f4d36"], accents: ["#ef4444","#ffffff","#f59e0b"], tatProb: 0.48 },
+    GB: { skins: [0,1,2,5,6,7], hairs: ["FADE","BUZZ","BALD","SHORT","TWOBLOCK","CURLY","AFRO"], hairCols: [0,1,2,3,4,5], beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"], shorts: ["#1d4ed8","#dc2626","#f8fafc","#111827"], accents: ["#ef4444","#f8fafc","#3b82f6"], tatProb: 0.50 },
+    FR: { skins: [0,1,2,4,5,6,7], hairs: ["AFRO","CURLY","FADE","BUZZ","BALD","SHORT"], hairCols: [0,0,1,2,3], beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"], shorts: ["#1d4ed8","#f8fafc","#dc2626","#111827"], accents: ["#ef4444","#ffffff","#3b82f6"], tatProb: 0.42 },
     AU: { skins: [0,1,2,3,4,5], hairs: ["FADE","LONG_BUN","SPIKY","BUZZ","BALD","CURLY","SHORT"], hairCols: [1,2,3,4,0], beards: ["STUBBLE","FULL","MUSTACHE","NONE","GOATEE"], shorts: ["#15803d","#eab308","#1e3a8a","#111827","#3f4d36"], accents: ["#facc15","#22c55e","#ffffff"], tatProb: 0.65 }
   };
 
@@ -267,9 +267,9 @@
     const cc = String(f.countryCode || "").toUpperCase();
     const prof = COUNTRY_PROFILES_V96[cc] || {
       skins: [0,1,2,3,4,5,6,7],
-      hairs: ["BALD","BUZZ","FADE","TWOBLOCK","SHORT","CURLY","AFRO","SPIKY","LONG_BUN"],
+      hairs: ["BALD","BUZZ","FADE","CROP","SLICKBACK","TWOBLOCK","SHORT","CURLY","AFRO","SPIKY","LONG_BUN"],
       hairCols: [0,1,2,3,4,5],
-      beards: ["NONE","STUBBLE","FULL","GOATEE","MUSTACHE"],
+      beards: ["NONE","STUBBLE","FULL","GOATEE","CHINSTRAP","MUSTACHE"],
       shorts: [f.countryColor || (side === "B" ? "#dc2626" : "#2563eb"), "#111827", "#f8fafc", "#16a34a", "#f59e0b"],
       accents: [side === "B" ? "#f59e0b" : "#2ee5b5", "#ffffff"],
       tatProb: 0.40
@@ -377,13 +377,20 @@
       return { actionType: "ELBOW", zone: "안면", pos: "근거리 타격전", callout: "ELBOW!" };
     }
     if (cat === "KNEE" || /니킥|플라잉 니|니 /.test(nm)) {
+      if (/플라잉/.test(nm)) return { actionType: "FLYING_KNEE", zone: "안면", pos: "플라잉 니 공방", callout: "FLYING KNEE!" };
       return { actionType: "KNEE", zone: zone === "하체" ? "바디" : zone, pos: "근거리 타격전", callout: "KNEE!" };
+    }
+    if (/스피닝 백피스트|백피스트/.test(nm)) {
+      return { actionType: "SPIN_BACKFIST", zone: "안면", pos: "회전 타격전", callout: "BACKFIST!" };
     }
     if (cat === "KICK" || /킥/.test(nm)) {
       if (/하이|헤드|스피닝|힐|스위치/.test(nm) && zone !== "하체") {
         return { actionType: "HIGH_KICK", zone: "안면", pos: "스탠딩 킥 공방", callout: "HIGH KICK!" };
       }
-      return { actionType: "LOW_KICK", zone: zone === "안면" ? "하체" : zone, pos: "스탠딩 킥 공방", callout: "KICK!" };
+      if (/미들|바디|리버|프론트|티프/.test(nm) || zone === "바디") {
+        return { actionType: "MIDDLE_KICK", zone: "바디", pos: "스탠딩 킥 공방", callout: "BODY KICK!" };
+      }
+      return { actionType: "LOW_KICK", zone: zone === "안면" ? "하체" : zone, pos: "스탠딩 킥 공방", callout: "LOW KICK!" };
     }
     if (/어퍼/.test(nm)) return { actionType: "UPPERCUT", zone: "턱", pos: "근거리 타격전", callout: "UPPERCUT!" };
     if (/훅|오버핸드|스윙/.test(nm)) return { actionType: "HOOK", zone, pos: "스탠딩 타격전", callout: "HOOK!" };
@@ -409,6 +416,100 @@
       }
     }
     return equipped.length ? equipped : db;
+  }
+
+
+  // === v97: 한국어 조사 자동 판별 헬퍼 (받침 유무 기반 이/가, 을/를, 은/는, 으로/로) ===
+  function hasBatchimV97(word) {
+    const clean = String(word || "")
+      .replace(/\([^)]*\)/g, "")
+      .replace(/['"`"''\[\]{}!?.…·,~\s]+$/g, "")
+      .trim();
+    if (!clean) return false;
+    const ch = clean.charCodeAt(clean.length - 1);
+    if (ch >= 0xAC00 && ch <= 0xD7A3) {
+      return ((ch - 0xAC00) % 28) !== 0;
+    }
+    const last = clean[clean.length - 1];
+    // 영문/숫자 간이 받침 판별
+    if ("013678".includes(last)) return true;
+    return false;
+  }
+  function josaV97(word, type) {
+    const w = String(word || "");
+    const b = hasBatchimV97(w);
+    if (type === "이/가") return b ? "이" : "가";
+    if (type === "을/를") return b ? "을" : "를";
+    if (type === "은/는") return b ? "은" : "는";
+    if (type === "으로/로") return b ? "으로" : "로";
+    return "";
+  }
+  function escapeHtmlV97(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  const REACT_BY_ZONE_V97 = {
+    "안면": [
+      "상대 고개가 뒤로 젖혀지며 관중석이 술렁입니다!",
+      "안면에 붉은 자국이 올라오며 데미지가 누적됩니다.",
+      "시야가 흔들린 듯 가드를 바짝 올려 재정비합니다.",
+      "턱을 당긴 채 한 걸음 물러나 호흡을 고릅니다."
+    ],
+    "턱": [
+      "턱 끝에 충격이 실리며 다리가 살짝 휘청입니다!",
+      "고개가 크게 돌아가며 관중석에서 탄성이 터져 나옵니다!",
+      "즉시 클린치를 노리며 위기를 모면하려 합니다.",
+      "코너에서 '턱 붙여! 손 올려!'라는 다급한 지시가 들립니다."
+    ],
+    "바디": [
+      "복부에 묵직한 충격이 꽂히며 호흡이 크게 흔들립니다!",
+      "가드가 자연스럽게 내려가며 스텝이 둔해지고 있습니다.",
+      "옆구리를 감싸듯 움츠렸다가 빠르게 거리를 벌립니다.",
+      "바디 데미지가 쌓이며 페이스가 조금씩 느려집니다."
+    ],
+    "몸통": [
+      "몸통 압박이 거세지며 케이지 벽면으로 밀려납니다.",
+      "허리 힘이 빠지지 않도록 버티며 언더훅을 다시 파고듭니다.",
+      "거친 숨소리와 함께 균형을 잡기 위해 발을 넓게 디딥니다."
+    ],
+    "하체": [
+      "앞다리 스텝이 반 박자 무거워지며 중심이 흔들립니다!",
+      "종아리·허벅지에 충격을 입고 자세를 급히 바꿉니다.",
+      "하체에 붉은 멍이 올라오며 디딤발이 조금씩 느려집니다.",
+      "코너에서 '다리 체크해! 스텝 밟아!'라는 외침이 울립니다."
+    ],
+    "다리": [
+      "앞다리 스텝이 무거워지며 중심이 흔들립니다!",
+      "다리에 묵직한 충격이 쌓이며 자세를 고쳐 잡습니다.",
+      "디딤발 움직임이 둔해지며 거리 조절이 흔들립니다."
+    ],
+    "목": [
+      "목 압박이 점점 깊어지며 빠져나올 각도를 필사적으로 찾습니다!",
+      "호흡이 거칠어지는 가운데 손목 그립을 뜯어내려 버팁니다.",
+      "관중석이 숨을 죽인 채 서브미션 방어를 지켜봅니다!"
+    ],
+    "팔": [
+      "팔 관절에 강한 토크가 걸리며 표정이 일그러집니다!",
+      "부상 위험을 피하기 위해 반대 손으로 그립을 필사적으로 방어합니다.",
+      "팔을 가슴 쪽으로 끌어당기며 회전 탈출을 시도합니다!"
+    ],
+    "목/관절": [
+      "그립이 단단히 잠기며 탈출 공간이 점점 좁아집니다!",
+      "관절 압박을 견디며 버티지만 체력 소모가 극심합니다.",
+      "관중석이 숨을 죽이며 결정적인 공방을 지켜봅니다!"
+    ],
+    "default": [
+      "충격이 고스란히 전해지며 스텝이 반 박자 밀립니다.",
+      "코너에서 '거리 유지! 손 올려!'라는 다급한 지시가 터져 나옵니다.",
+      "호흡이 살짝 흐트러졌지만 침착하게 백스텝으로 위기를 넘깁니다."
+    ]
+  };
+  function pickZoneReactV97(zone, rng) {
+    const list = REACT_BY_ZONE_V97[zone] || REACT_BY_ZONE_V97["default"];
+    return pickV96(list, rng);
   }
 
   function buildRichTimelineV96(match, movesDb) {
@@ -556,20 +657,20 @@
           lineText = `[${r}R ${clockTxt}] ${actName} 선수의 '${moveName}' 시도! ${pickV96(dodgeLines, rng)}`;
           kind = "hit";
         } else if (mapped.actionType === "SUB") {
-          lineText = `[${r}R ${clockTxt}] ★ ${actName} 선수가 ${tgtName} 선수의 ${mapped.zone} 부위를 노려 '${moveName}' 그립을 깊숙이 잠급니다! ${pickV96(reactLines, rng)}`;
+          lineText = `[${r}R ${clockTxt}] ★ ${actName} 선수가 ${tgtName} 선수의 ${mapped.zone} 부위를 노려 '${moveName}' 그립을 깊숙이 잠급니다! ${pickZoneReactV97(mapped.zone, rng)}`;
           kind = "sub";
         } else if (mapped.actionType === "TAKEDOWN") {
-          lineText = `[${r}R ${clockTxt}] ${actName} 선수가 타이밍을 포착해 '${moveName}' 테이크다운을 ${pickV96(hitAdjs, rng)} 파고듭니다! 케이지 벽면으로 밀고 들어가며 하체를 공략합니다.`;
+          lineText = `[${r}R ${clockTxt}] ${actName} 선수가 타이밍을 포착해 '${moveName}' 테이크다운으로 ${pickV96(hitAdjs, rng)} 파고듭니다! 케이지 벽면으로 밀고 들어가며 하체를 공략합니다.`;
           kind = "hit";
         } else if (mapped.actionType === "GNP") {
-          lineText = `[${r}R ${clockTxt}] 그라운드 탑 포지션! ${actName} 선수가 압박을 유지하며 '${moveName}' 파운딩을 쏟아붓습니다! ${pickV96(reactLines, rng)}`;
+          lineText = `[${r}R ${clockTxt}] 그라운드 탑 포지션! ${actName} 선수가 압박을 유지하며 '${moveName}' 파운딩을 쏟아붓습니다! ${pickZoneReactV97("안면", rng)}`;
           kind = "hit";
         } else if (mapped.actionType === "CLINCH") {
-          lineText = `[${r}R ${clockTxt}] 케이지 클린치 공방! ${actName} 선수가 언더훅 싸움에서 우위를 점하며 '${moveName}'을(를) 꽂아 넣습니다. ${pickV96(feintLines, rng)}`;
+          lineText = `[${r}R ${clockTxt}] 케이지 클린치 공방! ${actName} 선수가 언더훅 싸움에서 우위를 점하며 '${moveName}'${josaV97(moveName, "을/를")} 꽂아 넣습니다. ${pickV96(feintLines, rng)}`;
           kind = "hit";
         } else {
           const sigPrefix = isSig ? "★[시그니처] " : "";
-          lineText = `[${r}R ${clockTxt}] ${sigPrefix}${actName} 선수, '${moveName}'이(가) ${tgtName} 선수의 ${mapped.zone}에 ${pickV96(hitAdjs, rng)} 적중합니다! ${pickV96(reactLines, rng)}`;
+          lineText = `[${r}R ${clockTxt}] ${sigPrefix}${actName} 선수, '${moveName}'${josaV97(moveName, "이/가")} ${tgtName} 선수의 ${mapped.zone}에 ${pickV96(hitAdjs, rng)} 적중합니다! ${pickZoneReactV97(mapped.zone, rng)}`;
           kind = isSig ? "sig" : "hit";
         }
 
@@ -608,8 +709,8 @@
         callout: isSub ? "TAP OUT!" : "KNOCKDOWN!",
         kind: "finish",
         text: isSub
-          ? `[${activeRounds}R ${finClockTxt}] 결정적 순간! ${winName} 선수가 '${finishMoveName}'을(를) 완벽하게 잠갔습니다! ${loseName} 선수가 빠져나오려 몸부림치지만 각도가 너무 깊습니다... 결국 탭아웃!! 심판이 다급히 경기를 중단시킵니다!`
-          : `[${activeRounds}R ${finClockTxt}] 결정적 순간! ${winName} 선수의 회심의 '${finishMoveName}'이(가) ${loseName} 선수의 턱 끝에 정통으로 꽂힙니다!! 다리가 풀리며 매트로 무너지는 순간, 심판이 몸을 던져 경기를 중단시킵니다!`
+          ? `[${activeRounds}R ${finClockTxt}] 결정적 순간! ${winName} 선수가 '${finishMoveName}'${josaV97(finishMoveName, "을/를")} 완벽하게 잠갔습니다! ${loseName} 선수가 빠져나오려 몸부림치지만 각도가 너무 깊습니다... 결국 탭아웃!! 심판이 다급히 경기를 중단시킵니다!`
+          : `[${activeRounds}R ${finClockTxt}] 결정적 순간! ${winName} 선수의 회심의 '${finishMoveName}'${josaV97(finishMoveName, "이/가")} ${loseName} 선수의 턱 끝에 정통으로 꽂힙니다!! 다리가 풀리며 매트로 무너지는 순간, 심판이 몸을 던져 경기를 중단시킵니다!`
       });
 
       events.push({
@@ -679,328 +780,366 @@
     return frame;
   }
 
-  // 레트로 도트 스타일 조합형 MMA 파이터 렌더러 (체급·국적·헤어·수염·타투·쇼츠 패턴 반영)
+  // === v97: image_00b481.jpg 스타일 2.2등신 치비 픽셀 파이터 + 역동적 MMA 키포즈 ===
   function drawPixelFighter(ctx, px, py, app, pose, facing, animPhase, hitFlash, isWinnerCelebrate) {
     const s = facing >= 0 ? 1 : -1;
     const isHeavy = app.build === "HEAVY";
-    const torsoW = isHeavy ? 24 : 18;
+    const torsoW = isHeavy ? 20 : 16;
     const torsoX = -Math.round(torsoW / 2);
-    const legW = isHeavy ? 8 : 6;
+    const legW = isHeavy ? 7 : 5;
+    const OL = "#09090b";
+
     const pxRect = (x, y, w, h, col) => {
       ctx.fillStyle = hitFlash ? "#ffffff" : col;
       ctx.fillRect(Math.round(px + (s === 1 ? x : -(x + w))), Math.round(py + y), Math.round(w), Math.round(h));
     };
     const pxBox = (x, y, w, h, col, ol) => {
-      const o = ol || "#090b10";
+      const o = ol || OL;
       ctx.fillStyle = hitFlash ? "#ffffff" : o;
       ctx.fillRect(Math.round(px + (s === 1 ? x - 1 : -(x + w + 1))), Math.round(py + y - 1), Math.round(w + 2), Math.round(h + 2));
       ctx.fillStyle = hitFlash ? "#ffffff" : col;
       ctx.fillRect(Math.round(px + (s === 1 ? x : -(x + w))), Math.round(py + y), Math.round(w), Math.round(h));
     };
+    const pxRoundedHead = (x, y, w, h, col) => {
+      // 둥근 모서리의 굵은 #09090b 아웃라인 치비 헤드
+      ctx.fillStyle = hitFlash ? "#ffffff" : OL;
+      ctx.fillRect(Math.round(px + (s === 1 ? x : -(x + w))), Math.round(py + y - 1), Math.round(w), Math.round(h + 2));
+      ctx.fillRect(Math.round(px + (s === 1 ? x - 1 : -(x + w + 1))), Math.round(py + y + 1), Math.round(w + 2), Math.round(h - 2));
+      ctx.fillStyle = hitFlash ? "#ffffff" : col;
+      ctx.fillRect(Math.round(px + (s === 1 ? x : -(x + w))), Math.round(py + y), Math.round(w), Math.round(h));
+    };
 
-    // KO 다운 포즈 (매트 위에 눕힘)
+    // KO 다운 포즈 (매트 위)
     if (pose === "KO_DOWN") {
-      ctx.fillStyle = "rgba(0,0,0,0.52)";
-      ctx.fillRect(Math.round(px - 30), Math.round(py + 12), 60, 8);
-      pxBox(-22, 4, 17, 10, app.shortsBase);
-      pxBox(-28, 6, 8, 6, app.skin.shade);
-      pxBox(-4, 2, 19, 12, app.skin.base);
-      pxBox(-2, 10, 12, 4, app.shortsAccent);
-      pxBox(13, -2, 14, 14, app.skin.base);
-      if (app.hairStyle === "PAPAKHA") pxRect(11, -5, 16, 7, "#272320");
-      else if (app.hairStyle !== "BALD") pxRect(14, -3, 12, 5, app.hairCol.base);
-      pxRect(18, 3, 2, 2, "#111"); pxRect(21, 3, 2, 2, "#111");
-      pxRect(19, 6, 3, 2, "#111");
+      ctx.fillStyle = "rgba(15,23,42,0.32)";
+      ctx.fillRect(Math.round(px - 30), Math.round(py + 12), 60, 7);
+      pxBox(-22, 5, 16, 8, app.shortsBase);
+      pxBox(-28, 7, 7, 5, app.skin.shade);
+      pxBox(-6, 3, 18, 10, app.skin.base);
+      pxRect(-4, 10, 12, 3, app.shortsAccent);
+      pxRoundedHead(12, -4, 16, 15, app.skin.base);
+      if (app.hairStyle === "PAPAKHA") {
+        pxBox(10, -8, 20, 8, "#e5d5b5");
+        pxRect(12, -6, 6, 3, "#f5ecd8");
+      } else if (app.hairStyle !== "BALD") {
+        pxRect(13, -5, 14, 5, app.hairCol.base);
+      }
+      // X 눈
+      pxRect(18, 2, 2, 1, OL); pxRect(19, 3, 2, 1, OL);
+      pxRect(22, 2, 2, 1, OL); pxRect(23, 3, 2, 1, OL);
       return;
     }
 
-    const bob = Math.round(Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" ? 1.5 : 0.7));
-    const lean = (pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN") ? 3
-      : (pose === "DODGE" ? -4 : (pose === "GROUND_TOP" || pose === "GNP" ? 4 : 0));
-    const crouchY = (pose === "TAKEDOWN" || pose === "GROUND_TOP" || pose === "GNP" || pose === "SUB" || pose === "DODGE") ? 5 : 0;
+    const bob = Math.round(Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" || pose === "CORNER_WALK" ? 1.5 : 0.7));
+    const lean = (pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 3
+      : (pose === "DODGE" || pose === "SPRAWL" ? -4 : (pose === "GROUND_TOP" || pose === "GNP" ? 4 : 0));
+    const crouchY = (pose === "TAKEDOWN" || pose === "GROUND_TOP" || pose === "GNP" || pose === "SUB" || pose === "DODGE" || pose === "SPRAWL") ? 5 : (pose === "FLYING_KNEE" ? -6 : 0);
     const baseY = bob + crouchY;
 
-    // 바닥 그림자
-    const shW = isHeavy ? 38 : 30;
-    ctx.fillStyle = "rgba(0,0,0,0.48)";
-    ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 21), shW, 4);
-    ctx.fillRect(Math.round(px - (shW - 8) / 2), Math.round(py + 25), shW - 8, 2);
+    // 밝은 옥타곤 매트 위 부드러운 그림자
+    const shW = isHeavy ? 34 : 28;
+    ctx.fillStyle = "rgba(15,23,42,0.28)";
+    ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 19), shW, 4);
+    ctx.fillRect(Math.round(px - (shW - 8) / 2), Math.round(py + 22), shW - 8, 2);
 
-    // 1. 다리 (체급별 굵기 + 포즈별 각도)
+    // 1. 짧고 튼튼한 다리 + 검은 발끝
     if (pose === "LOW_KICK") {
-      pxBox(torsoX + 1, 8 + baseY, legW, 13, app.skin.shade);
-      pxBox(2, 6 + baseY, 21, 6, app.skin.base);
-      pxRect(17, 6 + baseY, 6, 6, app.skin.hi);
+      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
+      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
+      pxBox(2, 7 + baseY, 20, 6, app.skin.base);
+      pxRect(17, 7 + baseY, 5, 5, app.skin.hi);
+    } else if (pose === "MIDDLE_KICK") {
+      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
+      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
+      pxBox(2, 1 + baseY, 21, 6, app.skin.base);
+      pxRect(18, 1 + baseY, 5, 5, app.skin.hi);
     } else if (pose === "HIGH_KICK") {
-      pxBox(torsoX + 1, 8 + baseY, legW, 13, app.skin.shade);
-      pxBox(2, -5 + baseY, 23, 6, app.skin.base);
-      pxRect(19, -6 + baseY, 6, 6, app.skin.hi);
-    } else if (pose === "KNEE") {
-      pxBox(torsoX + 2, 8 + baseY, legW, 13, app.skin.shade);
-      pxBox(3, -1 + baseY, 10, 10, app.skin.base);
-      pxRect(9, 1 + baseY, 5, 5, app.skin.hi);
+      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
+      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
+      pxBox(2, -7 + baseY, 22, 6, app.skin.base);
+      pxRect(19, -8 + baseY, 5, 5, app.skin.hi);
+    } else if (pose === "KNEE" || pose === "FLYING_KNEE") {
+      pxBox(torsoX + 2, 9 + baseY, legW, 10, app.skin.shade);
+      pxBox(3, -1 + baseY, 10, 9, app.skin.base);
+      pxRect(9, 1 + baseY, 4, 4, app.skin.hi);
     } else {
-      const stepOsc = pose === "STEP" ? Math.round(Math.sin(animPhase * 9) * 3) : 0;
-      pxBox(torsoX + 1 - stepOsc, 9 + baseY, legW, 12, app.skin.shade);
-      pxBox(2 + stepOsc, 9 + baseY, legW, 12, app.skin.base);
+      const stepOsc = (pose === "STEP" || pose === "CORNER_WALK") ? Math.round(Math.sin(animPhase * 9) * 3) : 0;
+      pxBox(torsoX + 1 - stepOsc, 10 + baseY, legW, 9, app.skin.shade);
+      pxRect(torsoX + 1 - stepOsc, 17 + baseY, legW, 2, OL);
+      pxBox(torsoX + torsoW - legW - 1 + stepOsc, 10 + baseY, legW, 9, app.skin.base);
+      pxRect(torsoX + torsoW - legW - 1 + stepOsc, 17 + baseY, legW, 2, OL);
     }
 
-    // 2. 쇼츠 (단색·스트라이프·카모·국기 밴드 패턴)
-    pxBox(torsoX + lean, 1 + baseY, torsoW, 11, app.shortsBase);
-    pxRect(torsoX + lean, 1 + baseY, torsoW, 3, "#111827");
+    // 2. 파이트 쇼츠 (굵은 아웃라인 + 국기 밴드/스트라이프/카모)
+    pxBox(torsoX + lean, 3 + baseY, torsoW, 8, app.shortsBase);
+    pxRect(torsoX + lean, 3 + baseY, torsoW, 2, "#111827");
     if (app.shortsPattern === "STRIPE") {
-      pxRect(torsoX + lean + 2, 4 + baseY, 3, 8, app.shortsAccent);
-      pxRect(torsoX + lean + torsoW - 5, 4 + baseY, 3, 8, app.shortsAccent);
+      pxRect(torsoX + lean + 1, 5 + baseY, 3, 6, app.shortsAccent);
+      pxRect(torsoX + lean + torsoW - 4, 5 + baseY, 3, 6, app.shortsAccent);
     } else if (app.shortsPattern === "CAMO") {
-      pxRect(torsoX + lean + 2, 5 + baseY, 5, 3, shadeHexV96(app.shortsBase, -35));
-      pxRect(torsoX + lean + 9, 7 + baseY, 6, 3, shadeHexV96(app.shortsBase, 28));
-      pxRect(torsoX + lean + 4, 9 + baseY, 4, 2, "#1f2937");
+      pxRect(torsoX + lean + 2, 6 + baseY, 4, 2, shadeHexV96(app.shortsBase, -38));
+      pxRect(torsoX + lean + 8, 7 + baseY, 5, 2, shadeHexV96(app.shortsBase, 30));
+      pxRect(torsoX + lean + 3, 8 + baseY, 3, 2, "#1f2937");
     } else if (app.shortsPattern === "FLAG_BAND") {
-      pxRect(torsoX + lean, 1 + baseY, torsoW, 2, app.shortsAccent);
-      pxRect(torsoX + lean, 9 + baseY, torsoW, 3, app.shortsAccent);
-      pxRect(torsoX + lean, 10 + baseY, Math.round(torsoW / 2), 1, "#ffffff");
+      pxRect(torsoX + lean, 3 + baseY, torsoW, 2, app.shortsAccent);
+      pxRect(torsoX + lean, 9 + baseY, torsoW, 2, app.shortsAccent);
     } else {
-      pxRect(torsoX + lean + 3, 5 + baseY, 3, 5, app.shortsAccent);
+      pxRect(torsoX + lean + 2, 6 + baseY, 3, 3, app.shortsAccent);
     }
 
-    // 3. 상체 (체급별 근육 셰이딩 + 가슴 타투)
-    pxBox(torsoX + lean, -15 + baseY, torsoW, 16, app.skin.base);
-    pxRect(torsoX + lean, -15 + baseY, 5, 16, app.skin.shade);
-    pxRect(torsoX + lean + torsoW - 6, -13 + baseY, 4, 6, app.skin.hi);
-    pxRect(-2 + lean, -6 + baseY, 6, 2, app.skin.shade);
+    // 3. 짧고 다부진 상체 (3톤 근육 셰이딩 + 가슴 타투)
+    pxBox(torsoX + lean, -9 + baseY, torsoW, 12, app.skin.base);
+    pxRect(torsoX + lean, -9 + baseY, 4, 12, app.skin.shade);
+    pxRect(torsoX + lean + torsoW - 5, -7 + baseY, 4, 5, app.skin.hi);
+    pxRect(torsoX + lean + 4, -2 + baseY, torsoW - 8, 1, app.skin.shade); // 흉근 라인
     if (app.tattoo === "CHEST" || app.tattoo === "BOTH") {
-      pxRect(torsoX + lean + 6, -12 + baseY, 5, 2, "rgba(18,22,30,0.65)");
-      pxRect(torsoX + lean + 7, -10 + baseY, 3, 3, "rgba(18,22,30,0.55)");
-      pxRect(torsoX + lean + 12, -11 + baseY, 3, 2, "rgba(18,22,30,0.5)");
+      pxRect(torsoX + lean + 4, -7 + baseY, 5, 2, "rgba(18,22,30,0.58)");
+      pxRect(torsoX + lean + 6, -5 + baseY, 4, 2, "rgba(18,22,30,0.48)");
     }
 
-    // 4. 머리 + 9종 헤어스타일(+파파카 특수)
-    const hx = -9 + lean;
-    const hy = -33 + baseY;
-    pxBox(hx, hy, 18, 17, app.skin.base);
-    pxRect(hx, hy, 4, 17, app.skin.shade);
+    // 4. 치비 빅 헤드 (image_00b481.jpg 비율: 약 20x19px + 귀 + 굵은 아웃라인)
+    const hw = 20, hh = 19;
+    const hx = -10 + lean;
+    const hy = -29 + baseY;
+    // 귀 (뒤쪽/옆쪽)
+    pxBox(hx - 3, hy + 7, 4, 6, app.skin.base);
+    pxRect(hx - 2, hy + 9, 2, 2, app.skin.shade);
+    pxRoundedHead(hx, hy, hw, hh, app.skin.base);
+    // 얼굴 3톤 음영 (왼쪽 섀도, 이마/볼 하이라이트)
+    pxRect(hx, hy + 1, 3, hh - 2, app.skin.shade);
+    pxRect(hx + 6, hy + 2, 7, 2, app.skin.hi);
 
+    // 헤어스타일 (11종 + 푹신한 베이지 양털 파파카!)
     if (app.hairStyle === "PAPAKHA") {
-      // 코카서스 전통 양털 모자 (러시아/조지아 특수 옵션)
-      pxBox(hx - 4, hy - 10, 26, 13, "#302b27");
-      pxRect(hx - 2, hy - 8, 6, 4, "#524a44");
-      pxRect(hx + 7, hy - 7, 6, 3, "#1f1b18");
-      pxRect(hx + 14, hy - 9, 5, 4, "#4b433d");
+      pxBox(hx - 4, hy - 9, 28, 12, "#e5d5b5");
+      pxBox(hx - 2, hy - 12, 24, 5, "#efe3ca");
+      // 푹신한 양털 텍스처 픽셀
+      pxRect(hx - 3, hy - 5, 4, 5, "#ccb894");
+      pxRect(hx + 2, hy - 9, 4, 3, "#f7efe0");
+      pxRect(hx + 9, hy - 8, 5, 3, "#d4c19e");
+      pxRect(hx + 16, hy - 10, 4, 3, "#f7efe0");
+      pxRect(hx + 20, hy - 4, 3, 5, "#bfa984");
+      pxRect(hx + 5, hy - 4, 3, 3, "#bfa984");
+      pxRect(hx + 13, hy - 3, 3, 2, "#f7efe0");
     } else if (app.hairStyle === "AFRO") {
-      pxBox(hx - 3, hy - 7, 24, 11, app.hairCol.base);
-      pxRect(hx, hy - 5, 8, 3, app.hairCol.hi);
+      pxBox(hx - 4, hy - 9, 28, 13, app.hairCol.base);
+      pxRect(hx - 1, hy - 7, 8, 3, app.hairCol.hi);
+      pxRect(hx + 12, hy - 6, 5, 3, app.hairCol.hi);
     } else if (app.hairStyle === "CURLY") {
-      pxBox(hx - 1, hy - 5, 20, 8, app.hairCol.base);
-      pxRect(hx + 2, hy - 4, 5, 3, app.hairCol.hi);
-      pxRect(hx + 10, hy - 3, 4, 2, app.hairCol.hi);
+      pxBox(hx - 1, hy - 6, 22, 8, app.hairCol.base);
+      pxRect(hx + 1, hy - 5, 5, 3, app.hairCol.hi);
+      pxRect(hx + 10, hy - 4, 5, 3, app.hairCol.hi);
     } else if (app.hairStyle === "LONG_BUN") {
-      pxBox(hx - 2, hy - 3, 21, 7, app.hairCol.base);
-      pxBox(hx - 6, hy + 1, 6, 6, app.hairCol.base); // 뒤쪽 상투/번
-      pxRect(hx + 2, hy - 2, 7, 2, app.hairCol.hi);
-    } else if (app.hairStyle === "TWOBLOCK") {
-      pxBox(hx - 1, hy - 4, 20, 8, app.hairCol.base);
-      pxRect(hx + 4, hy + 3, 6, 2, app.hairCol.base); // 앞머리 내려옴
-      pxRect(hx + 11, hy + 3, 5, 2, app.hairCol.hi);
+      pxBox(hx - 2, hy - 4, 23, 7, app.hairCol.base);
+      pxBox(hx - 7, hy + 1, 6, 6, app.hairCol.base);
+      pxRect(hx + 3, hy - 3, 7, 2, app.hairCol.hi);
+    } else if (app.hairStyle === "TWOBLOCK" || app.hairStyle === "CROP") {
+      pxBox(hx - 1, hy - 4, 22, 8, app.hairCol.base);
+      pxRect(hx + 4, hy + 3, 6, 2, app.hairCol.base);
+      pxRect(hx + 11, hy + 3, 6, 2, app.hairCol.hi);
+    } else if (app.hairStyle === "SLICKBACK") {
+      pxBox(hx - 2, hy - 4, 22, 7, app.hairCol.base);
+      pxRect(hx + 4, hy - 3, 10, 2, app.hairCol.hi);
     } else if (app.hairStyle === "SPIKY") {
-      pxBox(hx - 1, hy - 3, 20, 6, app.hairCol.base);
-      pxRect(hx + 2, hy - 6, 4, 4, app.hairCol.base);
-      pxRect(hx + 9, hy - 7, 4, 5, app.hairCol.hi);
+      pxBox(hx - 1, hy - 3, 22, 6, app.hairCol.base);
+      pxRect(hx + 2, hy - 7, 4, 4, app.hairCol.base);
+      pxRect(hx + 10, hy - 8, 4, 5, app.hairCol.hi);
     } else if (app.hairStyle === "FADE") {
-      pxBox(hx, hy - 2, 18, 6, app.hairCol.base);
-      pxRect(hx + 1, hy + 4, 3, 6, app.hairCol.base);
+      // image_00b481.jpg 스타일 페이드 헤어
+      pxBox(hx, hy - 3, 20, 6, app.hairCol.base);
+      pxRect(hx + 1, hy + 3, 3, 4, "rgba(25,22,20,0.62)");
+      pxRect(hx + 1, hy + 7, 2, 3, "rgba(25,22,20,0.35)");
+      pxRect(hx + 4, hy - 2, 6, 2, app.hairCol.hi);
     } else if (app.hairStyle === "SHORT" || app.hairStyle === "BUZZ") {
-      pxBox(hx - 1, hy - 2, 20, app.hairStyle === "BUZZ" ? 4 : 6, app.hairCol.base);
-      pxRect(hx + 2, hy - 1, 7, 2, app.hairCol.hi);
+      pxBox(hx, hy - 2, 20, app.hairStyle === "BUZZ" ? 4 : 6, app.hairCol.base);
+      pxRect(hx + 3, hy - 1, 7, 2, app.hairCol.hi);
     } else {
-      pxRect(hx + 6, hy + 1, 6, 2, app.skin.hi); // BALD
+      // BALD 광택 포인트
+      pxRect(hx + 6, hy + 1, 6, 2, app.skin.hi);
     }
 
-    // 눈 / 눈썹 (4종 눈썹 + 공격 표정)
-    const isAngry = ["JAB", "CROSS", "HOOK", "UPPERCUT", "LOW_KICK", "HIGH_KICK", "KNEE", "ELBOW", "TAKEDOWN", "GNP", "SUB"].includes(pose);
-    const eyeY = hy + 7;
+    // 눈 / 날카로운 눈썹 / 흰자 광택 (image_00b481.jpg 시그니처 표정)
+    const isAngry = ["JAB","CROSS","HOOK","UPPERCUT","SPIN_BACKFIST","LOW_KICK","MIDDLE_KICK","HIGH_KICK","KNEE","FLYING_KNEE","ELBOW","TAKEDOWN","GNP","SUB"].includes(pose);
+    const eyeY = hy + 8;
     if (hitFlash) {
-      pxRect(hx + 6, eyeY, 3, 2, "#111");
-      pxRect(hx + 12, eyeY, 3, 2, "#111");
+      pxRect(hx + 6, eyeY + 1, 4, 2, OL);
+      pxRect(hx + 13, eyeY + 1, 4, 2, OL);
     } else {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(px + (s === 1 ? hx + 6 : -(hx + 9))), Math.round(py + eyeY), 3, 4);
-      ctx.fillRect(Math.round(px + (s === 1 ? hx + 12 : -(hx + 15))), Math.round(py + eyeY), 3, 4);
-      ctx.fillStyle = "#090b10";
-      ctx.fillRect(Math.round(px + (s === 1 ? hx + 7 : -(hx + 9))), Math.round(py + eyeY + 1), 2, 2);
-      ctx.fillRect(Math.round(px + (s === 1 ? hx + 13 : -(hx + 15))), Math.round(py + eyeY + 1), 2, 2);
-      const bH = app.browStyle === "THICK" ? 2 : 1;
-      const bY = isAngry ? eyeY - 1 : eyeY - 2;
-      pxRect(hx + 5, bY, 4, bH, "#111");
-      pxRect(hx + 11, bY, 4, bH, "#111");
+      // 흰자 + 진한 눈동자 + 1px 하이라이트
+      pxRect(hx + 6, eyeY, 4, 4, "#ffffff");
+      pxRect(hx + 13, eyeY, 4, 4, "#ffffff");
+      pxRect(hx + 8, eyeY + 1, 2, 3, "#0b0d12");
+      pxRect(hx + 15, eyeY + 1, 2, 3, "#0b0d12");
+      pxRect(hx + 7, eyeY + 1, 1, 1, "#f8fafc");
+      pxRect(hx + 14, eyeY + 1, 1, 1, "#f8fafc");
+      // 날카로운 눈썹
+      const bH = app.browStyle === "THICK" ? 2 : 2;
+      pxRect(hx + 5, isAngry ? eyeY - 2 : eyeY - 3, 5, bH, "#0f0e13");
+      pxRect(hx + 12, isAngry ? eyeY - 2 : eyeY - 3, 5, bH, "#0f0e13");
+      if (isAngry) {
+        pxRect(hx + 9, eyeY - 1, 2, 1, "#0f0e13");
+        pxRect(hx + 12, eyeY - 1, 2, 1, "#0f0e13");
+      }
     }
 
-    // 5종 수염 (NONE / STUBBLE / FULL / GOATEE / MUSTACHE)
+    // 6종 수염 (NONE / STUBBLE / FULL / CHINSTRAP / GOATEE / MUSTACHE)
     if (app.beard === "FULL") {
-      pxRect(hx + 3, hy + 12, 14, 6, app.hairCol.base);
-      pxRect(hx + 7, hy + 13, 5, 2, app.skin.base);
+      pxRect(hx + 2, hy + 13, 17, 6, app.hairCol.base);
+      pxRect(hx + 1, hy + 10, 3, 5, app.hairCol.base);
+      pxRect(hx + 7, hy + 14, 6, 2, app.skin.base); // 입 주변 살결
+      pxRect(hx + 8, hy + 15, 4, 1, "#1f1410");
+    } else if (app.beard === "CHINSTRAP") {
+      pxRect(hx + 1, hy + 10, 3, 7, "#111015");
+      pxRect(hx + 3, hy + 16, 15, 3, "#111015");
+      pxRect(hx + 16, hy + 13, 3, 5, "#111015");
+      pxRect(hx + 8, hy + 15, 5, 1, "#1f1410");
     } else if (app.beard === "GOATEE") {
-      pxRect(hx + 7, hy + 12, 6, 5, app.hairCol.base);
-      pxRect(hx + 8, hy + 13, 4, 1, app.skin.base);
+      pxRect(hx + 7, hy + 14, 7, 5, app.hairCol.base);
+      pxRect(hx + 9, hy + 15, 3, 1, app.skin.base);
     } else if (app.beard === "MUSTACHE") {
-      pxRect(hx + 6, hy + 11, 8, 2, app.hairCol.base);
+      pxRect(hx + 6, hy + 13, 9, 2, app.hairCol.base);
     } else if (app.beard === "STUBBLE") {
-      pxRect(hx + 4, hy + 13, 12, 3, "rgba(25,20,18,0.45)");
+      pxRect(hx + 3, hy + 14, 15, 4, "rgba(25,20,18,0.42)");
+      pxRect(hx + 8, hy + 15, 4, 1, "#2a1f1a");
+    } else {
+      // 기본 입매
+      pxRect(hx + 9, hy + 15, 4, 1, "#5c3322");
     }
 
-    // 5. 양팔 & 팔 타투 & MMA 글러브 (헤드기어 없는 리얼 옥타곤 복장)
+    // 5. 청키 블랙/컬러 MMA 글러브 + 흰/코너 손목 테이핑
     const drawGlove = (gx, gy) => {
-      pxBox(gx, gy, 7, 7, app.gloveBase);
-      pxRect(gx, gy + 5, 7, 2, app.gloveTape);
+      pxBox(gx, gy, 7, 7, "#18181b");
+      pxRect(gx + 1, gy + 1, 2, 2, "#52525b"); // 너클 광택
+      pxRect(gx, gy + 5, 7, 2, app.gloveTape || "#f8fafc");
     };
     const armInk = (ax, ay, aw, ah) => {
       if (app.tattoo === "ARMS" || app.tattoo === "BOTH") {
-        pxRect(ax + 1, ay + 1, Math.max(2, aw - 4), Math.max(2, ah - 2), "rgba(20,24,34,0.58)");
+        pxRect(ax + 1, ay + 1, Math.max(2, aw - 3), Math.max(2, ah - 2), "rgba(20,24,34,0.55)");
       }
     };
 
     if (pose === "WIN_CELEBRATE" || isWinnerCelebrate) {
-      pxBox(-14 + lean, -30 + baseY, 6, 17, app.skin.shade);
-      armInk(-14 + lean, -28 + baseY, 6, 10);
-      drawGlove(-15 + lean, -36 + baseY);
-      pxBox(9 + lean, -31 + baseY, 6, 18, app.skin.base);
-      armInk(9 + lean, -29 + baseY, 6, 10);
-      drawGlove(8 + lean, -37 + baseY);
+      pxBox(-14 + lean, -25 + baseY, 5, 16, app.skin.shade);
+      armInk(-14 + lean, -23 + baseY, 5, 10);
+      drawGlove(-15 + lean, -31 + baseY);
+      pxBox(9 + lean, -26 + baseY, 5, 17, app.skin.base);
+      armInk(9 + lean, -24 + baseY, 5, 10);
+      drawGlove(8 + lean, -32 + baseY);
     } else if (pose === "JAB") {
-      pxBox(8 + lean, -16 + baseY, 18, 6, app.skin.base);
-      armInk(10 + lean, -16 + baseY, 10, 6);
-      drawGlove(23 + lean, -17 + baseY);
-      drawGlove(2 + lean, -10 + baseY);
-    } else if (pose === "CROSS" || pose === "HOOK") {
-      pxBox(6 + lean, -18 + baseY, 21, 7, app.skin.base);
-      armInk(8 + lean, -18 + baseY, 12, 7);
-      drawGlove(24 + lean, -19 + baseY);
-      drawGlove(-3 + lean, -13 + baseY);
+      pxBox(7 + lean, -10 + baseY, 17, 5, app.skin.base);
+      armInk(9 + lean, -10 + baseY, 9, 5);
+      drawGlove(22 + lean, -11 + baseY);
+      drawGlove(0 + lean, -6 + baseY);
+    } else if (pose === "CROSS" || pose === "HOOK" || pose === "SPIN_BACKFIST") {
+      pxBox(5 + lean, -12 + baseY, 21, 6, app.skin.base);
+      armInk(7 + lean, -12 + baseY, 11, 6);
+      drawGlove(23 + lean, -13 + baseY);
+      drawGlove(-3 + lean, -7 + baseY);
     } else if (pose === "UPPERCUT") {
-      pxBox(6 + lean, -25 + baseY, 8, 17, app.skin.base);
-      drawGlove(11 + lean, -31 + baseY);
-      drawGlove(-3 + lean, -12 + baseY);
+      pxBox(6 + lean, -20 + baseY, 7, 15, app.skin.base);
+      drawGlove(9 + lean, -26 + baseY);
+      drawGlove(-3 + lean, -6 + baseY);
     } else if (pose === "ELBOW") {
-      pxBox(8 + lean, -19 + baseY, 14, 7, app.skin.base);
-      pxRect(18 + lean, -18 + baseY, 5, 5, app.skin.hi);
-      drawGlove(2 + lean, -12 + baseY);
+      pxBox(7 + lean, -13 + baseY, 13, 6, app.skin.base);
+      pxRect(17 + lean, -12 + baseY, 4, 4, app.skin.hi);
+      drawGlove(1 + lean, -7 + baseY);
     } else if (pose === "GUARD") {
-      pxBox(5 + lean, -24 + baseY, 7, 13, app.skin.base);
-      drawGlove(6 + lean, -29 + baseY);
-      drawGlove(1 + lean, -26 + baseY);
-    } else if (pose === "TAKEDOWN" || pose === "CLINCH" || pose === "SUB") {
-      pxBox(7 + lean, -13 + baseY, 15, 6, app.skin.base);
-      drawGlove(19 + lean, -14 + baseY);
-      pxBox(5 + lean, -6 + baseY, 14, 6, app.skin.shade);
-      drawGlove(17 + lean, -7 + baseY);
+      pxBox(4 + lean, -19 + baseY, 6, 12, app.skin.base);
+      drawGlove(6 + lean, -23 + baseY);
+      drawGlove(0 + lean, -20 + baseY);
+    } else if (pose === "TAKEDOWN" || pose === "CLINCH" || pose === "SUB" || pose === "SPRAWL") {
+      pxBox(6 + lean, -8 + baseY, 14, 5, app.skin.base);
+      drawGlove(18 + lean, -9 + baseY);
+      pxBox(4 + lean, -2 + baseY, 13, 5, app.skin.shade);
+      drawGlove(16 + lean, -3 + baseY);
     } else if (pose === "GNP") {
       const punchDown = Math.sin(animPhase * 12) > 0 ? 4 : -4;
-      pxBox(7 + lean, -12 + baseY + punchDown, 12, 12, app.skin.base);
-      drawGlove(13 + lean, -2 + baseY + punchDown);
-      drawGlove(-1 + lean, -13 + baseY);
+      pxBox(6 + lean, -8 + baseY + punchDown, 10, 10, app.skin.base);
+      drawGlove(11 + lean, 1 + baseY + punchDown);
+      drawGlove(-1 + lean, -8 + baseY);
     } else {
-      const gBob = Math.round(Math.sin(animPhase * 5) * 1.5);
-      drawGlove(8 + lean, -17 + baseY + gBob);
-      drawGlove(-1 + lean, -13 + baseY - gBob);
+      const gBob = Math.round(Math.sin(animPhase * 5) * 1.2);
+      drawGlove(8 + lean, -10 + baseY + gBob);
+      drawGlove(-2 + lean, -6 + baseY - gBob);
     }
   }
 
   function drawPixelOctagonArena(ctx, w, h, elapsedSec) {
-    // 1. 어두운 아레나 배경 + 상단 스포트라이트
-    ctx.fillStyle = "#060912";
+    // image_00b481.jpg 스타일: 어두운 아레나 + 상단 스포트라이트 + 짙은 철조망 + 밝은 라이트 그레이 옥타곤 매트!
+    ctx.fillStyle = "#0b0f19";
     ctx.fillRect(0, 0, w, h);
 
-    // 관중 실루엣 (픽셀 블록)
-    ctx.fillStyle = "#0e1524";
-    for (let x = 0; x < w; x += 8) {
-      const ch = 16 + ((x * 7) % 18);
-      ctx.fillRect(x, 0, 7, ch + 18);
+    // 상단 스포트라이트 블록들
+    for (let x = 28; x < w - 20; x += 64) {
+      const pulse = 0.72 + Math.sin(elapsedSec * 1.5 + x) * 0.14;
+      ctx.fillStyle = `rgba(226, 232, 240, ${0.14 * pulse})`;
+      ctx.fillRect(x - 10, 4, 24, 14);
+      ctx.fillStyle = `rgba(248, 250, 252, ${0.65 * pulse})`;
+      ctx.fillRect(x - 3, 7, 8, 6);
     }
-    ctx.fillStyle = "#162033";
-    for (let x = 4; x < w; x += 14) {
-      const shimmer = Math.sin(elapsedSec * 2 + x) > 0.72;
-      if (shimmer) {
-        ctx.fillStyle = "rgba(245,185,66,0.45)";
-        ctx.fillRect(x, 22, 2, 2);
-        ctx.fillStyle = "#162033";
-      } else {
-        ctx.fillRect(x, 20, 4, 4);
+
+    const cx = w / 2;
+    const matTopY = 66;
+    const matBotY = h - 14;
+
+    // 짙은 철조망(케이지 메쉬) 배경
+    ctx.fillStyle = "#111622";
+    ctx.fillRect(0, 22, w, matTopY - 22 + 12);
+    ctx.fillStyle = "#1e273a";
+    for (let y = 26; y < matTopY + 10; y += 6) {
+      for (let x = ((y / 6) % 2 === 0 ? 0 : 4); x < w; x += 8) {
+        ctx.fillRect(x, y, 4, 3);
       }
     }
+    // 상단 스틸 레일
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, 22, w, 4);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(0, 22, w, 1);
 
-    // 스포트라이트 빔
-    const g1 = ctx.createLinearGradient(w * 0.25, 0, w * 0.45, h * 0.75);
-    g1.addColorStop(0, "rgba(59,130,246,0.16)");
-    g1.addColorStop(1, "rgba(59,130,246,0)");
-    ctx.fillStyle = g1;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.2, 0); ctx.lineTo(w * 0.3, 0); ctx.lineTo(w * 0.58, h * 0.85); ctx.lineTo(w * 0.15, h * 0.85);
-    ctx.fill();
+    // 코너 패드 (블루/레드)
+    ctx.fillStyle = "#2563eb";
+    ctx.fillRect(14, 26, 10, matTopY - 12);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(w - 24, 26, 10, matTopY - 12);
 
-    const g2 = ctx.createLinearGradient(w * 0.75, 0, w * 0.55, h * 0.75);
-    g2.addColorStop(0, "rgba(239,68,68,0.16)");
-    g2.addColorStop(1, "rgba(239,68,68,0)");
-    ctx.fillStyle = g2;
+    // 밝은 라이트 그레이 옥타곤 매트 (캐릭터 시인성 극대화!)
     ctx.beginPath();
-    ctx.moveTo(w * 0.7, 0); ctx.lineTo(w * 0.8, 0); ctx.lineTo(w * 0.85, h * 0.85); ctx.lineTo(w * 0.42, h * 0.85);
-    ctx.fill();
-
-    // 2. 옥타곤 매트 (입체감 있는 레트로 아레나 플로어)
-    const cx = w / 2;
-    const matTopY = 58;
-    const matBotY = h - 18;
-    ctx.beginPath();
-    ctx.moveTo(cx - 122, matTopY);
-    ctx.lineTo(cx + 122, matTopY);
-    ctx.lineTo(cx + 168, matTopY + 34);
-    ctx.lineTo(cx + 168, matBotY - 26);
+    ctx.moveTo(0, matTopY + 14);
+    ctx.lineTo(cx - 118, matTopY);
+    ctx.lineTo(cx + 118, matTopY);
+    ctx.lineTo(w, matTopY + 14);
+    ctx.lineTo(w, matBotY - 14);
     ctx.lineTo(cx + 124, matBotY);
     ctx.lineTo(cx - 124, matBotY);
-    ctx.lineTo(cx - 168, matBotY - 26);
-    ctx.lineTo(cx - 168, matTopY + 34);
+    ctx.lineTo(0, matBotY - 14);
     ctx.closePath();
-    ctx.fillStyle = "#1c2432";
+    ctx.fillStyle = "#d9dee6";
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = "#1e293b";
     ctx.stroke();
 
-    // 내부 매트 텍스처 체크
-    ctx.fillStyle = "rgba(255,255,255,0.02)";
-    for (let y = matTopY + 8; y < matBotY - 8; y += 8) {
-      for (let x = cx - 140; x < cx + 140; x += 16) {
-        if (((x + y) / 8) % 2 === 0) ctx.fillRect(x, y, 8, 4);
-      }
-    }
+    // 매트 중앙 조명 하이라이트 타원
+    ctx.fillStyle = "#e8edf3";
+    ctx.beginPath();
+    ctx.ellipse(cx, (matTopY + matBotY) / 2 + 4, 130, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 중앙 링 마크
-    ctx.strokeStyle = "rgba(46,229,181,0.28)";
+    // 은은한 옥타곤 로고 링
+    ctx.strokeStyle = "rgba(15,23,42,0.14)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(cx, (matTopY + matBotY) / 2 + 8, 52, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, (matTopY + matBotY) / 2 + 6, 56, 20, 0, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
+    ctx.fillStyle = "rgba(15,23,42,0.16)";
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
-    ctx.fillText("BNBC OCTAGON", cx, (matTopY + matBotY) / 2 + 11);
+    ctx.fillText("BNBC OCTAGON", cx, (matTopY + matBotY) / 2 + 9);
 
-    // 3. 뒤쪽 케이지 메쉬 & 코너 패드 (블루/레드)
-    ctx.strokeStyle = "rgba(148,163,184,0.25)";
-    ctx.lineWidth = 1;
-    for (let x = cx - 122; x <= cx + 122; x += 10) {
-      ctx.beginPath();
-      ctx.moveTo(x, matTopY - 28);
-      ctx.lineTo(x + 10, matTopY);
-      ctx.moveTo(x + 10, matTopY - 28);
-      ctx.lineTo(x, matTopY);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#3b82f6";
-    ctx.fillRect(cx - 128, matTopY - 29, 9, 32);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(cx + 119, matTopY - 29, 9, 32);
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(cx - 122, matTopY - 30, 244, 4);
+    // 하단 케이지 프론트 테두리
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, matBotY, w, h - matBotY);
   }
 
   function drawOctagonFrame(canvas, frame, elapsedSec, match) {
@@ -1008,7 +1147,6 @@
     const ctx = canvas.getContext("2d");
     const cw = canvas.width;
     const ch = canvas.height;
-    // 내부 픽셀 버퍼 380x210 -> 2x 도트 업스케일
     const lw = 380, lh = 210;
     if (!drawOctagonFrame._buf) {
       drawOctagonFrame._buf = document.createElement("canvas");
@@ -1019,40 +1157,51 @@
     const bctx = buf.getContext("2d");
     bctx.imageSmoothingEnabled = false;
 
+    const action = (frame && frame.actionType) || "IDLE";
+    const actor = (frame && frame.actor) || "A";
+    const isStrike = ["JAB","CROSS","HOOK","UPPERCUT","SPIN_BACKFIST","LOW_KICK","MIDDLE_KICK","HIGH_KICK","KNEE","FLYING_KNEE","ELBOW","GNP"].includes(action);
+    const isHeavyHit = isStrike && ((frame && frame.damage) || 0) >= 6;
+    const tickAge = Math.max(0, elapsedSec - ((frame && frame.tSec) || 0));
+
+    // 미세 카메라 쉐이크 (강타/피니시 순간!)
+    let shakeX = 0, shakeY = 0;
+    if (isHeavyHit && tickAge < 0.35) {
+      const mag = (1 - tickAge / 0.35) * 3;
+      shakeX = Math.round((Math.sin(elapsedSec * 90)) * mag);
+      shakeY = Math.round((Math.cos(elapsedSec * 110)) * mag);
+    }
+
+    bctx.save();
+    bctx.translate(shakeX, shakeY);
     drawPixelOctagonArena(bctx, lw, lh, elapsedSec);
 
-    const fA = (match && match.sideA && match.sideA.fighter) || { id: "A", name: "BLUE", flag: "🇰🇷", countryColor: "#3b82f6" };
-    const fB = (match && match.sideB && match.sideB.fighter) || { id: "B", name: "RED", flag: "🇺🇸", countryColor: "#ef4444" };
+    const fA = (match && match.sideA && match.sideA.fighter) || { id: "A", name: "BLUE", flag: "🇰🇷", countryColor: "#2563eb" };
+    const fB = (match && match.sideB && match.sideB.fighter) || { id: "B", name: "RED", flag: "🇺🇸", countryColor: "#dc2626" };
     const appA = generatePixelAppearance(fA, "A");
     const appB = generatePixelAppearance(fB, "B", appA);
 
     const cx = lw / 2;
-    const baseY = 142;
+    const baseY = 148;
     const complete = isPlaybackComplete();
     const winnerSide = (match && match.result && match.result.winner) || "DRAW";
     const methodStr = String((match && match.result && match.result.method) || "").toUpperCase();
     const isFinish = methodStr.includes("KO") || methodStr.includes("TKO") || methodStr.includes("SUB");
-
-    const action = (frame && frame.actionType) || "IDLE";
-    const actor = (frame && frame.actor) || "A";
-    const isStrike = ["JAB", "CROSS", "HOOK", "UPPERCUT", "LOW_KICK", "HIGH_KICK", "KNEE", "ELBOW", "GNP"].includes(action);
-    const isClose = ["CLINCH", "TAKEDOWN", "SUB", "GNP"].includes(action);
+    const isClose = ["CLINCH", "TAKEDOWN", "SUB", "GNP", "SPRAWL"].includes(action);
 
     const phase = elapsedSec * 1.6;
     let dist = 54 + Math.sin(phase * 1.3) * 10;
-    if (isStrike) dist = 26;
+    if (isStrike) dist = 25;
     else if (isClose) dist = 16;
     if (complete && isFinish) dist = 42;
 
     const lunge = isStrike ? 6 : 0;
     const ax = cx - dist + (actor === "A" ? lunge : 0);
     const bx = cx + dist - (actor === "B" ? lunge : 0);
-    const ay = baseY + (action === "GNP" && actor === "B" ? 6 : 0);
-    const by = baseY + (action === "GNP" && actor === "A" ? 6 : 0);
+    const ay = baseY + (action === "GNP" && actor === "B" ? 5 : 0);
+    const by = baseY + (action === "GNP" && actor === "A" ? 5 : 0);
 
     let poseA = "IDLE", poseB = "IDLE";
     let flashA = false, flashB = false;
-    const tickAge = Math.max(0, elapsedSec - ((frame && frame.tSec) || 0));
 
     if (complete) {
       if (isFinish && winnerSide === "A") { poseA = "WIN_CELEBRATE"; poseB = "KO_DOWN"; }
@@ -1062,16 +1211,15 @@
     } else {
       if (actor === "A") {
         poseA = action;
-        poseB = isStrike ? "GUARD" : (action === "TAKEDOWN" ? "CLINCH" : "STEP");
-        flashB = isStrike && tickAge < 0.85 && (frame.damage || 0) > 0;
+        poseB = isStrike ? "GUARD" : (action === "TAKEDOWN" ? "SPRAWL" : "STEP");
+        flashB = isStrike && tickAge < 0.14 && (frame.damage || 0) > 0;
       } else {
         poseB = action;
-        poseA = isStrike ? "GUARD" : (action === "TAKEDOWN" ? "CLINCH" : "STEP");
-        flashA = isStrike && tickAge < 0.85 && (frame.damage || 0) > 0;
+        poseA = isStrike ? "GUARD" : (action === "TAKEDOWN" ? "SPRAWL" : "STEP");
+        flashA = isStrike && tickAge < 0.14 && (frame.damage || 0) > 0;
       }
     }
 
-    // 파이터 렌더링 (타격자 위 레이어)
     if (actor === "A") {
       drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, false);
       drawPixelFighter(bctx, ax, ay, appA, poseA, 1, phase, flashA, false);
@@ -1080,47 +1228,77 @@
       drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, false);
     }
 
-    // 임팩트 픽셀 스파크 & 땀방울
-    if (!complete && isStrike && (frame.damage || 0) > 0 && tickAge < 1.2) {
-      const ix = actor === "A" ? bx - 6 : ax + 6;
-      const iy = baseY - 22;
-      for (let i = 0; i < 6; i++) {
-        const ang = (Math.PI * 2 * i) / 6 + elapsedSec * 4;
-        const rad = 5 + (tickAge * 14) % 12;
-        bctx.fillStyle = i % 2 === 0 ? "#f5b942" : "#ffffff";
+    // 임팩트 픽셀 스타 / 스파크 / 충격파 링 / 땀방울
+    if (!complete && isStrike && (frame.damage || 0) > 0 && tickAge < 0.85) {
+      const ix = actor === "A" ? bx - 5 : ax + 5;
+      const iy = baseY - 20;
+      // 충격파 링
+      const ringR = Math.round(4 + tickAge * 18);
+      bctx.strokeStyle = `rgba(251,191,36,${Math.max(0, 0.85 - tickAge)})`;
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      bctx.arc(ix, iy, ringR, 0, Math.PI * 2);
+      bctx.stroke();
+      // 스파크 & 땀방울
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * 2 * i) / 8 + elapsedSec * 3;
+        const rad = 5 + (tickAge * 20) % 14;
+        bctx.fillStyle = i % 3 === 0 ? "#fbbf24" : (i % 3 === 1 ? "#38bdf8" : "#ffffff");
         bctx.fillRect(Math.round(ix + Math.cos(ang) * rad), Math.round(iy + Math.sin(ang) * rad), 2, 2);
       }
     }
 
-    // 이름표 (스포일러 없는 깔끔한 픽셀 라벨)
+    // 이름표 (깔끔한 다크 배지)
     bctx.font = "bold 8px sans-serif";
     bctx.textAlign = "center";
     const drawTag = (tx, ty, label, color) => {
-      const tw = Math.max(38, bctx.measureText(label).width + 8);
-      bctx.fillStyle = "rgba(6,9,18,0.8)";
-      bctx.fillRect(Math.round(tx - tw / 2), Math.round(ty - 8), Math.round(tw), 11);
+      const tw = Math.max(40, bctx.measureText(label).width + 10);
+      bctx.fillStyle = "rgba(9,13,22,0.88)";
+      bctx.fillRect(Math.round(tx - tw / 2), Math.round(ty - 9), Math.round(tw), 12);
       bctx.fillStyle = color;
-      bctx.fillRect(Math.round(tx - tw / 2), Math.round(ty + 2), Math.round(tw), 1);
+      bctx.fillRect(Math.round(tx - tw / 2), Math.round(ty + 2), Math.round(tw), 2);
       bctx.fillStyle = "#f8fafc";
       bctx.fillText(label, Math.round(tx), Math.round(ty));
     };
-    drawTag(ax, ay - 46, `${fA.name || "A"}`, "#3b82f6");
-    drawTag(bx, by - 46, `${fB.name || "B"}`, "#ef4444");
+    drawTag(ax, ay - 46, `${fA.name || "BLUE"}`, "#38bdf8");
+    drawTag(bx, by - 46, `${fB.name || "RED"}`, "#f87171");
 
-    // 상단 콜아웃 텍스트
+    // 상단 콜아웃
     if (frame && frame.callout) {
-      const isFinCol = frame.callout.includes("KO") || frame.callout.includes("TAP") || frame.callout.includes("SUB");
+      const isFinCol = /KO|TAP|SUB/.test(frame.callout);
       bctx.font = "bold 12px monospace";
-      bctx.fillStyle = "#060912";
-      bctx.fillText(frame.callout, cx + 1, 22);
-      bctx.fillStyle = isFinCol ? "#ff5c72" : "#f5b942";
-      bctx.fillText(frame.callout, cx, 21);
+      bctx.fillStyle = "#090d16";
+      bctx.fillText(frame.callout, cx + 1, 20);
+      bctx.fillStyle = isFinCol ? "#fbbf24" : "#f8fafc";
+      bctx.fillText(frame.callout, cx, 19);
     }
 
-    // 메인 캔버스로 선명하게 업스케일
+    bctx.restore();
+
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, cw, ch);
     ctx.drawImage(buf, 0, 0, cw, ch);
+  }
+
+  function formatLogHtmlV97(text, match) {
+    let html = escapeHtmlV97(text || "");
+    // 타임스탬프 강조
+    html = html.replace(/\[(\d+R\s+\d{2}:\d{2}|\d{2}:\d{2})\]/g, '<span class="log-ts">[$1]</span>');
+    // 코너 A/B 이름 하이라이트
+    const nameA = (match && match.sideA && match.sideA.fighter && match.sideA.fighter.name) || "";
+    const nameB = (match && match.sideB && match.sideB.fighter && match.sideB.fighter.name) || "";
+    if (nameA) {
+      const escA = escapeHtmlV97(nameA).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      html = html.replace(new RegExp(escA, "g"), `<span class="log-corner-a">${escapeHtmlV97(nameA)}</span>`);
+    }
+    if (nameB) {
+      const escB = escapeHtmlV97(nameB).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      html = html.replace(new RegExp(escB, "g"), `<span class="log-corner-b">${escapeHtmlV97(nameB)}</span>`);
+    }
+    // KO / 서브미션 / 시그니처 하이라이트
+    html = html.replace(/(KO\s*\/\s*TKO|TKO|KO|결정적 순간!|폭발적으로|정통으로 꽂힙니다!!)/g, '<span class="log-hl-ko">$1</span>');
+    html = html.replace(/(탭아웃!!|서브미션|그립을 깊숙이 잠급니다!|승리)/g, '<span class="log-hl-sub">$1</span>');
+    return html.replace(/\n/g, "<br>");
   }
 
   function syncLogToElapsed(elapsedSec) {
@@ -1150,12 +1328,13 @@
       box.innerHTML = "";
       renderedLogCount = 0;
     }
+    const match = viewerState.match;
     for (let i = renderedLogCount; i < visibleCount; i++) {
       const ev = tl[i];
       const div = document.createElement("div");
       const cls = ev.kind || classifyLogLine(ev.text || "");
       div.className = `mma-log-line ${cls}`;
-      div.textContent = ev.text || "";
+      div.innerHTML = formatLogHtmlV97(ev.text || "", match);
       box.appendChild(div);
     }
     renderedLogCount = visibleCount;
