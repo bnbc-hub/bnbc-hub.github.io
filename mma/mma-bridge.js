@@ -1,12 +1,13 @@
 /**
  * ============================================================================
- * BNBC v92 -> MMA GYM MANAGER BRIDGE ADAPTER (mma/mma-bridge.js)
+ * BNBC -> MMA MANAGER v95 BRIDGE ADAPTER (mma/mma-bridge.js)
  * ============================================================================
- * 기존 BNBC index.html(v92)의 window.BNBC_SUPABASE_LIVE 인증·Supabase RPC를
- * 그대로 재사용하여 #tab-mma-gym(MMAGymUI)과 연결합니다.
- * - 로그인 전: 게스트/로컬 샌드박스 미리보기 가능 (저장 분리)
- * - PIN 인증 완료 시: 9인 정규 멤버 ID로 Supabase 자동 동기화
- * - SQL 미실행 시: 기존 게시판(isMissingDbError)과 동일하게 로컬 폴백 유지
+ * - 기존 window.BNBC_SUPABASE_LIVE 인증(PIN)·Supabase RPC를 그대로 재사용합니다.
+ * - 개인 이메일·실제 PIN·DB 비밀번호·service_role 키를 절대 포함하지 않습니다.
+ * - 비로그인 시: 조회·미리보기만 안내하고, 뽑기/은퇴/등록 시 PIN 로그인을 요청합니다.
+ * - 로그인 시: 소유자(nickname) 기준 영구 DB + localStorage 캐시 자동 동기화.
+ * - 랜덤 매칭: 다른 PIN 소유자들의 등록 파이터 풀에서 체급군 호환 랜덤 매칭
+ *   (풀 부족 시 글로벌 AI 파이터를 "AI 스파링" 라벨로 자동 생성).
  * ============================================================================
  */
 (function (root, factory) {
@@ -20,10 +21,11 @@
 
   const FALLBACK_URL = "https://qvamlhpubjpzkqccnsor.supabase.co";
   const FALLBACK_KEY = "sb_publishable_V0XGipKZhQoHxv_Xh78afg_8y742U6l";
-  const LOCAL_CACHE_PREFIX = "bnbc_mma_v93_cache_";
+  const LOCAL_CACHE_PREFIX = "bnbc_mma_v95_cache_";
 
   let cachedPredictionResult = null;
   let cachedWeeklyQuizResult = null;
+  let cachedHubAccounts = null;
   let mountedHandle = null;
   let lastAuthKey = "";
   let syncTimer = null;
@@ -75,7 +77,6 @@
 
   /**
    * 현재 BNBC 상단 인증 바(PIN 인증) 기준 로그인 멤버 반환
-   * 반환 형식: { userId, displayName, nickname, pin, isAuthenticated }
    */
   function getCurrentUser() {
     const live = getLive();
@@ -95,16 +96,25 @@
 
     return {
       userId: "guest_preview",
-      displayName: "게스트 체험 짐 (상단 PIN 로그인 필요)",
+      displayName: "게스트 체험 (조회·미리보기)",
       nickname: "게스트",
       pin: "",
       isAuthenticated: false
     };
   }
 
-  /**
-   * KST 기준 이번 주 & 직전 마감 주(월~일 KST) ISO 키 계산
-   */
+  function requireAuth() {
+    const user = getCurrentUser();
+    if (!user.isAuthenticated) {
+      return {
+        ok: false,
+        user,
+        message: "상단 BNBC PIN 로그인 후 이용 가능합니다. (비로그인 상태는 조회·미리보기 전용)"
+      };
+    }
+    return { ok: true, user, message: "" };
+  }
+
   function getKstWeekKeys() {
     const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
     const prevKst = new Date(kstNow.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -133,15 +143,9 @@
     return String(nick).trim();
   }
 
-  /**
-   * BNBC 주간 퀴즈 랭킹 & 최신 승부예측 확정 점수 조회 (비동기 사전 로드)
-   * - 진행 중인 주(currentWeekKey): isWeekClosed = false (PENDING 배지용)
-   * - 직전 종료 주(lastClosedWeekKey): isWeekClosed = true (최종 1위 +5장 확정 지급)
-   */
   function refreshBnbcRewardFeeds() {
     const { currentWeekKey, lastClosedWeekKey } = getKstWeekKeys();
 
-    // 1) 직전 마감 주 격투 퀴즈 랭킹 조회 (없으면 현재 주 랭킹으로 PENDING 표시)
     const pQuiz = callRpc("get_bnbc_quiz_ranking_last_week", { p_level: null, p_limit: 50 })
       .then(function (rows) {
         if (Array.isArray(rows) && rows.length > 0) {
@@ -168,7 +172,6 @@
         });
       })
       .catch(function () {
-        // last_week RPC 미배포 시 기존 weekly RPC로 안전 폴백(마감 전 PENDING 상태)
         return callRpc("get_bnbc_quiz_ranking_weekly", { p_level: null, p_limit: 50 })
           .then(function (curRows) {
             if (Array.isArray(curRows)) {
@@ -184,7 +187,6 @@
           .catch(function () {});
       });
 
-    // 2) 최신 마감 승부예측(픽) 점수표 조회 (1등 점수 +10 / 2등 점수 +5)
     const pPred = callRpc("get_bnbc_mma_latest_prediction_scores", {})
       .then(function (res) {
         if (res && res.event_id && Array.isArray(res.standings)) {
@@ -202,16 +204,73 @@
   }
 
   /**
-   * MMAGymUI 에 주입할 동기 + 비동기 브릿지 어댑터 생성
+   * 다른 PIN 소유자 풀에서 체급군 호환 랜덤 매칭 (부족 시 AI 스파링 폴백)
    */
+  function pickRandomOpponent(myWeightClass, myUserId, gachaEngine, movesDb, seed) {
+    const wc = myWeightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+    const candidates = [];
+
+    if (cachedHubAccounts && typeof cachedHubAccounts === "object") {
+      Object.entries(cachedHubAccounts).forEach(function ([uid, acc]) {
+        if (uid === myUserId || !acc || !acc.roster) return;
+        const pool = (acc.roster[wc] || []).filter(function (f) {
+          return f && !f.isRetired && (f.suspensionWeeks || 0) === 0;
+        });
+        pool.forEach(function (f) {
+          candidates.push({
+            userId: uid,
+            gymName: acc.gymName || uid,
+            fighter: f,
+            isAiSparring: false
+          });
+        });
+      });
+    }
+
+    const rng = (seed !== undefined && gachaEngine && gachaEngine.createRng)
+      ? Math.random
+      : Math.random;
+
+    if (candidates.length > 0) {
+      const idx = Math.floor(rng() * candidates.length);
+      return candidates[idx];
+    }
+
+    // 풀 부족 시 글로벌 AI 스파링 파이터 자동 생성
+    if (gachaEngine && typeof gachaEngine.generateFighter === "function") {
+      const grades = ["LOCAL", "UNDERCARD", "MAINCARD", "TITLE"];
+      const g = grades[Math.floor(rng() * grades.length)];
+      const aiFighter = gachaEngine.generateFighter({
+        weightClass: wc,
+        gradeCode: g,
+        movesDb: movesDb || [],
+        isAiSparring: true
+      });
+      return {
+        userId: "ai_sparring_npc",
+        gymName: "AI 스파링",
+        fighter: aiFighter,
+        isAiSparring: true
+      };
+    }
+
+    return null;
+  }
+
   function createAdapter() {
     return {
       getCurrentUser: getCurrentUser,
+      requireAuth: requireAuth,
+      getHubAccounts: function () { return cachedHubAccounts; },
+      pickRandomOpponent: pickRandomOpponent,
 
       loadState: function (userId) {
         try {
           const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + (userId || "guest_preview"));
-          return raw ? JSON.parse(raw) : null;
+          if (raw) return JSON.parse(raw);
+          // 이전 v93 캐시가 있으면 읽기 전용 호환 로드
+          const legacy = localStorage.getItem("bnbc_mma_v93_cache_" + (userId || "guest_preview"));
+          return legacy ? JSON.parse(legacy) : null;
         } catch (e) {
           return null;
         }
@@ -224,7 +283,7 @@
           localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(storeObj));
         } catch (e) {}
 
-        // 로그인(PIN 인증) 완료된 정규 멤버만 Supabase 클라우드 자동 저장
+        // 로그인(PIN 인증) 완료된 정규 멤버만 Supabase 클라우드 영구 저장
         if (user.isAuthenticated && user.pin) {
           const myAccount = storeObj.accounts && storeObj.accounts[user.userId];
           if (myAccount) {
@@ -251,8 +310,13 @@
       syncFromCloud: function () {
         const user = getCurrentUser();
         return refreshBnbcRewardFeeds().then(function () {
-          if (!user.isAuthenticated) return null;
-          return callRpc("get_bnbc_mma_hub", { p_nickname: user.nickname })
+          return callRpc("get_bnbc_mma_hub", { p_nickname: user.isAuthenticated ? user.nickname : null })
+            .then(function (hub) {
+              if (hub && hub.accounts && typeof hub.accounts === "object") {
+                cachedHubAccounts = hub.accounts;
+              }
+              return hub;
+            })
             .catch(function (err) {
               if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] 허브 로드 오류:", err);
               return null;
@@ -262,9 +326,6 @@
     };
   }
 
-  /**
-   * BNBC index.html #panel-mma 내 #tab-mma-gym 마운트 + 상단 PIN 로그인 변화 감지
-   */
   function bootInBnbc(selector) {
     const targetSel = selector || "#tab-mma-gym";
     const el = document.querySelector(targetSel);
@@ -275,9 +336,8 @@
     lastAuthKey = user.userId + ":" + (user.isAuthenticated ? "1" : "0");
 
     mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
-    refreshBnbcRewardFeeds();
+    adapter.syncFromCloud();
 
-    // 상단 인증 바(#bnbc-top-auth-bar)에서 로그인/로그아웃 시 자동 재마운트 (기존 게시판과 동일 4초 주기)
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(function () {
       if (document.hidden) return;
@@ -286,7 +346,7 @@
       if (key !== lastAuthKey) {
         lastAuthKey = key;
         mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
-        refreshBnbcRewardFeeds();
+        adapter.syncFromCloud();
       }
     }, 4000);
 
@@ -295,8 +355,10 @@
 
   return {
     getCurrentUser: getCurrentUser,
+    requireAuth: requireAuth,
     getKstWeekKeys: getKstWeekKeys,
     refreshBnbcRewardFeeds: refreshBnbcRewardFeeds,
+    pickRandomOpponent: pickRandomOpponent,
     createAdapter: createAdapter,
     bootInBnbc: bootInBnbc
   };

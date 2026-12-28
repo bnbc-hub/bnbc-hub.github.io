@@ -1,15 +1,26 @@
 /**
  * ============================================================================
- * MMA GYM MANAGER - GACHA, POTENTIAL & BNBC REWARD ENGINE (mma/mma-gacha.js)
+ * MMA MANAGER v95 - GACHA, GLOBAL ROSTER, AGING & HOF ENGINE (mma/mma-gacha.js)
  * ============================================================================
- * 1. 주간 뽑기 20회 제한 / 10+1 자동 보너스(한도 10 차감, 11명 획득, 천장 11 인정)
- * 2. 하이브리드 재화 (뽑기권 1/10장 or 현금 800/8,000만 원, 적자 시 현금 잠금)
- * 3. 20회 블랙 확정 천장 + 10회 메인카드 이상 보장
- * 4. 6단계 고유 등급 (34 / 30 / 22 / 8 / 4 / 2%)
- * 5. 메인카드 4% 블랙급 잠재력 + 부상/패배 시 PA 붕괴 + 단련도 60 개화
- * 6. 18종 체형 아키타입 + 40종 특성(전투15/경영15/결함10) + 블랙 3종 특전
- * 7. 4인 고정 로스터(경량2 + 중량2) + 보류함 2칸 + 11연 임시 트레이 일괄 환원
- * 8. BNBC 기존 승부예측(1등 점수 +10 / 2등 점수 +5) & 주간 격투퀴즈(마감 1등 +5) 연동
+ * [밸런스 요약 (v95)]
+ * - 주간 뽑기 한도: 20회 / 주 (10+1 일괄 뽑기 시 한도 10 차감, 11명 획득)
+ * - 등급 확률 (합계 정확히 100.0%):
+ *     STREET 36.7% | LOCAL 30.0% | UNDERCARD 21.0% | MAINCARD 8.0% | TITLE 4.0% | BLACK 0.3%
+ *     -> 블랙 기본 확률 0.3% (단순 기댓값 약 333회 뽑기) + 하드 천장 200회
+ * - 티켓 수급 vs 소비 비교:
+ *     * BNBC 승부예측 1위: +10장 / 2위: +5장 (대회 마감 기준)
+ *     * BNBC 주간 격투퀴즈 1위: +5장 / 주
+ *     * 명예의 전당(HOF) 은퇴 선수 1명당: +5장 / 7일 (중복 수령 차단, 최대 10명 슬롯)
+ *     * 주간 미션 완료: 항목당 +1장
+ *     * 평가: 무과금 상위권(예측1위+퀴즈1위+HOF 1명)은 주 20회 한도를 안정적으로 채우며,
+ *       HOF 2명 이상 보유 시 초과 티켓은 차주 이월되도록 설계(한도 20회/주로 인플레이션 제어).
+ * - 생애주기(에이징):
+ *     * 영입 시 만 18세 시작, 현실 시간 7일마다 +1세 (최대 45세)
+ *     * 18~26세 성장기 / 27~34세 전성기 / 35~44세 노쇠화(-2.5%/세, 경험 IQ 보존) / 45세 은퇴 대기
+ * - 은퇴 시스템:
+ *     * 조기 은퇴: 보유 현역 선수 1명에게 은퇴 선수 능력치의 1% 영구 전승 (스탯당 최대 +8 상한)
+ *     * 은퇴식 → 명예의 전당(HOF): 영구 전시 + 7일마다 뽑기권 +5장 수령
+ * - 국적: 16개국(한국·일본·중국·호주·미국·러시아·조지아·프랑스·영국·브라질·캐나다·몽골·포르투갈·멕시코·폴란드·뉴질랜드)
  * ============================================================================
  */
 (function (root, factory) {
@@ -21,11 +32,13 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
   const CONFIG = {
     WEEKLY_PULL_LIMIT: 20,
     CASH_COST_SINGLE: 800,
     CASH_COST_TEN_PLUS_ONE: 8000,
-    PITY_BLACK_LIMIT: 20,
+    PITY_BLACK_LIMIT: 200,
     PITY_MAINCARD_LIMIT: 10,
     MAINCARD_BLACK_POTENTIAL_RATE: 0.04,
     AWAKENING_TRAINING_REQ: 60,
@@ -33,10 +46,22 @@
     ROSTER_PER_WEIGHT: 2,
     BENCH_LIMIT: 2,
     INITIAL_MOVE_COUNT: 30,
+    AGE_START: 18,
+    AGE_PEAK_START: 27,
+    AGE_DECLINE_START: 35,
+    AGE_MAX: 45,
+    AGE_DAYS_PER_YEAR: 7,
+    INHERIT_RATE: 0.01,
+    INHERIT_MAX_BONUS_PER_STAT: 8,
+    INHERIT_MAX_COUNT: 10,
+    HOF_WEEKLY_TICKETS: 5,
+    HOF_CLAIM_DAYS: 7,
+    HOF_MAX_SLOTS: 10,
     REWARDS: {
       PREDICTION_FIRST: 10,
       PREDICTION_SECOND: 5,
       WEEKLY_QUIZ_FIRST: 5,
+      HOF_WEEKLY: 5,
       MISSION_DEFAULT: 1
     }
   };
@@ -56,16 +81,120 @@
 
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
 
+  // 합계: 0.367 + 0.300 + 0.210 + 0.080 + 0.040 + 0.003 = 1.000 (100.0%)
   const GRADES = {
-    STREET:    { code: "STREET",    name: "스트리트", color: "#8b9bb4", rate: 0.34, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
-    LOCAL:     { code: "LOCAL",     name: "로컬",     color: "#cd7f32", rate: 0.30, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
-    UNDERCARD: { code: "UNDERCARD", name: "언더카드", color: "#c0cbd8", rate: 0.22, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
-    MAINCARD:  { code: "MAINCARD",  name: "메인카드", color: "#f5b942", rate: 0.08, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
-    TITLE:     { code: "TITLE",     name: "타이틀급", color: "#b388ff", rate: 0.04, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
-    BLACK:     { code: "BLACK",     name: "블랙",     color: "#2ee5b5", rate: 0.02, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
+    STREET:    { code: "STREET",    name: "스트리트", color: "#8b9bb4", rate: 0.367, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
+    LOCAL:     { code: "LOCAL",     name: "로컬",     color: "#cd7f32", rate: 0.300, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
+    UNDERCARD: { code: "UNDERCARD", name: "언더카드", color: "#c0cbd8", rate: 0.210, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
+    MAINCARD:  { code: "MAINCARD",  name: "메인카드", color: "#f5b942", rate: 0.080, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
+    TITLE:     { code: "TITLE",     name: "타이틀급", color: "#b388ff", rate: 0.040, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
+    BLACK:     { code: "BLACK",     name: "블랙",     color: "#2ee5b5", rate: 0.003, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
   };
 
   const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
+
+  // 16개국 글로벌 국적 & 현실적 인명 풀 (한국·일본·중국·호주·미국·러시아·조지아·프랑스·영국·브라질·캐나다·몽골·포르투갈·멕시코·폴란드·뉴질랜드)
+  const COUNTRIES = [
+    {
+      code: "KR", name: "대한민국", flag: "🇰🇷", color: "#3b82f6",
+      order: "FL",
+      first: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황"],
+      last:  ["태산", "도현", "준호", "민수", "진우", "혁준", "승우", "건우", "재원", "지훈", "성민", "호진", "우석", "현우", "대호", "찬혁"]
+    },
+    {
+      code: "JP", name: "일본", flag: "🇯🇵", color: "#ef4444",
+      order: "LF",
+      first: ["켄타", "타쿠야", "유토", "렌", "하루토", "카즈마", "료", "신지", "다이스케", "히로키", "소타", "케이"],
+      last:  ["타카하시", "사토", "스즈키", "와타나베", "이토", "야마모토", "나카무라", "코바야시", "호리구치", "아사쿠라", "모리", "오카다"]
+    },
+    {
+      code: "CN", name: "중국", flag: "🇨🇳", color: "#dc2626",
+      order: "LF",
+      first: ["웨일", "하오", "진", "리", "펑", "준", "밍", "웨이", "타오", "카이", "보", "샤오"],
+      last:  ["장", "왕", "리", "류", "천", "양", "자오", "황", "송", "저우", "우", "쉬"]
+    },
+    {
+      code: "AU", name: "호주", flag: "🇦🇺", color: "#eab308",
+      order: "FL",
+      first: ["잭", "리암", "라클란", "타이슨", "딜런", "알렉스", "댄", "조쉬", "벤", "샘", "코너", "네이선"],
+      last:  ["볼카노프스키", "휘태커", "델라 마달레나", "후커", "튜이바사", "머피", "크레이그", "매디슨", "켈리", "브라운", "밀러", "스미스"]
+    },
+    {
+      code: "US", name: "미국", flag: "🇺🇸", color: "#2563eb",
+      order: "FL",
+      first: ["저스틴", "더스틴", "콜비", "션", "맥스", "라이언", "마이크", "크리스", "케빈", "데릭", "브라이언", "토니"],
+      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", " sandhagen".trim(), "힐", "번즈", "커티스"]
+    },
+    {
+      code: "RU", name: "러시아", flag: "🇷🇺", color: "#0ea5e9",
+      order: "FL",
+      first: ["이슬람", "마고메드", "샤밀", "표트르", "알렉산더", "드미트리", "니키타", "세르게이", "우마르", "아르만", "무슬림", "이브라힘"],
+      last:  ["마카체프", "안칼라예프", "얀", "볼코프", "파블로비치", "누르마고메도프", "차루키안", "치마예프", "모블로예프", "크릴로프", "아스카로프", "살리호프"]
+    },
+    {
+      code: "GE", name: "조지아", flag: "🇬🇪", color: "#f43f5e",
+      order: "FL",
+      first: ["일리아", "메랍", "기가", "로만", "구람", "알렉산드레", "바노", "기오르기", "다비트", "레반"],
+      last:  ["토푸리아", "드발리쉬빌리", "치카제", "돌리제", "쿠타텔라제", "마카샤라", "벨라키아", "바라미제", "조지아니", "아브라미아"]
+    },
+    {
+      code: "FR", name: "프랑스", flag: "🇫🇷", color: "#6366f1",
+      order: "FL",
+      first: ["시릴", "브누아", "나수르딘", "앙투안", "루카", "마티유", "플로리안", "쥘리앙", "케빈", "테오"],
+      last:  ["간", "생드니", "이마보프", "라파", "르클레르", "로랑", "디알로", "모렐", "뒤부아", "베르나르"]
+    },
+    {
+      code: "GB", name: "영국", flag: "🇬🇧", color: "#1d4ed8",
+      order: "FL",
+      first: ["톰", "리온", "패디", "아놀드", "마이클", "대런", "폴", "루크", "해리", "조지"],
+      last:  ["아스피날", "에드워즈", "핌블렛", "앨런", "페이지", "틸", "크레이그", "모카예프", "우드", "쇼어"]
+    },
+    {
+      code: "BR", name: "브라질", flag: "🇧🇷", color: "#22c55e",
+      order: "FL",
+      first: ["찰스", "알렉스", "알레샨드리", "데이비슨", "카를로스", "제앙", "루카스", "마테우스", "페드루", "브루누"],
+      last:  ["올리베이라", "페레이라", "판토자", "피게이레두", "프라치스", "실바", "보할류", "모이카노", "번즈", "코스타"]
+    },
+    {
+      code: "CA", name: "캐나다", flag: "🇨🇦", color: "#ef4444",
+      order: "FL",
+      first: ["조르주", "마이크", "찰스", "카일", "에릭", "제이슨", "마크", "타일러", "브랜든", "노아"],
+      last:  ["생피에르", "맬롯", "주르댕", "넬슨", "로버트슨", "클라크", "트렘블레이", "가뇽", "부샤르", "고티에"]
+    },
+    {
+      code: "MN", name: "몽골", flag: "🇲🇳", color: "#f59e0b",
+      order: "FL",
+      first: ["바트", "에르데네", "간볼드", "템울렌", "수흐", "바야르", "오치르", "뭉크", "나랑", "투무르"],
+      last:  ["바타르", "볼드", "도르지", "에르덴", "간투가", "하스바타르", "체렌", "자르갈", "오트곤", "수렌"]
+    },
+    {
+      code: "PT", name: "포르투갈", flag: "🇵🇹", color: "#16a34a",
+      order: "FL",
+      first: ["마넬", "주앙", "디에구", "티아구", "안드레", "페드루", "하파엘", "곤살루", "미겔", "루이스"],
+      last:  ["카페", "페레이라", "실바", "산투스", "올리베이라", "코스타", "멘데스", "알메이다", "로페스", "피레이"]
+    },
+    {
+      code: "MX", name: "멕시코", flag: "🇲🇽", color: "#10b981",
+      order: "FL",
+      first: ["브랜든", "야이르", "라울", "디에고", "에드가", "마누엘", "카를로스", "오스카", "페르난도", "마리오"],
+      last:  ["모레노", "로드리게스", "로사스", "로페스", "차이레스", "토레스", "에르난데스", "가르시아", "라미레스", "셀라야"]
+    },
+    {
+      code: "PL", name: "폴란드", flag: "🇵🇱", color: "#e11d48",
+      order: "FL",
+      first: ["얀", "마테우스", "마르친", "야쿠브", "바르토시", "토마시", "카밀", "피오트르", "미하우", "파벨"],
+      last:  ["블라코비츠", "감롯", "티부라", "렌보츠키", "파비안스키", "코발스키", "노박", "비엔코프스키", "카롤라크", "브조조프스키"]
+    },
+    {
+      code: "NZ", name: "뉴질랜드", flag: "🇳🇿", color: "#06b6d4",
+      order: "FL",
+      first: ["이스라엘", "댄", "카이", "카를로스", "브래드", "저스틴", "셰인", "마크", "루크", "핀"],
+      last:  ["아데산야", "후커", "카라프랑스", "울버그", "리델", "타파", "영", "헌트", "네이선", "브룩스"]
+    }
+  ];
+
+  const COUNTRY_MAP = {};
+  COUNTRIES.forEach(c => { COUNTRY_MAP[c.code] = c; });
 
   const BLACK_PERKS = {
     APEX_SWITCH: {
@@ -156,12 +285,11 @@
   };
 
   const ALL_PRO_TRAITS = [...TRAITS.COMBAT_PRO, ...TRAITS.MGMT_PRO];
-  const FIRST_NAMES = ["강", "김", "박", "최", "이", "정", "한", "윤", "조", "서", "임", "장", "백", "송", "문", "신", "허", "오"];
-  const LAST_NAMES  = ["태산", "도현", "준호", "민수", "진우", "혁준", "승우", "건우", "재원", "지훈", "성민", "호진", "우석", "현우", "시우", "대호", "찬혁", "유성"];
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
   function randInt(rng, min, max) { return Math.floor(rng() * (max - min + 1)) + min; }
   function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+  function round2(n) { return Math.round(n * 100) / 100; }
 
   function createRng(seed) {
     if (seed === null || seed === undefined || seed === "") return Math.random;
@@ -172,6 +300,21 @@
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+  }
+
+  function generateGlobalName(rng, preferredCode = null) {
+    const c = (preferredCode && COUNTRY_MAP[preferredCode]) ? COUNTRY_MAP[preferredCode] : pick(rng, COUNTRIES);
+    const fn = pick(rng, c.first);
+    const ln = pick(rng, c.last);
+    let name;
+    if (c.code === "KR") {
+      name = fn + ln;
+    } else if (c.order === "LF") {
+      name = ln + " " + fn;
+    } else {
+      name = fn + " " + ln;
+    }
+    return { name, countryCode: c.code, nationality: c.name, flag: c.flag, countryColor: c.color };
   }
 
   function sampleUnique(rng, pool, count, excludeSet = new Set()) {
@@ -207,8 +350,52 @@
       roster: { LIGHT: [], HEAVY: [] },
       bench: [],
       pendingTray: [],
+      hallOfFame: [],
+      retiredHistory: [],
       claimedRewards: {}
     };
+  }
+
+  function ensureAccountV95Fields(account) {
+    if (!account) return account;
+    if (!Array.isArray(account.hallOfFame)) account.hallOfFame = [];
+    if (!Array.isArray(account.retiredHistory)) account.retiredHistory = [];
+    if (!account.claimedRewards) account.claimedRewards = {};
+    if (!account.roster) account.roster = { LIGHT: [], HEAVY: [] };
+    if (!Array.isArray(account.roster.LIGHT)) account.roster.LIGHT = [];
+    if (!Array.isArray(account.roster.HEAVY)) account.roster.HEAVY = [];
+    if (!Array.isArray(account.bench)) account.bench = [];
+    if (!Array.isArray(account.pendingTray)) account.pendingTray = [];
+    account.roster.LIGHT.forEach(ensureFighterV95Fields);
+    account.roster.HEAVY.forEach(ensureFighterV95Fields);
+    account.bench.forEach(ensureFighterV95Fields);
+    account.pendingTray.forEach(ensureFighterV95Fields);
+    account.hallOfFame.forEach(ensureFighterV95Fields);
+    return account;
+  }
+
+  function ensureFighterV95Fields(fighter) {
+    if (!fighter) return fighter;
+    if (!fighter.countryCode || !COUNTRY_MAP[fighter.countryCode]) {
+      const c = COUNTRY_MAP.KR;
+      fighter.countryCode = c.code;
+      fighter.nationality = c.name;
+      fighter.flag = c.flag;
+      fighter.countryColor = c.color;
+    } else {
+      const c = COUNTRY_MAP[fighter.countryCode];
+      fighter.nationality = fighter.nationality || c.name;
+      fighter.flag = fighter.flag || c.flag;
+      fighter.countryColor = fighter.countryColor || c.color;
+    }
+    if (!fighter.bornAt) fighter.bornAt = fighter.createdAt || new Date().toISOString();
+    if (typeof fighter.ageBase !== "number") fighter.ageBase = CONFIG.AGE_START;
+    if (typeof fighter.isRetired !== "boolean") fighter.isRetired = false;
+    if (typeof fighter.retireType === "undefined") fighter.retireType = null;
+    if (!fighter.inheritedBonus) fighter.inheritedBonus = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
+    if (!fighter.inheritedAccum) fighter.inheritedAccum = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
+    if (typeof fighter.inheritCount !== "number") fighter.inheritCount = 0;
+    return fighter;
   }
 
   function resetWeeklyPullLimit(account) {
@@ -226,9 +413,10 @@
 
     if (account.pityBlack >= CONFIG.PITY_BLACK_LIMIT) {
       gradeCode = "BLACK";
-      pityTriggered = "BLACK_20_PITY";
+      pityTriggered = "BLACK_200_PITY";
     } else if (account.pityMaincard >= CONFIG.PITY_MAINCARD_LIMIT) {
-      gradeCode = pickWeighted(rng, { MAINCARD: 8, TITLE: 4, BLACK: 2 });
+      // 10회 보장 시에도 블랙 0.3% 희소성 유지 (메인카드 80% / 타이틀 19.7% / 블랙 0.3%)
+      gradeCode = pickWeighted(rng, { MAINCARD: 0.800, TITLE: 0.197, BLACK: 0.003 });
       pityTriggered = "MAINCARD_10_PITY";
     } else {
       const weights = {};
@@ -309,11 +497,12 @@
     };
   }
 
-  function generateFighter({ weightClass, gradeCode, pityTriggered = null, movesDb = null, rng = Math.random }) {
+  function generateFighter({ weightClass, gradeCode, pityTriggered = null, movesDb = null, rng = Math.random, countryCode = null, isAiSparring = false }) {
     const wc = WEIGHT_BASE[weightClass] ? weightClass : "LIGHT";
     const grade = GRADES[gradeCode] || GRADES.STREET;
     const baseBody = WEIGHT_BASE[wc];
     const archetype = pick(rng, ARCHETYPES);
+    const identity = generateGlobalName(rng, countryCode);
 
     const height = baseBody.height + randInt(rng, archetype.h[0], archetype.h[1]);
     const armReach = baseBody.armReach + randInt(rng, archetype.arm[0], archetype.arm[1]);
@@ -348,10 +537,15 @@
     }
 
     const moveset = assignInitialMoves(rng, archetype, pockets, movesDb, grade.sigLv);
+    const nowIso = new Date().toISOString();
 
     return {
       id: `F_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      name: `${pick(rng, FIRST_NAMES)}${pick(rng, LAST_NAMES)}`,
+      name: identity.name,
+      countryCode: identity.countryCode,
+      nationality: identity.nationality,
+      flag: identity.flag,
+      countryColor: identity.countryColor,
       weightClass: wc,
       grade: gradeCode,
       effectiveGrade: gradeCode,
@@ -390,11 +584,300 @@
       condition: 1.0,
       suspensionWeeks: 0,
       injury: null,
-      createdAt: new Date().toISOString()
+      ageBase: CONFIG.AGE_START,
+      bornAt: nowIso,
+      isRetired: false,
+      retireType: null,
+      hofEnteredAt: null,
+      lastHofClaimAt: null,
+      inheritedBonus: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 },
+      inheritedAccum: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 },
+      inheritCount: 0,
+      isAiSparring: Boolean(isAiSparring),
+      createdAt: nowIso
+    };
+  }
+
+  // ==========================================================================
+  // 에이징(18~45세) & 노쇠화(35세+) 엔진
+  // ==========================================================================
+  function computeFighterAge(fighter, nowMs = Date.now()) {
+    ensureFighterV95Fields(fighter);
+    const bornMs = Date.parse(fighter.bornAt || fighter.createdAt || "") || nowMs;
+    const elapsedDays = Math.max(0, (nowMs - bornMs) / MS_PER_DAY);
+    const ageYears = Math.floor(elapsedDays / CONFIG.AGE_DAYS_PER_YEAR);
+    return clamp((fighter.ageBase || CONFIG.AGE_START) + ageYears, CONFIG.AGE_START, CONFIG.AGE_MAX);
+  }
+
+  function getAgeCurveModifiers(age) {
+    const a = clamp(Math.floor(age), CONFIG.AGE_START, CONFIG.AGE_MAX);
+    if (a >= CONFIG.AGE_MAX) {
+      return {
+        age: a,
+        phase: "RETIRE_DUE",
+        label: "은퇴 대기",
+        isDeclining: true,
+        isRetireDue: true,
+        declineYears: a - (CONFIG.AGE_DECLINE_START - 1),
+        spdCrdMult: round2(Math.max(0.65, 1 - (a - 34) * 0.028)),
+        strChnMult: round2(Math.max(0.75, 1 - (a - 34) * 0.014)),
+        powGrpMult: round2(Math.max(0.84, 1 - (a - 34) * 0.008)),
+        fightIqBonus: round2((a - 34) * 0.5)
+      };
+    }
+    if (a >= CONFIG.AGE_DECLINE_START) {
+      const over = a - (CONFIG.AGE_DECLINE_START - 1);
+      return {
+        age: a,
+        phase: "DECLINE",
+        label: `노쇠화 (-${over}년차)`,
+        isDeclining: true,
+        isRetireDue: false,
+        declineYears: over,
+        spdCrdMult: round2(Math.max(0.68, 1 - over * 0.028)),
+        strChnMult: round2(Math.max(0.78, 1 - over * 0.014)),
+        powGrpMult: round2(Math.max(0.86, 1 - over * 0.008)),
+        fightIqBonus: round2(over * 0.5)
+      };
+    }
+    if (a >= CONFIG.AGE_PEAK_START) {
+      return {
+        age: a,
+        phase: "PEAK",
+        label: "전성기",
+        isDeclining: false,
+        isRetireDue: false,
+        declineYears: 0,
+        spdCrdMult: 1,
+        strChnMult: 1,
+        powGrpMult: 1,
+        fightIqBonus: round2((a - 26) * 0.2)
+      };
+    }
+    return {
+      age: a,
+      phase: "GROWTH",
+      label: "성장기",
+      isDeclining: false,
+      isRetireDue: false,
+      declineYears: 0,
+      spdCrdMult: 1,
+      strChnMult: 1,
+      powGrpMult: 1,
+      fightIqBonus: 0
+    };
+  }
+
+  function getEffectiveStats(fighter, nowMs = Date.now()) {
+    ensureFighterV95Fields(fighter);
+    const age = computeFighterAge(fighter, nowMs);
+    const curve = getAgeCurveModifiers(age);
+    const stats = {};
+    for (const k of STAT_KEYS) {
+      const base = Number((fighter.stats && fighter.stats[k]) || 40);
+      const inh = Number((fighter.inheritedBonus && fighter.inheritedBonus[k]) || 0);
+      let mult = 1;
+      if (k === "SPD" || k === "CRD") mult = curve.spdCrdMult;
+      else if (k === "STR" || k === "CHN") mult = curve.strChnMult;
+      else mult = curve.powGrpMult;
+      stats[k] = clamp(Math.round((base + inh) * mult), 20, 99);
+    }
+    return { stats, age, curve, inheritedBonus: Object.assign({}, fighter.inheritedBonus) };
+  }
+
+  // ==========================================================================
+  // 조기 은퇴(1% 능력치 전승) & 은퇴식 → 명예의 전당(HOF, 7일마다 +5권)
+  // ==========================================================================
+  function previewEarlyRetirement(retiringFighter, targetFighter) {
+    if (!retiringFighter || !targetFighter) return null;
+    ensureFighterV95Fields(retiringFighter);
+    ensureFighterV95Fields(targetFighter);
+    const deltas = {};
+    const projectedIntGain = {};
+    let totalRaw = 0;
+    for (const k of STAT_KEYS) {
+      const raw = round2(Number((retiringFighter.stats && retiringFighter.stats[k]) || 0) * CONFIG.INHERIT_RATE);
+      deltas[k] = raw;
+      totalRaw += raw;
+      const curBonus = Number((targetFighter.inheritedBonus && targetFighter.inheritedBonus[k]) || 0);
+      const curAccum = Number((targetFighter.inheritedAccum && targetFighter.inheritedAccum[k]) || 0);
+      const nextTotal = curBonus + curAccum + raw;
+      const nextInt = Math.min(CONFIG.INHERIT_MAX_BONUS_PER_STAT, Math.floor(nextTotal));
+      projectedIntGain[k] = Math.max(0, nextInt - curBonus);
+    }
+    return {
+      rate: CONFIG.INHERIT_RATE,
+      deltas,
+      projectedIntGain,
+      totalRaw: round2(totalRaw),
+      canInherit: (targetFighter.inheritCount || 0) < CONFIG.INHERIT_MAX_COUNT
+    };
+  }
+
+  function findFighterLocation(account, fighterId) {
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      const idx = (account.roster[wc] || []).findIndex(f => f.id === fighterId);
+      if (idx !== -1) return { area: "roster", wc, idx, fighter: account.roster[wc][idx] };
+    }
+    const bIdx = (account.bench || []).findIndex(f => f.id === fighterId);
+    if (bIdx !== -1) return { area: "bench", wc: null, idx: bIdx, fighter: account.bench[bIdx] };
+    return null;
+  }
+
+  function retireFighterEarly(account, retiringFighterId, targetFighterId, nowMs = Date.now()) {
+    ensureAccountV95Fields(account);
+    if (retiringFighterId === targetFighterId) {
+      return { ok: false, message: "은퇴 선수 본인에게는 능력치를 전승할 수 없습니다." };
+    }
+    const srcLoc = findFighterLocation(account, retiringFighterId);
+    if (!srcLoc) return { ok: false, message: "은퇴시킬 선수를 찾을 수 없습니다." };
+    const tgtLoc = findFighterLocation(account, targetFighterId);
+    if (!tgtLoc) return { ok: false, message: "전승받을 현역 선수를 선택해 주세요." };
+
+    const src = srcLoc.fighter;
+    const tgt = tgtLoc.fighter;
+    if ((tgt.inheritCount || 0) >= CONFIG.INHERIT_MAX_COUNT) {
+      return { ok: false, message: `${tgt.name} 선수는 최대 전승 횟수(${CONFIG.INHERIT_MAX_COUNT}회)에 도달했습니다.` };
+    }
+
+    const preview = previewEarlyRetirement(src, tgt);
+    const appliedInt = {};
+    for (const k of STAT_KEYS) {
+      const curBonus = Number(tgt.inheritedBonus[k] || 0);
+      const curAccum = Number(tgt.inheritedAccum[k] || 0);
+      const combined = curAccum + preview.deltas[k];
+      const gainInt = Math.floor(combined);
+      const nextBonus = Math.min(CONFIG.INHERIT_MAX_BONUS_PER_STAT, curBonus + gainInt);
+      tgt.inheritedBonus[k] = nextBonus;
+      tgt.inheritedAccum[k] = round2(combined - gainInt);
+      appliedInt[k] = nextBonus - curBonus;
+    }
+    tgt.inheritCount = (tgt.inheritCount || 0) + 1;
+
+    if (srcLoc.area === "roster") account.roster[srcLoc.wc].splice(srcLoc.idx, 1);
+    else account.bench.splice(srcLoc.idx, 1);
+
+    const retiredAt = new Date(nowMs).toISOString();
+    const record = {
+      fighterId: src.id,
+      name: src.name,
+      flag: src.flag,
+      countryCode: src.countryCode,
+      nationality: src.nationality,
+      weightClass: src.weightClass,
+      grade: src.grade,
+      ageAtRetire: computeFighterAge(src, nowMs),
+      wins: src.wins || 0,
+      losses: src.losses || 0,
+      retireType: "EARLY",
+      targetFighterId: tgt.id,
+      targetFighterName: tgt.name,
+      inheritedRaw: preview.deltas,
+      inheritedAppliedInt: appliedInt,
+      retiredAt
+    };
+    account.retiredHistory.unshift(record);
+
+    return {
+      ok: true,
+      record,
+      targetFighter: tgt,
+      message: `${src.name} 조기 은퇴 완료! ${tgt.name}에게 능력치 1% 전승 적용.`
+    };
+  }
+
+  function retireFighterCeremony(account, fighterId, nowMs = Date.now()) {
+    ensureAccountV95Fields(account);
+    if (account.hallOfFame.length >= CONFIG.HOF_MAX_SLOTS) {
+      return { ok: false, message: `명예의 전당 슬롯(${CONFIG.HOF_MAX_SLOTS}명)이 가득 찼습니다.` };
+    }
+    const loc = findFighterLocation(account, fighterId);
+    if (!loc) return { ok: false, message: "은퇴식을 진행할 선수를 찾을 수 없습니다." };
+
+    const f = loc.fighter;
+    if (loc.area === "roster") account.roster[loc.wc].splice(loc.idx, 1);
+    else account.bench.splice(loc.idx, 1);
+
+    const iso = new Date(nowMs).toISOString();
+    f.isRetired = true;
+    f.retireType = "CEREMONY";
+    f.ageAtRetire = computeFighterAge(f, nowMs);
+    f.hofEnteredAt = iso;
+    f.lastHofClaimAt = iso; // 최초 7일 경과 후 +5장 수령 가능 (즉시 어뷰징 방지)
+    f.hofClaimCount = 0;
+
+    account.hallOfFame.unshift(f);
+    account.retiredHistory.unshift({
+      fighterId: f.id,
+      name: f.name,
+      flag: f.flag,
+      countryCode: f.countryCode,
+      nationality: f.nationality,
+      weightClass: f.weightClass,
+      grade: f.grade,
+      ageAtRetire: f.ageAtRetire,
+      wins: f.wins || 0,
+      losses: f.losses || 0,
+      retireType: "CEREMONY",
+      retiredAt: iso
+    });
+
+    return {
+      ok: true,
+      fighter: f,
+      message: `${f.name} 은퇴식 완료! 명예의 전당에 영구 헌액되었습니다. (7일마다 뽑기권 +${CONFIG.HOF_WEEKLY_TICKETS}장)`
+    };
+  }
+
+  function getHofClaimStatus(hofFighter, nowMs = Date.now()) {
+    if (!hofFighter) return { canClaim: false, remainingMs: 0, remainingLabel: "정보 없음", rewardTickets: CONFIG.HOF_WEEKLY_TICKETS };
+    const lastMs = Date.parse(hofFighter.lastHofClaimAt || hofFighter.hofEnteredAt || "") || nowMs;
+    const cycleMs = CONFIG.HOF_CLAIM_DAYS * MS_PER_DAY;
+    const elapsed = Math.max(0, nowMs - lastMs);
+    const remainingMs = Math.max(0, cycleMs - elapsed);
+    const canClaim = remainingMs === 0;
+    const d = Math.floor(remainingMs / MS_PER_DAY);
+    const h = Math.floor((remainingMs % MS_PER_DAY) / 3600000);
+    const m = Math.floor((remainingMs % 3600000) / 60000);
+    return {
+      canClaim,
+      remainingMs,
+      remainingLabel: canClaim ? "수령 가능!" : `${d}일 ${String(h).padStart(2, "0")}시간 ${String(m).padStart(2, "0")}분 남음`,
+      rewardTickets: CONFIG.HOF_WEEKLY_TICKETS
+    };
+  }
+
+  function claimHofTickets(account, hofFighterId, nowMs = Date.now()) {
+    ensureAccountV95Fields(account);
+    const hf = account.hallOfFame.find(x => x.id === hofFighterId);
+    if (!hf) return { ok: false, grantedTickets: 0, message: "명예의 전당 선수를 찾을 수 없습니다." };
+
+    const status = getHofClaimStatus(hf, nowMs);
+    if (!status.canClaim) {
+      return {
+        ok: false,
+        alreadyClaimed: true,
+        grantedTickets: 0,
+        remainingLabel: status.remainingLabel,
+        message: `아직 수령 주기가 되지 않았습니다. (${status.remainingLabel})`
+      };
+    }
+
+    const reward = CONFIG.HOF_WEEKLY_TICKETS;
+    account.tickets = (account.tickets || 0) + reward;
+    hf.lastHofClaimAt = new Date(nowMs).toISOString();
+    hf.hofClaimCount = (hf.hofClaimCount || 0) + 1;
+
+    return {
+      ok: true,
+      grantedTickets: reward,
+      totalTickets: account.tickets,
+      message: `명예의 전당 [${hf.name}] 주간 보상! 뽑기권 +${reward}장 지급 완료.`
     };
   }
 
   function pullFighters(account, gymState, options = {}) {
+    ensureAccountV95Fields(account);
     const mode = options.mode === "TEN_PLUS_ONE" ? "TEN_PLUS_ONE" : "SINGLE";
     const payMode = options.payMode === "CASH" ? "CASH" : "TICKET";
     const weightClass = WEIGHT_BASE[options.weightClass] ? options.weightClass : "LIGHT";
@@ -452,6 +935,7 @@
   }
 
   function assignFromTrayToRoster(account, trayFighterId, replaceFighterId = null) {
+    ensureAccountV95Fields(account);
     const idx = account.pendingTray.findIndex(f => f.id === trayFighterId);
     if (idx === -1) return { ok: false, message: "트레이에 해당 선수가 없습니다." };
 
@@ -484,6 +968,7 @@
   }
 
   function moveTrayToBench(account, trayFighterId) {
+    ensureAccountV95Fields(account);
     if (account.bench.length >= CONFIG.BENCH_LIMIT) {
       return { ok: false, reason: "BENCH_FULL", message: `연습생 보류함(${CONFIG.BENCH_LIMIT}/${CONFIG.BENCH_LIMIT})이 가득 찼습니다.` };
     }
@@ -495,6 +980,7 @@
   }
 
   function dismantleRemainingTray(account, keepIds = []) {
+    ensureAccountV95Fields(account);
     const keepSet = new Set(keepIds);
     let gainedExp = 0;
     let count = 0;
@@ -695,8 +1181,13 @@
   }
 
   return {
-    CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, GRADES, GRADE_ORDER, BLACK_PERKS, ARCHETYPES, TRAITS,
-    createAccountState, resetWeeklyPullLimit, generateFighter, pullFighters,
+    CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER,
+    COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
+    createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
+    resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
+    computeFighterAge, getAgeCurveModifiers, getEffectiveStats,
+    previewEarlyRetirement, retireFighterEarly,
+    retireFighterCeremony, getHofClaimStatus, claimHofTickets,
     assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray,
     applyPotentialDecay, checkPotentialAwakening,
     settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey
