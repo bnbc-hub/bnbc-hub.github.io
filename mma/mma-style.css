@@ -1,0 +1,195 @@
+/* ============================================================================
+ * MMA GYM MANAGER - SCOPED STYLESHEET (mma/mma-style.css)
+ * 모든 선택자는 #tab-mma-gym 하위 .mma-* 로 완전 격리됩니다.
+ * ============================================================================ */
+#tab-mma-gym {
+  --mma-bg: #0a0d13;
+  --mma-panel: #121824;
+  --mma-sub: #192233;
+  --mma-hover: #212c42;
+  --mma-border: #26334a;
+  --mma-text: #e8eef8;
+  --mma-muted: #8b9bb4;
+  --mma-mint: #2ee5b5;
+  --mma-mint-dim: rgba(46, 229, 181, 0.14);
+  --mma-gold: #f5b942;
+  --mma-gold-dim: rgba(245, 185, 66, 0.16);
+  --mma-red: #ff5c72;
+  --mma-red-dim: rgba(255, 92, 114, 0.16);
+  --mma-blue: #58a6ff;
+  --mma-blue-dim: rgba(88, 166, 255, 0.15);
+  --mma-purple: #b388ff;
+  --mma-purple-dim: rgba(179, 136, 255, 0.16);
+
+  background: var(--mma-bg);
+  color: var(--mma-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  padding: 16px;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+#tab-mma-gym *, #tab-mma-gym *::before, #tab-mma-gym *::after { box-sizing: border-box; }
+#tab-mma-gym .mma-wrap { max-width: 1340px; margin: 0 auto; }
+
+#tab-mma-gym .mma-hud {
+  background: linear-gradient(135deg, #131c2b, #0e141f);
+  border: 1px solid var(--mma-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+#tab-mma-gym .mma-hud-top {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 10px; padding-bottom: 10px; margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#tab-mma-gym .mma-title { margin: 0; font-size: 1.18rem; font-weight: 800; letter-spacing: -0.02em; }
+#tab-mma-gym .mma-title span { color: var(--mma-mint); }
+
+#tab-mma-gym .mma-hud-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1000px) { #tab-mma-gym .mma-hud-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px)  { #tab-mma-gym .mma-hud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+#tab-mma-gym .mma-kpi {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--mma-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+#tab-mma-gym .mma-kpi .k { font-size: 0.72rem; color: var(--mma-muted); }
+#tab-mma-gym .mma-kpi .v { font-size: 0.98rem; font-weight: 800; font-family: ui-monospace, monospace; margin-top: 2px; }
+
+#tab-mma-gym .c-mint   { color: var(--mma-mint); }
+#tab-mma-gym .c-gold   { color: var(--mma-gold); }
+#tab-mma-gym .c-red    { color: var(--mma-red); }
+#tab-mma-gym .c-blue   { color: var(--mma-blue); }
+#tab-mma-gym .c-purple { color: var(--mma-purple); }
+#tab-mma-gym .c-muted  { color: var(--mma-muted); font-size: 0.82rem; }
+
+#tab-mma-gym .mma-banner {
+  border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+  font-size: 0.86rem; font-weight: 600;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+}
+#tab-mma-gym .mma-banner.danger { background: var(--mma-red-dim); border: 1px solid var(--mma-red); color: #ffd9df; }
+#tab-mma-gym .mma-banner.warn   { background: var(--mma-gold-dim); border: 1px solid var(--mma-gold); color: #ffebbd; }
+#tab-mma-gym .mma-banner.info   { background: var(--mma-blue-dim); border: 1px solid var(--mma-blue); color: #d6e9ff; }
+
+#tab-mma-gym .mma-nav { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+#tab-mma-gym .mma-nav-btn {
+  padding: 9px 14px; border-radius: 9px; border: 1px solid var(--mma-border);
+  background: var(--mma-panel); color: var(--mma-muted); font-weight: 700; font-size: 0.86rem;
+  cursor: pointer; transition: 0.15s;
+}
+#tab-mma-gym .mma-nav-btn:hover { color: var(--mma-text); border-color: #3a4f73; }
+#tab-mma-gym .mma-nav-btn.active { background: var(--mma-mint-dim); border-color: var(--mma-mint); color: var(--mma-mint); }
+
+#tab-mma-gym .mma-card {
+  background: var(--mma-panel); border: 1px solid var(--mma-border);
+  border-radius: 12px; padding: 15px; margin-bottom: 14px;
+}
+#tab-mma-gym .mma-card-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+#tab-mma-gym .mma-card-head h2, #tab-mma-gym .mma-card-head h3 { margin: 0; font-size: 1.02rem; font-weight: 800; }
+
+#tab-mma-gym .mma-btn {
+  cursor: pointer; border: 1px solid var(--mma-border); background: var(--mma-sub);
+  color: var(--mma-text); padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; transition: 0.15s;
+}
+#tab-mma-gym .mma-btn:hover:not(:disabled) { border-color: var(--mma-mint); color: var(--mma-mint); }
+#tab-mma-gym .mma-btn.primary { background: var(--mma-mint); color: #051612; border-color: var(--mma-mint); }
+#tab-mma-gym .mma-btn.primary:hover:not(:disabled) { filter: brightness(1.08); color: #051612; }
+#tab-mma-gym .mma-btn.gold { background: var(--mma-gold); color: #191203; border-color: var(--mma-gold); }
+#tab-mma-gym .mma-btn.gold:hover:not(:disabled) { filter: brightness(1.08); color: #191203; }
+#tab-mma-gym .mma-btn.danger { background: var(--mma-red-dim); color: var(--mma-red); border-color: rgba(255, 92, 114, 0.45); }
+#tab-mma-gym .mma-btn.danger:hover:not(:disabled) { background: var(--mma-red); color: #fff; }
+#tab-mma-gym .mma-btn.sm { padding: 4px 8px; font-size: 0.76rem; }
+#tab-mma-gym .mma-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+#tab-mma-gym select, #tab-mma-gym input[type="text"] {
+  background: var(--mma-sub); border: 1px solid var(--mma-border); color: var(--mma-text);
+  padding: 6px 9px; border-radius: 7px; font-size: 0.82rem; outline: none;
+}
+#tab-mma-gym select:focus, #tab-mma-gym input:focus { border-color: var(--mma-mint); }
+#tab-mma-gym .mma-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+#tab-mma-gym .mma-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 700; background: #222e44; color: var(--mma-text);
+}
+#tab-mma-gym .mma-badge.light  { background: var(--mma-blue-dim); color: var(--mma-blue); }
+#tab-mma-gym .mma-badge.heavy  { background: var(--mma-gold-dim); color: var(--mma-gold); }
+#tab-mma-gym .mma-badge.mint   { background: var(--mma-mint-dim); color: var(--mma-mint); }
+#tab-mma-gym .mma-badge.red    { background: var(--mma-red-dim); color: var(--mma-red); }
+#tab-mma-gym .mma-badge.purple { background: var(--mma-purple-dim); color: var(--mma-purple); }
+#tab-mma-gym .mma-badge.black  { background: #070b10; border: 1px solid var(--mma-mint); color: var(--mma-mint); }
+
+#tab-mma-gym .mma-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#tab-mma-gym .mma-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#tab-mma-gym .mma-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1024px) {
+  #tab-mma-gym .mma-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-mma-gym .mma-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  #tab-mma-gym .mma-grid-2, #tab-mma-gym .mma-grid-3, #tab-mma-gym .mma-grid-4 { grid-template-columns: 1fr; }
+}
+
+#tab-mma-gym .mma-fcard {
+  background: var(--mma-sub); border: 1px solid var(--mma-border); border-radius: 10px;
+  padding: 13px; display: flex; flex-direction: column; gap: 8px;
+}
+#tab-mma-gym .mma-fcard.selected { border-color: var(--mma-mint); box-shadow: 0 0 0 1px var(--mma-mint) inset; }
+#tab-mma-gym .mma-fcard.injured  { border-top: 3px solid var(--mma-red); }
+#tab-mma-gym .mma-fcard.empty    { border-style: dashed; align-items: center; justify-content: center; min-height: 220px; text-align: center; }
+
+#tab-mma-gym .mma-stat-mini {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  background: rgba(0, 0, 0, 0.25); border-radius: 7px; padding: 7px; font-size: 0.74rem;
+}
+#tab-mma-gym .mma-stat-cell { display: flex; justify-content: space-between; padding: 1px 4px; }
+#tab-mma-gym .mma-stat-cell span:first-child { color: var(--mma-muted); }
+#tab-mma-gym .mma-stat-cell span:last-child  { font-family: ui-monospace, monospace; font-weight: 700; }
+
+#tab-mma-gym .mma-bar-bg { height: 7px; border-radius: 999px; background: #0a0f18; overflow: hidden; margin-top: 4px; }
+#tab-mma-gym .mma-bar-fill { height: 100%; background: linear-gradient(90deg, var(--mma-mint), var(--mma-blue)); }
+
+#tab-mma-gym .mma-logbox {
+  background: #06090e; border: 1px solid var(--mma-border); border-radius: 9px;
+  padding: 12px; height: 320px; overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem; line-height: 1.65;
+}
+#tab-mma-gym .mma-log-line { margin-bottom: 3px; }
+#tab-mma-gym .mma-log-line.head   { color: var(--mma-gold); font-weight: 700; margin-top: 6px; }
+#tab-mma-gym .mma-log-line.finish { color: var(--mma-red); font-weight: 700; background: var(--mma-red-dim); padding: 3px 7px; border-radius: 6px; }
+#tab-mma-gym .mma-log-line.sig    { color: var(--mma-purple); font-weight: 700; }
+#tab-mma-gym .mma-log-line.result { color: var(--mma-mint); font-weight: 800; margin-top: 6px; }
+
+#tab-mma-gym .mma-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+#tab-mma-gym .mma-table th, #tab-mma-gym .mma-table td { padding: 8px 9px; border-bottom: 1px solid var(--mma-border); text-align: left; }
+#tab-mma-gym .mma-table th { color: var(--mma-muted); background: var(--mma-sub); font-weight: 600; }
+#tab-mma-gym .mma-table .num { text-align: right; font-family: ui-monospace, monospace; }
+
+#tab-mma-gym .mma-kv { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.07); font-size: 0.84rem; }
+#tab-mma-gym .mma-kv:last-child { border-bottom: none; }
+
+#tab-mma-gym .mma-choice-btn { width: 100%; text-align: left; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+#tab-mma-gym .mma-choice-btn small { color: var(--mma-muted); font-weight: 500; }
+
+#tab-mma-gym .mma-move-list { max-height: 430px; overflow-y: auto; display: grid; gap: 6px; padding-right: 4px; }
+#tab-mma-gym .mma-move-item {
+  background: var(--mma-sub); border: 1px solid var(--mma-border); border-radius: 8px;
+  padding: 9px 11px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem;
+}
+
+#tab-mma-gym .mma-toast {
+  position: fixed; bottom: 20px; right: 20px; background: #172337; border: 1px solid var(--mma-mint);
+  color: var(--mma-text); padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); opacity: 0; transform: translateY(8px);
+  pointer-events: none; transition: 0.2s; z-index: 9999;
+}
+#tab-mma-gym .mma-toast.show { opacity: 1; transform: translateY(0); }

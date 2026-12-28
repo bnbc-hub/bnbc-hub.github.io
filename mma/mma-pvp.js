@@ -1,0 +1,929 @@
+/**
+ * ============================================================================
+ * MMA GYM MANAGER - WEEKLY PVP, LEAGUE & SETTLEMENT ENGINE (mma/mma-pvp.js)
+ * ============================================================================
+ * 1. 경량급/중량급 ELO (초기 1000, 배치 K=40 / 일반 K=28 / 타이틀 K=36, 피니시 +3, NPC 50%)
+ * 2. 챔피언 벨트 & 5R 방어전 (수당 1.5x[합산 상한 1.8x], 주간 수당 +300만, 방어 티켓 +1)
+ * 3. 도장 복수전 (KO·SUB 패배 또는 2주+ 부상 시 복수권 발급, 유효 3주, 동일 도장 4주 쿨타임)
+ * 4. 금요일 22:00 매칭 (타이틀 → 복수전 → ELO 근접+연속 리매치 회피 → 홀수 NPC 배정)
+ * 5. 잠수 3단계 (1주 정상 / 2주 이자 면제 경고 / 3주 자동 동면: 자금·부상 동결+벨트 반납, 복귀 시 ELO -50)
+ * 6. 일요일 22:00 정산 (미출전 훈련·재활·특성 반영, PA 붕괴/개화, 파산 유예 및 계정 자산 보존 리셋)
+ * ============================================================================
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(root);
+  } else {
+    root.MMAPvpEngine = factory(root);
+  }
+})(typeof self !== "undefined" ? self : this, function (root) {
+  "use strict";
+
+  const PVP_CONFIG = {
+    INITIAL_ELO: 1000,
+    ELO_K_PLACEMENT: 40,
+    ELO_K_NORMAL: 28,
+    ELO_K_TITLE: 36,
+    ELO_FINISH_BONUS: 3,
+    ELO_NPC_MULTIPLIER: 0.5,
+    TOP10_DECAY_WEEKS: 3,
+    TOP10_DECAY_AMOUNT: 15,
+    GYM_BELT_SCORE_BONUS: 150,
+
+    TITLE_MIN_WEEK: 4,
+    TITLE_MIN_FIGHTS: 10,
+    TITLE_MIN_ENTRIES: 4,
+    CHAMP_WEEKLY_STIPEND: 300,
+    CHAMP_DEFENSE_TICKET: 1,
+    CHAMP_DODGE_STRIP_WEEKS: 3,
+    CHAMP_INJURY_VACATE_WEEKS: 5,
+    MAX_PURSE_MULTIPLIER: 1.8,
+
+    GRUDGE_VALID_WEEKS: 3,
+    GRUDGE_PAIR_COOLDOWN: 4,
+    GRUDGE_WIN_TICKET: 1,
+    REMATCH_SWAP_ELO_GAP: 150,
+
+    DORMANT_THRESHOLD_WEEKS: 3,
+    DORMANT_WAKE_ELO_PENALTY: 50,
+
+    STARTING_CASH: 2000,
+    WEEKLY_LOAN_INTEREST: 0.05
+  };
+
+  const GYMS = [
+    { tier: 1, name: "지하 단칸방",    fixedWeekly: 150,  perFighter: 70,  rehabPerInjured: 50,  trainBonus: 0.00, debtLimit: -1000 },
+    { tier: 2, name: "동네 체육관",    fixedWeekly: 350,  perFighter: 100, rehabPerInjured: 80,  trainBonus: 0.10, debtLimit: -1000 },
+    { tier: 3, name: "프로 아카데미",  fixedWeekly: 750,  perFighter: 140, rehabPerInjured: 120, trainBonus: 0.20, debtLimit: -1500 },
+    { tier: 4, name: "월드 클래스 랩", fixedWeekly: 1400, perFighter: 200, rehabPerInjured: 180, trainBonus: 0.35, debtLimit: -2500 }
+  ];
+
+  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function round2(v) { return Math.round(v * 100) / 100; }
+
+  function hashString(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function createRng(seed) {
+    if (seed === null || seed === undefined || seed === "") return Math.random;
+    let s = typeof seed === "string" ? hashString(seed) : (Number(seed) >>> 0);
+    return function () {
+      s |= 0; s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getGymConfig(tier) {
+    return GYMS.find(g => g.tier === tier) || GYMS[0];
+  }
+
+  function getAllRosterFighters(account) {
+    if (!account || !account.roster) return [];
+    if (Array.isArray(account.roster)) return account.roster;
+    return [...(account.roster.LIGHT || []), ...(account.roster.HEAVY || [])];
+  }
+
+  function findFighterInAccount(account, fighterId) {
+    return getAllRosterFighters(account).find(f => f.id === fighterId) || null;
+  }
+
+  function ensureFighterPvpFields(f) {
+    if (typeof f.elo !== "number") f.elo = PVP_CONFIG.INITIAL_ELO;
+    if (typeof f.npcMatchCount !== "number") f.npcMatchCount = 0;
+    if (typeof f.healthyIdleWeeks !== "number") f.healthyIdleWeeks = 0;
+    if (typeof f.titleLossCooldown !== "number") f.titleLossCooldown = 0;
+    if (typeof f.lastOpponentUserId === "undefined") f.lastOpponentUserId = null;
+    if (!f.weeklyPlan) f.weeklyPlan = "TRAIN_STR";
+    if (!f.trainIntensity) f.trainIntensity = "NORMAL";
+    if (!f.forcedInjury) f.forcedInjury = "NONE";
+    if (!Array.isArray(f.traits)) f.traits = [];
+    return f;
+  }
+
+  function ensureAccountPvpFields(acc) {
+    if (typeof acc.cash !== "number") acc.cash = PVP_CONFIG.STARTING_CASH;
+    if (typeof acc.gymTier !== "number") acc.gymTier = 1;
+    if (typeof acc.alignment !== "number") acc.alignment = 0;
+    if (typeof acc.consecutiveLosses !== "number") acc.consecutiveLosses = 0;
+    if (typeof acc.legacyLevel !== "number") acc.legacyLevel = 0;
+    if (typeof acc.inactiveWeeks !== "number") acc.inactiveWeeks = 0;
+    if (!acc.status) acc.status = "ACTIVE";
+    if (typeof acc.bankruptcyWarning !== "boolean") acc.bankruptcyWarning = false;
+    if (typeof acc.chickenDebuffWeeks !== "number") acc.chickenDebuffWeeks = 0;
+    if (!acc.sideJob) acc.sideJob = "NONE";
+    if (!Array.isArray(acc.hallOfFame)) acc.hallOfFame = [];
+    if (!Array.isArray(acc.ledger)) acc.ledger = [];
+    getAllRosterFighters(acc).forEach(ensureFighterPvpFields);
+    return acc;
+  }
+
+  function pairKey(userIdA, userIdB) {
+    return [userIdA, userIdB].sort().join("__");
+  }
+
+  function createLeagueState(season = 1) {
+    return {
+      season,
+      currentWeek: 1,
+      divisions: {
+        LIGHT: { champion: null, priorityChallengerId: null, totalFights: 0 },
+        HEAVY: { champion: null, priorityChallengerId: null, totalFights: 0 }
+      },
+      grudges: [],
+      grudgePairCooldowns: {},
+      history: []
+    };
+  }
+
+  function calculateEloDelta(fighterA, fighterB, winnerSide, method, opts = {}) {
+    ensureFighterPvpFields(fighterA);
+    ensureFighterPvpFields(fighterB);
+
+    const isTitle = Boolean(opts.isTitle);
+    const isNpcMatch = Boolean(opts.isNpcMatch);
+    const fightsA = (fighterA.wins || 0) + (fighterA.losses || 0);
+    const fightsB = (fighterB.wins || 0) + (fighterB.losses || 0);
+
+    const kBaseA = isTitle ? PVP_CONFIG.ELO_K_TITLE : (fightsA < 5 ? PVP_CONFIG.ELO_K_PLACEMENT : PVP_CONFIG.ELO_K_NORMAL);
+    const kBaseB = isTitle ? PVP_CONFIG.ELO_K_TITLE : (fightsB < 5 ? PVP_CONFIG.ELO_K_PLACEMENT : PVP_CONFIG.ELO_K_NORMAL);
+    const kA = isNpcMatch ? kBaseA * PVP_CONFIG.ELO_NPC_MULTIPLIER : kBaseA;
+    const kB = isNpcMatch ? kBaseB * PVP_CONFIG.ELO_NPC_MULTIPLIER : kBaseB;
+
+    const expA = 1 / (1 + Math.pow(10, (fighterB.elo - fighterA.elo) / 400));
+    const expB = 1 - expA;
+
+    const scoreA = winnerSide === "A" ? 1 : winnerSide === "B" ? 0 : 0.5;
+    const scoreB = 1 - scoreA;
+
+    const isFinish = method === "KO/TKO" || method === "SUB";
+    const finishBonusA = winnerSide === "A" && isFinish ? PVP_CONFIG.ELO_FINISH_BONUS : 0;
+    const finishBonusB = winnerSide === "B" && isFinish ? PVP_CONFIG.ELO_FINISH_BONUS : 0;
+
+    return {
+      deltaA: Math.round(kA * (scoreA - expA)) + finishBonusA,
+      deltaB: Math.round(kB * (scoreB - expB)) + finishBonusB
+    };
+  }
+
+  function computeWeightClassRankings(accountsMap, league, weightClass) {
+    const div = league.divisions[weightClass];
+    const champId = div && div.champion ? div.champion.fighterId : null;
+    const rows = [];
+
+    for (const [userId, acc] of Object.entries(accountsMap)) {
+      ensureAccountPvpFields(acc);
+      if (acc.status === "DORMANT") continue;
+      const list = (acc.roster && acc.roster[weightClass]) || [];
+      for (const f of list) {
+        ensureFighterPvpFields(f);
+        rows.push({
+          userId, gymName: acc.gymName || userId, fighterId: f.id, name: f.name,
+          grade: f.effectiveGrade || f.grade, elo: f.elo, wins: f.wins || 0, losses: f.losses || 0,
+          isChampion: f.id === champId, suspensionWeeks: f.suspensionWeeks || 0
+        });
+      }
+    }
+
+    rows.sort((a, b) => (b.isChampion ? 1 : 0) - (a.isChampion ? 1 : 0) || (b.elo - a.elo) || (b.wins - a.wins));
+    return rows.map((r, idx) => Object.assign(r, { rank: r.isChampion ? "C" : idx + (champId ? 0 : 1) }));
+  }
+
+  function computeGymRankings(accountsMap, league) {
+    const champOwners = {};
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      const c = league.divisions[wc].champion;
+      if (c) champOwners[c.userId] = (champOwners[c.userId] || 0) + 1;
+    }
+
+    const rows = [];
+    for (const [userId, acc] of Object.entries(accountsMap)) {
+      ensureAccountPvpFields(acc);
+      if (acc.status === "DORMANT") continue;
+      const fighters = getAllRosterFighters(acc);
+      const eloSum = fighters.reduce((s, f) => s + (f.elo || PVP_CONFIG.INITIAL_ELO), 0);
+      const belts = champOwners[userId] || 0;
+      rows.push({
+        userId, gymName: acc.gymName || userId, rosterCount: fighters.length,
+        eloSum, belts, totalScore: eloSum + belts * PVP_CONFIG.GYM_BELT_SCORE_BONUS
+      });
+    }
+    rows.sort((a, b) => b.totalScore - a.totalScore);
+    return rows.map((r, i) => Object.assign(r, { rank: i + 1 }));
+  }
+
+  function issueGrudgeToken(league, fromUserId, targetUserId, reason) {
+    if (!fromUserId || !targetUserId || fromUserId === targetUserId) return null;
+    const pKey = pairKey(fromUserId, targetUserId);
+    const lastRivalWeek = league.grudgePairCooldowns[pKey] || -99;
+    if (league.currentWeek - lastRivalWeek < PVP_CONFIG.GRUDGE_PAIR_COOLDOWN) return null;
+
+    const existing = league.grudges.find(
+      g => g.fromUserId === fromUserId && g.targetUserId === targetUserId && g.status === "ISSUED"
+    );
+    if (existing) {
+      existing.expiresWeek = league.currentWeek + PVP_CONFIG.GRUDGE_VALID_WEEKS;
+      return existing;
+    }
+
+    const token = {
+      id: `GRD_${league.currentWeek}_${hashString(fromUserId + targetUserId + league.currentWeek).toString(36)}`,
+      fromUserId, targetUserId, reason,
+      issuedWeek: league.currentWeek,
+      expiresWeek: league.currentWeek + PVP_CONFIG.GRUDGE_VALID_WEEKS,
+      weightClass: null,
+      status: "ISSUED"
+    };
+    league.grudges.push(token);
+    return token;
+  }
+
+  function declareGrudgeChallenge(league, grudgeId, fromUserId, weightClass) {
+    const g = league.grudges.find(x => x.id === grudgeId && x.fromUserId === fromUserId);
+    if (!g || g.status !== "ISSUED") return { ok: false, message: "사용 가능한 복수권이 없습니다." };
+    if (league.currentWeek > g.expiresWeek) { g.status = "EXPIRED"; return { ok: false, message: "만료된 복수권입니다." }; }
+    const pKey = pairKey(g.fromUserId, g.targetUserId);
+    if (league.currentWeek - (league.grudgePairCooldowns[pKey] || -99) < PVP_CONFIG.GRUDGE_PAIR_COOLDOWN) {
+      return { ok: false, message: "동일 도장 간 복수전은 4주에 1회만 성사될 수 있습니다." };
+    }
+    g.weightClass = weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+    g.declaredWeek = league.currentWeek;
+    g.status = "DECLARED";
+    return { ok: true, grudge: g };
+  }
+
+  function respondGrudgeChallenge(league, accountsMap, grudgeId, targetUserId, accept) {
+    const g = league.grudges.find(x => x.id === grudgeId && x.targetUserId === targetUserId && x.status === "DECLARED");
+    if (!g) return { ok: false, message: "대기 중인 도장 복수전 신청이 없습니다." };
+
+    if (accept) {
+      g.status = "ACCEPTED";
+      return { ok: true, status: "ACCEPTED", message: "도장 복수전 수락! 양측이 지정 체급 출전 시 파이트머니 1.5배가 적용됩니다." };
+    }
+
+    const targetAcc = accountsMap[targetUserId];
+    const wcList = (targetAcc && targetAcc.roster && targetAcc.roster[g.weightClass]) || [];
+    const allInjured = wcList.length > 0 && wcList.every(f => (f.suspensionWeeks || 0) > 0);
+
+    if (allInjured) {
+      g.status = "ISSUED";
+      g.expiresWeek += 1;
+      return { ok: true, status: "DEFERRED_INJURY", message: "지정 체급 선수가 전원 부상 중이라 패널티 없이 1주 연기되었습니다." };
+    }
+
+    g.status = "DECLINED";
+    if (targetAcc) {
+      ensureAccountPvpFields(targetAcc);
+      targetAcc.chickenDebuffWeeks = Math.max(targetAcc.chickenDebuffWeeks, 1);
+    }
+    return { ok: true, status: "DECLINED", message: "복수전을 거절했습니다. 다음 주 '치킨(회피)' 디버프(스폰서 -20%, 흥행 보너스 불가)가 적용됩니다." };
+  }
+
+  function buildNpcGatekeeper(weekKey, targetFighter, gachaEngine, movesDb) {
+    const seedStr = `${weekKey}_NPC_${targetFighter.id}`;
+    const rng = createRng(seedStr);
+    const tierToGrade = { ROOKIE: "LOCAL", CONTENDER: "UNDERCARD", RANKER: "MAINCARD", WORLD: "TITLE" };
+    const gradeCode = tierToGrade[targetFighter.tier] || "LOCAL";
+
+    let npc;
+    if (gachaEngine && typeof gachaEngine.generateFighter === "function") {
+      npc = gachaEngine.generateFighter({ weightClass: targetFighter.weightClass, gradeCode, movesDb, rng });
+    } else {
+      npc = {
+        id: `NPC_${hashString(seedStr).toString(36)}`,
+        name: "게이트키퍼 NPC",
+        weightClass: targetFighter.weightClass,
+        grade: gradeCode,
+        archetypeCode: "STANDARD_ALLROUNDER",
+        body: { height: 180, armReach: 185, legReach: 105, armDelta: 0, legDelta: 0, stance: "ORT" },
+        specialtyPocket: "P3_MID_SHORT",
+        subPocket: null,
+        stats: { STR: 50, SPD: 50, CRD: 50, BJJ: 50, WR: 50, POW: 50, CHN: 50 },
+        traits: [],
+        moves: []
+      };
+    }
+
+    const avgUser = STAT_KEYS.reduce((s, k) => s + (targetFighter.stats[k] || 50), 0) / STAT_KEYS.length;
+    const avgNpc = STAT_KEYS.reduce((s, k) => s + (npc.stats[k] || 50), 0) / STAT_KEYS.length;
+    const shift = Math.round(avgUser - avgNpc);
+    for (const k of STAT_KEYS) {
+      npc.stats[k] = clamp((npc.stats[k] || 50) + shift + Math.floor((rng() - 0.5) * 6), 28, 95);
+    }
+
+    npc.isNpc = true;
+    npc.name = `[NPC] ${npc.name}`;
+    npc.tier = targetFighter.tier;
+    npc.elo = targetFighter.elo || PVP_CONFIG.INITIAL_ELO;
+    npc.tactic = {
+      focus: ["BALANCE", "STRIKE", "GRAPPLE"][Math.floor(rng() * 3)],
+      pace: ["NORMAL", "FINISH", "DECISION"][Math.floor(rng() * 3)],
+      style: ["BALANCED", "PRESSURE_WRESTLE", "OUTFIGHT", "COUNTER_FINISH"][Math.floor(rng() * 4)],
+      scoutingBonus: 0
+    };
+    return npc;
+  }
+
+  function buildWeeklyMatchups(weekKey, league, accountsMap, entries, deps = {}) {
+    const gachaEngine = deps.gachaEngine || root.MMAGachaEngine || null;
+    const movesDb = deps.movesDb || root.MMA_MOVES_150 || [];
+    const matchups = [];
+    const seenUsers = new Set();
+
+    const validByWeight = { LIGHT: [], HEAVY: [] };
+    for (const rawEntry of entries) {
+      if (seenUsers.has(rawEntry.userId)) continue;
+      const acc = accountsMap[rawEntry.userId];
+      if (!acc) continue;
+      ensureAccountPvpFields(acc);
+      const fighter = findFighterInAccount(acc, rawEntry.fighterId);
+      if (!fighter) continue;
+      ensureFighterPvpFields(fighter);
+
+      const forced = rawEntry.forcedInjury || fighter.forcedInjury || "NONE";
+      if ((fighter.suspensionWeeks || 0) > 0 && forced === "NONE") continue;
+
+      seenUsers.add(rawEntry.userId);
+      validByWeight[fighter.weightClass].push({
+        userId: rawEntry.userId,
+        gymName: acc.gymName || rawEntry.userId,
+        fighter,
+        tactic: rawEntry.tactic || fighter.tactic || { focus: "BALANCE", pace: "NORMAL", style: "BALANCED", scoutingBonus: 0 },
+        forcedInjury: forced
+      });
+    }
+
+    function pushMatch(wc, eA, eB, meta) {
+      const seedStr = `${weekKey}_${wc}_${eA.fighter.id}_${eB.fighter.id}`;
+      matchups.push({
+        matchId: `M_${weekKey}_${wc}_${matchups.length + 1}`,
+        weekKey,
+        weightClass: wc,
+        totalRounds: meta.isTitle ? 5 : 3,
+        isTitle: Boolean(meta.isTitle),
+        isVacantTitle: Boolean(meta.isVacantTitle),
+        isRival: Boolean(meta.isRival),
+        grudgeId: meta.grudgeId || null,
+        isNpcMatch: Boolean(meta.isNpcMatch),
+        isChampTuneUp: Boolean(meta.isChampTuneUp),
+        matchSeed: hashString(seedStr),
+        sideA: {
+          userId: eA.userId, gymName: eA.gymName, fighterId: eA.fighter.id,
+          isNpc: false, tactic: eA.tactic, forcedInjury: eA.forcedInjury
+        },
+        sideB: meta.isNpcMatch
+          ? {
+              userId: "NPC", gymName: "리그 게이트키퍼", fighterId: eB.fighter.id,
+              isNpc: true, npcSnapshot: eB.fighter, tactic: eB.fighter.tactic, forcedInjury: "NONE"
+            }
+          : {
+              userId: eB.userId, gymName: eB.gymName, fighterId: eB.fighter.id,
+              isNpc: false, tactic: eB.tactic, forcedInjury: eB.forcedInjury
+            },
+        status: "SCHEDULED",
+        result: null
+      });
+    }
+
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      const pool = validByWeight[wc].slice();
+      const div = league.divisions[wc];
+      const used = new Set();
+
+      if (div.champion) {
+        const champIdx = pool.findIndex(e => e.fighter.id === div.champion.fighterId && !used.has(e.userId));
+        if (champIdx !== -1) {
+          const champEntry = pool[champIdx];
+          let challengers = pool.filter(e => e.userId !== champEntry.userId && !used.has(e.userId));
+          const noCooldown = challengers.filter(e => (e.fighter.titleLossCooldown || 0) === 0);
+          if (noCooldown.length > 0) challengers = noCooldown;
+
+          if (challengers.length > 0) {
+            challengers.sort((a, b) => {
+              const priA = a.fighter.id === div.priorityChallengerId ? 1 : 0;
+              const priB = b.fighter.id === div.priorityChallengerId ? 1 : 0;
+              return (priB - priA) || (b.fighter.elo - a.fighter.elo);
+            });
+            const chal = challengers[0];
+            used.add(champEntry.userId);
+            used.add(chal.userId);
+            const linkedGrudge = league.grudges.find(
+              g => g.status === "ACCEPTED" && g.weightClass === wc &&
+                ((g.fromUserId === champEntry.userId && g.targetUserId === chal.userId) ||
+                 (g.fromUserId === chal.userId && g.targetUserId === champEntry.userId))
+            );
+            pushMatch(wc, champEntry, chal, {
+              isTitle: true, isRival: Boolean(linkedGrudge), grudgeId: linkedGrudge ? linkedGrudge.id : null
+            });
+          } else {
+            used.add(champEntry.userId);
+            const npc = buildNpcGatekeeper(weekKey, champEntry.fighter, gachaEngine, movesDb);
+            pushMatch(wc, champEntry, { fighter: npc }, { isNpcMatch: true, isChampTuneUp: true });
+          }
+        }
+      } else {
+        const canInaugural =
+          (league.currentWeek >= PVP_CONFIG.TITLE_MIN_WEEK && pool.length >= 2) ||
+          (div.totalFights >= PVP_CONFIG.TITLE_MIN_FIGHTS && pool.length >= PVP_CONFIG.TITLE_MIN_ENTRIES);
+        if (canInaugural) {
+          const sorted = pool.filter(e => !used.has(e.userId)).sort((a, b) => {
+            const priA = a.fighter.id === div.priorityChallengerId ? 1 : 0;
+            const priB = b.fighter.id === div.priorityChallengerId ? 1 : 0;
+            return (priB - priA) || (b.fighter.elo - a.fighter.elo);
+          });
+          if (sorted.length >= 2) {
+            used.add(sorted[0].userId);
+            used.add(sorted[1].userId);
+            pushMatch(wc, sorted[0], sorted[1], { isTitle: true, isVacantTitle: true });
+          }
+        }
+      }
+
+      const acceptedGrudges = league.grudges.filter(g => g.status === "ACCEPTED" && g.weightClass === wc);
+      for (const g of acceptedGrudges) {
+        if (used.has(g.fromUserId) || used.has(g.targetUserId)) continue;
+        const eA = pool.find(e => e.userId === g.fromUserId);
+        const eB = pool.find(e => e.userId === g.targetUserId);
+        if (eA && eB) {
+          used.add(eA.userId);
+          used.add(eB.userId);
+          pushMatch(wc, eA, eB, { isRival: true, grudgeId: g.id });
+        }
+      }
+
+      const remaining = pool.filter(e => !used.has(e.userId)).sort((a, b) => b.fighter.elo - a.fighter.elo);
+
+      if (remaining.length % 2 === 1) {
+        let pickIdx = remaining.length - 1;
+        let minNpc = Infinity;
+        for (let i = remaining.length - 1; i >= 0; i--) {
+          const cnt = remaining[i].fighter.npcMatchCount || 0;
+          if (cnt < minNpc) { minNpc = cnt; pickIdx = i; }
+        }
+        const solo = remaining.splice(pickIdx, 1)[0];
+        const npc = buildNpcGatekeeper(weekKey, solo.fighter, gachaEngine, movesDb);
+        pushMatch(wc, solo, { fighter: npc }, { isNpcMatch: true });
+      }
+
+      for (let i = 0; i < remaining.length; i += 2) {
+        const a = remaining[i];
+        const b = remaining[i + 1];
+        const isRematch = a.fighter.lastOpponentUserId === b.userId || b.fighter.lastOpponentUserId === a.userId;
+        if (isRematch && i + 2 < remaining.length) {
+          const c = remaining[i + 2];
+          if (Math.abs(a.fighter.elo - c.fighter.elo) <= PVP_CONFIG.REMATCH_SWAP_ELO_GAP) {
+            remaining[i + 1] = c;
+            remaining[i + 2] = b;
+          }
+        }
+        pushMatch(wc, remaining[i], remaining[i + 1], {});
+      }
+    }
+
+    return matchups;
+  }
+
+  function runFightNight(matchups, league, accountsMap, deps = {}) {
+    const combatEngine = deps.combatEngine || root.MMACombatEngine;
+    const gachaEngine = deps.gachaEngine || root.MMAGachaEngine;
+    const movesDb = deps.movesDb || root.MMA_MOVES_150 || [];
+
+    if (!combatEngine || typeof combatEngine.simulateMatchV2 !== "function") {
+      throw new Error("MMACombatEngine(mma-combat.js)이 로드되지 않았습니다.");
+    }
+
+    const matchSummaries = [];
+
+    for (const match of matchups) {
+      if (match.status === "COMPLETED") continue;
+
+      const accA = accountsMap[match.sideA.userId];
+      const fA = findFighterInAccount(accA, match.sideA.fighterId);
+      const accB = match.isNpcMatch ? null : accountsMap[match.sideB.userId];
+      const fB = match.isNpcMatch ? match.sideB.npcSnapshot : findFighterInAccount(accB, match.sideB.fighterId);
+      if (!fA || !fB) continue;
+
+      ensureAccountPvpFields(accA);
+      ensureFighterPvpFields(fA);
+      if (accB) { ensureAccountPvpFields(accB); ensureFighterPvpFields(fB); }
+
+      const inputA = Object.assign({}, fA, { tactic: match.sideA.tactic, forcedInjury: match.sideA.forcedInjury });
+      const inputB = Object.assign({}, fB, { tactic: match.sideB.tactic, forcedInjury: match.sideB.forcedInjury });
+
+      const res = combatEngine.simulateMatchV2(inputA, inputB, {
+        weightClass: match.weightClass,
+        totalRounds: match.totalRounds,
+        isRivalMatch: match.isTitle || match.isRival,
+        seed: match.matchSeed,
+        movesDb
+      });
+
+      if (match.isTitle && match.isRival) {
+        for (const sideKey of ["A", "B"]) {
+          const rep = res.fighters[sideKey];
+          const extraShow = Math.round((rep.purse.show / 1.5) * 0.3);
+          const extraWin = Math.round((rep.purse.win / 1.5) * 0.3);
+          rep.purse.show += extraShow;
+          rep.purse.win += extraWin;
+          rep.purse.total = rep.purse.show + rep.purse.win + rep.purse.finish;
+        }
+      }
+
+      const eloChange = calculateEloDelta(fA, fB, res.winner, res.method, {
+        isTitle: match.isTitle, isNpcMatch: match.isNpcMatch
+      });
+      fA.elo = Math.max(100, fA.elo + eloChange.deltaA);
+      if (!match.isNpcMatch) fB.elo = Math.max(100, fB.elo + eloChange.deltaB);
+
+      const div = league.divisions[match.weightClass];
+      div.totalFights += 1;
+
+      function applyFighterAfterMatch(acc, f, rep, isWin, isLoss, oppUserId) {
+        if (!acc || !f) return { decay: null, awakening: null };
+        f.healthyIdleWeeks = 0;
+        if (match.isNpcMatch) f.npcMatchCount = (f.npcMatchCount || 0) + 1;
+        else f.lastOpponentUserId = oppUserId;
+
+        if (isWin) {
+          f.wins = (f.wins || 0) + 1;
+          acc.consecutiveLosses = 0;
+          if (res.method === "KO/TKO" || res.method === "SUB") f.finishes = (f.finishes || 0) + 1;
+        } else if (isLoss) {
+          f.losses = (f.losses || 0) + 1;
+          acc.consecutiveLosses = (acc.consecutiveLosses || 0) + 1;
+        }
+
+        if (match.isTitle && isLoss) f.titleLossCooldown = 1;
+
+        f.koLosses = rep.koLossesAfter;
+        f.glassJaw = rep.glassJaw;
+        for (const [statK, dropVal] of Object.entries(rep.permanentStatDrops || {})) {
+          f.stats[statK] = clamp((f.stats[statK] || 50) + dropVal, 1, 99);
+        }
+
+        const baseCondLoss = res.method === "DEC" ? 0.16 : 0.10;
+        const condLoss = f.traits.includes("T_M14") ? baseCondLoss * 0.6 : baseCondLoss;
+        f.condition = clamp(round2((f.condition || 1.0) - condLoss), 0.72, 1.05);
+        f.training = Math.min(100, (f.training || 0) + (isWin ? 6 : 4));
+
+        const newSusp = Math.max(f.forcedInjury !== "NONE" ? (f.suspensionWeeks || 0) : 0, rep.totalSuspensionWeeks);
+        f.suspensionWeeks = newSusp;
+        f.injury = newSusp > 0 ? {
+          severity: rep.injury.occurred ? rep.injury.severity : "MODERATE",
+          part: rep.injury.part || "뇌진탕 프로토콜",
+          rehabCostPerWeek: rep.injury.rehabCostPerWeek || 200
+        } : null;
+        f.forcedInjury = "NONE";
+
+        let decay = null;
+        let awakening = null;
+        if (gachaEngine) {
+          const decayEvs = (rep.decayEvents || []).slice();
+          if (isLoss && acc.consecutiveLosses >= 2) decayEvs.push("LOSS_STREAK_EXTRA");
+          if (decayEvs.length > 0 && typeof gachaEngine.applyPotentialDecay === "function") {
+            decay = gachaEngine.applyPotentialDecay(f, decayEvs);
+          }
+          if (typeof gachaEngine.checkPotentialAwakening === "function") {
+            awakening = gachaEngine.checkPotentialAwakening(f, createRng(match.matchSeed + hashString(f.id)));
+          }
+        }
+        return { decay, awakening };
+      }
+
+      const postA = applyFighterAfterMatch(accA, fA, res.fighters.A, res.winner === "A", res.winner === "B", match.sideB.userId);
+      const postB = match.isNpcMatch
+        ? { decay: null, awakening: null }
+        : applyFighterAfterMatch(accB, fB, res.fighters.B, res.winner === "B", res.winner === "A", match.sideA.userId);
+
+      let beltEvent = null;
+      if (match.isTitle && res.winner !== "DRAW") {
+        const winSide = res.winner === "A" ? { acc: accA, f: fA, userId: match.sideA.userId } : { acc: accB, f: fB, userId: match.sideB.userId };
+        const wasChamp = div.champion && div.champion.fighterId === winSide.f.id;
+
+        if (wasChamp) {
+          div.champion.defenses += 1;
+          div.champion.healthyDodgeWeeks = 0;
+          winSide.acc.tickets = (winSide.acc.tickets || 0) + PVP_CONFIG.CHAMP_DEFENSE_TICKET;
+          beltEvent = `${winSide.f.name} 타이틀 ${div.champion.defenses}차 방어 성공! (뽑기권 +${PVP_CONFIG.CHAMP_DEFENSE_TICKET})`;
+        } else {
+          div.champion = {
+            userId: winSide.userId, fighterId: winSide.f.id,
+            wonWeek: league.currentWeek, defenses: 0, healthyDodgeWeeks: 0
+          };
+          beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} 챔피언 등극: ${winSide.f.name}!`;
+        }
+        if (div.priorityChallengerId === fA.id || div.priorityChallengerId === fB.id) div.priorityChallengerId = null;
+      }
+
+      let grudgeIssued = null;
+      if (match.isRival && match.grudgeId) {
+        const gObj = league.grudges.find(x => x.id === match.grudgeId);
+        if (gObj) gObj.status = "RESOLVED";
+        league.grudgePairCooldowns[pairKey(match.sideA.userId, match.sideB.userId)] = league.currentWeek;
+        if (res.winner === "A") accA.tickets = (accA.tickets || 0) + PVP_CONFIG.GRUDGE_WIN_TICKET;
+        if (res.winner === "B" && accB) accB.tickets = (accB.tickets || 0) + PVP_CONFIG.GRUDGE_WIN_TICKET;
+      } else if (!match.isNpcMatch && res.winner !== "DRAW") {
+        const loserSide = res.winner === "A"
+          ? { userId: match.sideB.userId, oppId: match.sideA.userId, rep: res.fighters.B }
+          : { userId: match.sideA.userId, oppId: match.sideB.userId, rep: res.fighters.A };
+        const byFinish = res.method === "KO/TKO" || res.method === "SUB";
+        const heavyInjury = loserSide.rep.totalSuspensionWeeks >= 2;
+        if (byFinish || heavyInjury) {
+          grudgeIssued = issueGrudgeToken(league, loserSide.userId, loserSide.oppId, byFinish ? "FINISH_LOSS" : "INJURY_2W_PLUS");
+        }
+      }
+
+      match.status = "COMPLETED";
+      match.result = {
+        winner: res.winner, winnerName: res.winnerName, method: res.method,
+        finishRound: res.finishRound, finishTime: res.finishTime, finishMove: res.finishMove,
+        score: res.score, eloChange, beltEvent,
+        grudgeIssuedId: grudgeIssued ? grudgeIssued.id : null,
+        fighters: res.fighters, potentialUpdates: { A: postA, B: postB }, logs: res.logs
+      };
+
+      matchSummaries.push({ matchId: match.matchId, weightClass: match.weightClass, winnerName: res.winnerName, method: res.method, beltEvent });
+    }
+
+    return matchSummaries;
+  }
+
+  function wakeFromDormancy(account) {
+    ensureAccountPvpFields(account);
+    if (account.status !== "DORMANT") return { wokeUp: false };
+    account.status = "ACTIVE";
+    account.inactiveWeeks = 0;
+    getAllRosterFighters(account).forEach(f => {
+      ensureFighterPvpFields(f);
+      f.elo = Math.max(100, f.elo - PVP_CONFIG.DORMANT_WAKE_ELO_PENALTY);
+    });
+    return { wokeUp: true, message: `동면에서 복귀했습니다. (소속 선수 ELO -${PVP_CONFIG.DORMANT_WAKE_ELO_PENALTY} 적용)` };
+  }
+
+  function runSundaySettlement(weekKey, completedMatchups, league, accountsMap, deps = {}) {
+    const gachaEngine = deps.gachaEngine || root.MMAGachaEngine || null;
+    const rng = createRng(`${weekKey}_SUNDAY_SETTLE`);
+    const settlementReports = {};
+
+    const foughtByUser = {};
+    for (const m of completedMatchups) {
+      if (m.status !== "COMPLETED" || !m.result) continue;
+      foughtByUser[m.sideA.userId] = {
+        fighterId: m.sideA.fighterId, rep: m.result.fighters.A,
+        isWin: m.result.winner === "A", method: m.result.method, isChampTuneUp: m.isChampTuneUp
+      };
+      if (!m.isNpcMatch) {
+        foughtByUser[m.sideB.userId] = {
+          fighterId: m.sideB.fighterId, rep: m.result.fighters.B,
+          isWin: m.result.winner === "B", method: m.result.method, isChampTuneUp: false
+        };
+      }
+    }
+
+    const top10Set = new Set();
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      computeWeightClassRankings(accountsMap, league, wc).slice(0, 10).forEach(r => top10Set.add(r.fighterId));
+    }
+
+    for (const [userId, acc] of Object.entries(accountsMap)) {
+      ensureAccountPvpFields(acc);
+
+      if (acc.status === "DORMANT") {
+        settlementReports[userId] = { status: "DORMANT_FROZEN" };
+        continue;
+      }
+
+      const foughtInfo = foughtByUser[userId] || null;
+      const fighters = getAllRosterFighters(acc);
+      const gym = getGymConfig(acc.gymTier);
+
+      const activeThisWeek = Boolean(foughtInfo || acc.checkedInThisWeek);
+      if (activeThisWeek) {
+        acc.inactiveWeeks = 0;
+        acc.status = "ACTIVE";
+      } else {
+        acc.inactiveWeeks += 1;
+        if (acc.inactiveWeeks >= PVP_CONFIG.DORMANT_THRESHOLD_WEEKS) {
+          acc.status = "DORMANT";
+          for (const wc of ["LIGHT", "HEAVY"]) {
+            if (league.divisions[wc].champion && league.divisions[wc].champion.userId === userId) {
+              league.divisions[wc].champion = null;
+            }
+          }
+          settlementReports[userId] = { status: "ENTERED_DORMANT", message: "3주 연속 미접속으로 자동 동면 전환(자산·부상 동결, 보유 벨트 반납)." };
+          continue;
+        }
+        acc.status = acc.inactiveWeeks === 2 ? "IDLE_WARN" : "ACTIVE";
+      }
+      acc.checkedInThisWeek = false;
+
+      const hasSparringMentor = fighters.some(f => (!foughtInfo || f.id !== foughtInfo.fighterId) && f.traits.includes("T_M06") && (f.suspensionWeeks || 0) === 0);
+      const hasLoyalMember = fighters.some(f => f.traits.includes("T_M12"));
+      const sidePenalty = acc.sideJob === "COACHING" ? 0.60 : acc.sideJob === "SEMINAR" ? 0.70 : 1.00;
+      const trainingLogs = [];
+
+      for (const f of fighters) {
+        ensureFighterPvpFields(f);
+        if (f.titleLossCooldown > 0 && (!foughtInfo || foughtInfo.fighterId !== f.id)) {
+          f.titleLossCooldown = Math.max(0, f.titleLossCooldown - 1);
+        }
+        if (hasLoyalMember) f.condition = clamp(round2((f.condition || 1.0) + 0.02), 0.72, 1.05);
+        if (foughtInfo && f.id === foughtInfo.fighterId) continue;
+
+        if ((f.suspensionWeeks || 0) > 0) {
+          f.suspensionWeeks = Math.max(0, f.suspensionWeeks - 1);
+          f.condition = clamp(round2((f.condition || 1.0) + 0.08), 0.72, 1.05);
+          if (f.suspensionWeeks === 0) f.injury = null;
+          trainingLogs.push(`${f.name}: 재활 진행 (남은 결장 ${f.suspensionWeeks}주)`);
+          continue;
+        }
+
+        f.healthyIdleWeeks += 1;
+        if (top10Set.has(f.id) && f.healthyIdleWeeks >= PVP_CONFIG.TOP10_DECAY_WEEKS) {
+          f.elo = Math.max(100, f.elo - PVP_CONFIG.TOP10_DECAY_AMOUNT);
+          trainingLogs.push(`${f.name}: TOP10 비활동 ELO -${PVP_CONFIG.TOP10_DECAY_AMOUNT}`);
+        }
+
+        if (f.weeklyPlan === "REST") {
+          const restRec = f.traits.includes("T_M14") ? 0.25 : 0.15;
+          f.condition = clamp(round2((f.condition || 1.0) + restRec), 0.72, 1.05);
+          trainingLogs.push(`${f.name}: 휴식 회복 (컨디션 ${f.condition})`);
+          continue;
+        }
+
+        const isHigh = f.trainIntensity === "HIGH";
+        let trainInjRate = isHigh ? 0.12 : 0.05;
+        if (f.traits.includes("T_M09")) trainInjRate *= 0.50;
+        if (f.traits.includes("T_F01")) trainInjRate *= 1.30;
+        if (f.traits.includes("T_F05")) trainInjRate += 0.08;
+
+        if (rng() < clamp(trainInjRate, 0.01, 0.60)) {
+          const wks = 1 + Math.floor(rng() * (isHigh ? 3 : 2));
+          f.suspensionWeeks = wks;
+          f.injury = { severity: wks >= 2 ? "MODERATE" : "MINOR", part: "스파링 훈련 부상", rehabCostPerWeek: wks >= 2 ? 200 : 0 };
+          if (gachaEngine && wks >= 2 && typeof gachaEngine.applyPotentialDecay === "function") {
+            gachaEngine.applyPotentialDecay(f, ["INJURY_MODERATE"]);
+          }
+          trainingLogs.push(`${f.name}: 훈련 중 부상 (${wks}주 결장)`);
+          continue;
+        }
+
+        const trainMult = (1 + gym.trainBonus + acc.legacyLevel * 0.05 + (f.traits.includes("T_M01") ? 0.20 : 0) + (hasSparringMentor ? 0.15 : 0)) * sidePenalty;
+        const baseGain = (isHigh ? 3 : 2) + (f.traits.includes("T_F05") ? 1 : 0);
+        const statGain = Math.max(1, Math.round(baseGain * trainMult));
+        const expGain = Math.max(2, Math.round((isHigh ? 7 : 5) * trainMult));
+        const targetPool = f.weeklyPlan === "TRAIN_STR" ? ["STR", "SPD", "POW"] : f.weeklyPlan === "TRAIN_GRP" ? ["WR", "BJJ"] : ["CRD", "POW", "CHN"];
+        const chosenStat = targetPool[Math.floor(rng() * targetPool.length)];
+        const paCap = f.pa || 99;
+
+        f.stats[chosenStat] = Math.min(paCap, (f.stats[chosenStat] || 50) + statGain);
+        f.training = Math.min(100, (f.training || 0) + expGain);
+        f.condition = clamp(round2((f.condition || 1.0) + (isHigh ? -0.07 : 0.02)), 0.72, 1.05);
+
+        if (gachaEngine && typeof gachaEngine.checkPotentialAwakening === "function") {
+          gachaEngine.checkPotentialAwakening(f, rng);
+        }
+        trainingLogs.push(`${f.name}: ${chosenStat} +${statGain} (PA ${paCap}), 단련도 ${f.training}`);
+      }
+
+      const purseIncome = foughtInfo ? foughtInfo.rep.purse.total : 0;
+
+      let champStipend = 0;
+      const beltStrips = [];
+      for (const wc of ["LIGHT", "HEAVY"]) {
+        const champ = league.divisions[wc].champion;
+        if (!champ || champ.userId !== userId) continue;
+        const cf = findFighterInAccount(acc, champ.fighterId);
+        if (!cf) { league.divisions[wc].champion = null; continue; }
+        if ((cf.suspensionWeeks || 0) >= PVP_CONFIG.CHAMP_INJURY_VACATE_WEEKS) {
+          league.divisions[wc].champion = null;
+          league.divisions[wc].priorityChallengerId = cf.id;
+          beltStrips.push(`${cf.name} 장기 부상(${cf.suspensionWeeks}주)으로 벨트 반납 (복귀 시 1순위 도전권 부여)`);
+          continue;
+        }
+        const foughtThisWeek = foughtInfo && foughtInfo.fighterId === cf.id;
+        if (!foughtThisWeek && (cf.suspensionWeeks || 0) === 0) {
+          champ.healthyDodgeWeeks = (champ.healthyDodgeWeeks || 0) + 1;
+          if (champ.healthyDodgeWeeks >= PVP_CONFIG.CHAMP_DODGE_STRIP_WEEKS) {
+            league.divisions[wc].champion = null;
+            beltStrips.push(`${cf.name} 정상 상태 ${PVP_CONFIG.CHAMP_DODGE_STRIP_WEEKS}주 연속 회피로 벨트 박탈`);
+            continue;
+          }
+        }
+        champStipend += PVP_CONFIG.CHAMP_WEEKLY_STIPEND;
+      }
+
+      let sponsorIncome = 0;
+      const hasSponsorWannabe = fighters.some(f => f.traits.includes("T_M04"));
+      if (acc.sponsor && acc.sponsor.baseWeekly > 0) {
+        let spMult = acc.alignment >= 20 ? 1.20 : acc.alignment <= -20 ? 0.80 : 1.00;
+        if (hasSponsorWannabe) spMult += 0.15;
+        if (acc.chickenDebuffWeeks > 0) spMult -= 0.20;
+        sponsorIncome = Math.max(0, Math.round(acc.sponsor.baseWeekly * spMult));
+      }
+
+      let hypeBonus = 0;
+      if (acc.alignment <= -20 && acc.chickenDebuffWeeks === 0 && foughtInfo && foughtInfo.rep.purse.finish > 0) {
+        hypeBonus = Math.round(foughtInfo.rep.purse.finish * 0.40);
+      }
+
+      const sideJobIncome = acc.sideJob === "COACHING" ? 250 : acc.sideJob === "SEMINAR" ? 120 : 0;
+      const totalIncome = purseIncome + champStipend + sponsorIncome + hypeBonus + sideJobIncome;
+
+      const fixedCost = gym.fixedWeekly;
+      let rosterCost = 0;
+      let rehabCost = 0;
+      for (const f of fighters) {
+        let fCost = gym.perFighter;
+        if (f.traits.includes("T_M05")) fCost = Math.round(fCost * 0.70);
+        if (f.traits.includes("T_F06")) fCost = Math.round(fCost * 1.35);
+        rosterCost += fCost;
+
+        if ((f.suspensionWeeks || 0) > 0 && f.injury && f.injury.severity !== "MINOR") {
+          let rCost = gym.rehabPerInjured;
+          if (f.traits.includes("T_M10")) rCost = Math.round(rCost * 0.60);
+          rehabCost += rCost;
+        }
+      }
+
+      const balanceBeforeInterest = acc.cash + totalIncome - (fixedCost + rosterCost + rehabCost);
+      const loanInterest = (balanceBeforeInterest < 0 && acc.status !== "IDLE_WARN")
+        ? Math.round(Math.abs(balanceBeforeInterest) * PVP_CONFIG.WEEKLY_LOAN_INTEREST) : 0;
+
+      const totalExpense = fixedCost + rosterCost + rehabCost + loanInterest;
+      const netChange = totalIncome - totalExpense;
+      acc.cash += netChange;
+
+      let sponsorLost = false;
+      if (acc.sponsor) {
+        const loseLimit = 2 + (acc.alignment >= 20 ? 1 : 0) + (hasSponsorWannabe ? 1 : 0);
+        if (acc.consecutiveLosses >= loseLimit) { acc.sponsor = null; sponsorLost = true; }
+      }
+
+      let bankruptcyState = "SAFE";
+      if (acc.cash < gym.debtLimit) {
+        if (acc.bankruptcyWarning) {
+          bankruptcyState = "BANKRUPT";
+          acc.legacyLevel += 1;
+          acc.hallOfFame.unshift({
+            weekKey, retiredAtWeek: league.currentWeek, finalCash: acc.cash,
+            fighters: fighters.map(f => ({ name: f.name, wc: f.weightClass, wins: f.wins, losses: f.losses, elo: f.elo }))
+          });
+          for (const wc of ["LIGHT", "HEAVY"]) {
+            if (league.divisions[wc].champion && league.divisions[wc].champion.userId === userId) {
+              league.divisions[wc].champion = null;
+            }
+          }
+          acc.cash = PVP_CONFIG.STARTING_CASH;
+          acc.gymTier = 1;
+          acc.roster = { LIGHT: [], HEAVY: [] };
+          acc.bankruptcyWarning = false;
+          acc.consecutiveLosses = 0;
+        } else {
+          bankruptcyState = "WARNING";
+          acc.bankruptcyWarning = true;
+        }
+      } else {
+        acc.bankruptcyWarning = false;
+      }
+
+      acc.sideJob = "NONE";
+      if (acc.chickenDebuffWeeks > 0) acc.chickenDebuffWeeks -= 1;
+      if (gachaEngine && typeof gachaEngine.resetWeeklyPullLimit === "function") gachaEngine.resetWeeklyPullLimit(acc);
+      else acc.weeklyPullUsed = 0;
+
+      acc.ledger.unshift({ weekKey, income: totalIncome, expense: totalExpense, net: netChange, balance: acc.cash, bankruptcyState });
+      if (acc.ledger.length > 24) acc.ledger.pop();
+
+      settlementReports[userId] = {
+        status: acc.status, bankruptcyState, totalIncome, totalExpense, netChange,
+        cashAfter: acc.cash, champStipend, sponsorLost, beltStrips, trainingLogs
+      };
+    }
+
+    league.grudges.forEach(g => {
+      if ((g.status === "ISSUED" || g.status === "DECLARED") && league.currentWeek >= g.expiresWeek) {
+        g.status = "EXPIRED";
+      }
+    });
+    league.currentWeek += 1;
+
+    return { weekKey, nextWeek: league.currentWeek, reports: settlementReports };
+  }
+
+  return {
+    PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields, ensureAccountPvpFields,
+    calculateEloDelta, computeWeightClassRankings, computeGymRankings,
+    issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
+    buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy
+  };
+});
