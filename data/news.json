@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-28T00:18:07.033849Z",
-  "updated_kst": "2026-12-28 09:18 KST",
+  "updated_at": "2026-12-28T07:12:03.105866Z",
+  "updated_kst": "2026-12-28 16:12 KST",
   "total": 80,
   "sources_ok": [
     "MMA Fighting",
@@ -10,11 +10,7 @@
     "Cageside Press",
     "BJPENN.COM",
     "RANK5 컴뱃스포츠",
-    "RANK5 전체기사",
-    "격시탈 MMA뉴스",
-    "냥냥펀치 아카데미",
-    "육PD의 격투기 연구소 (RANK5)",
-    "THE MMA LAB"
+    "RANK5 전체기사"
   ],
   "sources_failed": [
     {
@@ -28,9 +24,39 @@
     {
       "name": "LowKickMMA",
       "error": "HTTPError: HTTP Error 403: Forbidden"
+    },
+    {
+      "name": "격시탈 MMA뉴스",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable"
+    },
+    {
+      "name": "냥냥펀치 아카데미",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable"
+    },
+    {
+      "name": "육PD의 격투기 연구소 (RANK5)",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable"
+    },
+    {
+      "name": "THE MMA LAB",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable"
     }
   ],
   "items": [
+    {
+      "title": "Raul Rosas Jr believes Colby Covington ‘doesn’t want’ rematch after embarrassing submission – but still offers it",
+      "url": "https://bloodyelbow.com/2026/12/27/raul-rosas-jr-believes-colby-covington-doesnt-want-rematch-after-embarrassing-submission-but-still-offers-it",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Raul Rosas Jr would be happy to give Colby Covington another shot – but feels his rival doesn’t fancy it. Back in October, Covington was ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/05/Colby-Covington-RAF09.png",
+      "published_at": "2026-12-28T03:00:00Z",
+      "published_kst": "2026-12-28 12:00"
+    },
     {
       "title": "Jake Paul’s ex-girlfriend mocks his KO loss to Cedric Doumbe in crude social media posts",
       "url": "https://bloodyelbow.com/2026/12/27/jake-pauls-ex-girlfriend-mocks-his-ko-loss-to-cedric-doumbe-in-crude-social-media-posts",
@@ -466,6 +492,20 @@
       "published_kst": "2026-12-27 22:47"
     },
     {
+      "title": "Conor McGregor offers positive comeback update as he details brutality of ACL surgery",
+      "url": "https://bloodyelbow.com/2026/12/27/conor-mcgregor-offers-positive-comeback-update-as-he-details-brutality-of-acl-surgery",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Conor McGregor has offered a positive update on his return to the cage tonight. Back in July, disaster struck for the legendary two-weight UFC champion ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/07/GettyImages-2285712471-scaled.jpg",
+      "published_at": "2026-12-27T13:30:00Z",
+      "published_kst": "2026-12-27 22:30"
+    },
+    {
       "title": "Conor McGregor reacts to being the most drug-tested UFC fighter in 2026",
       "url": "https://bloodyelbow.com/2026/12/27/conor-mcgregor-reacts-to-being-the-most-drug-tested-ufc-fighter-in-2026",
       "source": "Bloody Elbow",
@@ -732,20 +772,6 @@
       "published_kst": "2026-12-27 04:00"
     },
     {
-      "title": "Michael Morales reveals middleweight plan just weeks out from 170lb title fight at UFC 336",
-      "url": "https://bloodyelbow.com/2026/12/26/michael-morales-reveals-middleweight-plan-just-weeks-out-from-170lb-title-fight-at-ufc-336",
-      "source": "Bloody Elbow",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "A frustrating admission from Morales.",
-      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/10/GettyImages-2246903461-scaled.jpg",
-      "published_at": "2026-12-26T18:00:00Z",
-      "published_kst": "2026-12-27 03:00"
-    },
-    {
       "title": "Michael Morales admits he doesn’t have long left at 170 pounds: ‘I don’t know how I make welterweight’",
       "url": "https://www.mmafighting.com/ufc/528367/michael-morales-admits-he-doesnt-have-long-left-at-170-pounds-i-dont-know-how-i-make-welterweight",
       "source": "MMA Fighting",
@@ -758,20 +784,6 @@
       "image": "",
       "published_at": "2026-12-26T17:29:43Z",
       "published_kst": "2026-12-27 02:29"
-    },
-    {
-      "title": "Jamahal Hill tipped for UFC heavyweight success after what happened when he sparred Francis Ngannou",
-      "url": "https://bloodyelbow.com/2026/12/26/jamahal-hill-tipped-for-ufc-heavyweight-success-after-what-happened-when-he-sparred-francis-ngannou",
-      "source": "Bloody Elbow",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "A new name will be joining the UFC heavyweight division in 2027. Jamahal Hill has struggled since becoming UFC light heavyweight champion at the start ...",
-      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/12/GettyImages-2148334177-scaled.jpg",
-      "published_at": "2026-12-26T16:30:00Z",
-      "published_kst": "2026-12-27 01:30"
     },
     {
       "title": "Video: Undefeated prospect scores 3-second knockout on Boxing Day",
@@ -800,20 +812,6 @@
       "image": "",
       "published_at": "2026-12-26T03:23:58Z",
       "published_kst": "2026-12-26 12:23"
-    },
-    {
-      "title": "러시아 언론의 이혼 보도에 반응한 하빕, 라자발리 셰이둘라예프를 공략할 수 있다 믿는 일본 최대 기대주 아키모토 쿄마, 황인수와의 경기 일주일 만에 출전한 미첼 그리고 논란",
-      "url": "https://www.youtube.com/watch?v=K4-zhXrFihc",
-      "source": "격시탈 MMA뉴스",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join",
-      "image": "https://i4.ytimg.com/vi/K4-zhXrFihc/hqdefault.jpg",
-      "published_at": "2026-12-25T23:33:57Z",
-      "published_kst": "2026-12-26 08:33"
     },
     {
       "title": "Jake Paul releases statement following brutal KO loss to Cédric Doumbé: “It’s embarrassing”",
@@ -914,34 +912,6 @@
       "published_kst": "2026-12-25 11:59"
     },
     {
-      "title": "임자 만난 제이크폴 KO패, 영구적인 뇌손상 고백한 전 UFC파이터 더스틴 포이리에, 황인수에게 완전히 꽂혀 길거리 싸움까지 언급한 ZFN 나비 나비예프",
-      "url": "https://www.youtube.com/watch?v=dAknEdiXlsY",
-      "source": "격시탈 MMA뉴스",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join 0:00 인트로 00:05 임자 만난 제…",
-      "image": "https://i1.ytimg.com/vi/dAknEdiXlsY/hqdefault.jpg",
-      "published_at": "2026-12-25T02:50:05Z",
-      "published_kst": "2026-12-25 11:50"
-    },
-    {
-      "title": "[듣는 인터뷰] 황인수 세컨드 하동호 코치가 평가하는 페레이라 경기 평점은?",
-      "url": "https://www.youtube.com/watch?v=j6PVUc7AKfQ",
-      "source": "육PD의 격투기 연구소 (RANK5)",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompic, KTK격투기, taekwoncop, 무요비, 타도 아줌마, 홍콩콩나물 ** 육…",
-      "image": "https://i3.ytimg.com/vi/j6PVUc7AKfQ/hqdefault.jpg",
-      "published_at": "2026-12-25T01:00:01Z",
-      "published_kst": "2026-12-25 10:00"
-    },
-    {
       "title": "Olivia Bahsous stops Rabiatul Yunus and sets sights on three ONE belts",
       "url": "https://www.bjpenn.com/mma-news/one-championship/olivia-bahsous-stops-rabiatul-yunus-and-sets-sights-on-three-one-belts",
       "source": "BJPENN.COM",
@@ -984,34 +954,6 @@
       "published_kst": "2026-12-25 06:00"
     },
     {
-      "title": "[LIVE🔴] 홀리한 밤에 2차 세계대전 게임 ㅎㄷㄷㄷ ㄱㄱㄱ...콜 오브 듀티",
-      "url": "https://www.youtube.com/watch?v=ft0WyWDQByM",
-      "source": "육PD의 격투기 연구소 (RANK5)",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompic, KTK격투기, taekwoncop, 무요비, 타도 아줌마, 홍콩콩나물 ** 육…",
-      "image": "https://i3.ytimg.com/vi/ft0WyWDQByM/hqdefault.jpg",
-      "published_at": "2026-12-24T18:38:38Z",
-      "published_kst": "2026-12-25 03:38"
-    },
-    {
-      "title": "[듣는 인터뷰] \"마지막 시합... 꿈을 쫓다 보니 여기 저기 상처 뿐\" ZFN 승리 황인수",
-      "url": "https://www.youtube.com/watch?v=tAzOBzVYLH4",
-      "source": "육PD의 격투기 연구소 (RANK5)",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "** 숏폼, 롱폼 제작을 위해 영상을 무단으로 도용할 경우 저작권 신고하겠습니다. 육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompi…",
-      "image": "https://i1.ytimg.com/vi/tAzOBzVYLH4/hqdefault.jpg",
-      "published_at": "2026-12-24T11:32:16Z",
-      "published_kst": "2026-12-24 20:32"
-    },
-    {
       "title": "Paddy Pimblett says no one knew who Ilia Topuria was before intense rivalry",
       "url": "https://www.bjpenn.com/mma-news/paddy-pimblett/paddy-pimblett-says-no-one-knew-who-ilia-topuria-was-before-intense-rivalry",
       "source": "BJPENN.COM",
@@ -1052,20 +994,6 @@
       "image": "",
       "published_at": "2026-12-24T05:55:01Z",
       "published_kst": "2026-12-24 14:55"
-    },
-    {
-      "title": "UFC 코미어와 함께 있는 모습 포착된 존 존스의 제자 게이블 스티브슨, 앙숙이었던 파이터에게 남긴 추성훈의 메시지, ZFN'함서희vs케이트 로터스' 뒤바뀐 여론, 박현성 근황",
-      "url": "https://www.youtube.com/watch?v=73iMsuXdwMk",
-      "source": "격시탈 MMA뉴스",
-      "tags": [
-        "영상",
-        "국내"
-      ],
-      "kind": "video",
-      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join 0:00 인트로 00:05 존 존스 제자…",
-      "image": "https://i4.ytimg.com/vi/73iMsuXdwMk/hqdefault.jpg",
-      "published_at": "2026-12-24T04:16:07Z",
-      "published_kst": "2026-12-24 13:16"
     },
     {
       "title": "Boxing: Jake Paul vs. Cedric Doumbe play-by-play, results & round scoring",
@@ -1124,32 +1052,116 @@
       "published_kst": "2026-12-24 09:00"
     },
     {
-      "title": "Watch and listen to the full mini-episode on YouTube, Spotify, and Apple Podcasts",
-      "url": "https://www.youtube.com/shorts/jc1nFLaGQas",
-      "source": "THE MMA LAB",
+      "title": "Joe Rogan expresses major concern over Islam Makhachev’s RAF signing",
+      "url": "https://www.bjpenn.com/mma-news/joe-rogan/joe-rogan-major-concern-islam-makhachev-raf-signing",
+      "source": "BJPENN.COM",
       "tags": [
-        "영상",
+        "뉴스",
         "해외"
       ],
-      "kind": "video",
-      "summary": "From starting on a factory forklift to launching a family-run wellness brand, Graasi founder Chris LaCorata shares why he built an organic barley grass drink for athletes and the MMA community. Watch and listen to the f…",
-      "image": "https://i3.ytimg.com/vi/jc1nFLaGQas/hqdefault.jpg",
-      "published_at": "2026-12-23T23:04:31Z",
-      "published_kst": "2026-12-24 08:04"
+      "kind": "news",
+      "summary": "CONCERNS",
+      "image": "",
+      "published_at": "2026-12-23T22:04:07Z",
+      "published_kst": "2026-12-24 07:04"
     },
     {
-      "title": "Meet the Founder of Graasi: Chris LaCorata | Between Rounds Mini-Episode",
-      "url": "https://www.youtube.com/watch?v=uolVD0TPap8",
-      "source": "THE MMA LAB",
+      "title": "[심층 인터뷰] “밑바닥 없는 프로는 모래성\" 입식격투기 단체 MAX FC 이재훈 총감독의 10년 회고와 한국 입식격투기의 해법",
+      "url": "https://www.rank5.kr/news/articleView.html?idxno=21083",
+      "source": "RANK5 컴뱃스포츠",
       "tags": [
-        "영상",
+        "뉴스",
+        "국내"
+      ],
+      "kind": "news",
+      "summary": "대구 피어리스짐 관장으로 한국 입식격투기 단체 MAX FC를 10년 넘게 지탱해 온 이재훈 총감독이 랭크파이브와 인터뷰에서 그간의 흥행·운영·재정·스타 육성 실패를 숨김없이 털어놓았다.22일 랭크파이브 정성욱 기자와의 진행된 대담은 일본 입식격투기 시장의 균열에서 출발해 코로나 팬더믹 이후 한국 입식격투기의 붕괴, MAX FC 초창기 '맨땅에 헤딩'식 운영과 선수 유출, 그리고 최근 1년간…",
+      "image": "",
+      "published_at": "2026-12-23T21:54:29Z",
+      "published_kst": "2026-12-24 06:54"
+    },
+    {
+      "title": "Sean Strickland reignites UFC fighter pay displeasure ahead of UFC 337: ‘Punching the clock’",
+      "url": "https://www.bjpenn.com/mma-news/sean-strickland/sean-strickland-reignites-fighter-pay-displeasure-ufc-337",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
         "해외"
       ],
-      "kind": "video",
-      "summary": "On this special mini-episode of Between Rounds, John Crouch sits down with Chris LaCorata, founder and president of our partner Graasi. Chris opens up about his background in wrestling and 37 years in beverage manufactu…",
-      "image": "https://i2.ytimg.com/vi/uolVD0TPap8/hqdefault.jpg",
-      "published_at": "2026-12-23T23:00:02Z",
-      "published_kst": "2026-12-24 08:00"
+      "kind": "news",
+      "summary": "NOT HAPPY",
+      "image": "",
+      "published_at": "2026-12-23T21:26:33Z",
+      "published_kst": "2026-12-24 06:26"
+    },
+    {
+      "title": "Abdallah Ondash relives moment he became Lebanon’s first ONE World Champion",
+      "url": "https://www.bjpenn.com/mma-news/one-championship/abdallah-ondash-relives-moment-he-became-lebanons-first-one-world-champion",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Forward march",
+      "image": "",
+      "published_at": "2026-12-23T21:00:21Z",
+      "published_kst": "2026-12-24 06:00"
+    },
+    {
+      "title": "Gable Steveson trains with Jon Jones’ greatest foe Daniel Cormier, which was always his plan",
+      "url": "https://www.bjpenn.com/mma-news/ufc/gable-steveson-trains-with-jon-jones-greatest-foe-daniel-cormier-which-was-always-his-plan",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Plan Fulfilled",
+      "image": "",
+      "published_at": "2026-12-23T20:04:18Z",
+      "published_kst": "2026-12-24 05:04"
+    },
+    {
+      "title": "The Daily Mania: Sunday",
+      "url": "https://www.mmamania.com/daily_mania_ufc_mma/493443/the-daily-mania-sunday",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Here’s your open thread for Sunday. Also, we got an app! MMA ADJACENT I know they did this with MMA, but I cover that stuff for a job. I much prefer watching pro wrestling stories through this lens. TOTALLY OFF TOPIC I…",
+      "image": "",
+      "published_at": "2026-12-23T19:37:43Z",
+      "published_kst": "2026-12-24 04:37"
+    },
+    {
+      "title": "Mike Perry must be in consideration for Conor McGregor’s potential farewell fight, says ex-UFC contender",
+      "url": "https://www.bjpenn.com/mma-news/ufc/mike-perry-must-be-in-consideration-for-conor-mcgregors-potential-farewell-fight-says-ex-ufc-contender",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Platinum vs. Notorious?",
+      "image": "",
+      "published_at": "2026-12-23T19:01:42Z",
+      "published_kst": "2026-12-24 04:01"
+    },
+    {
+      "title": "Jake Paul, Cedric Doumbe make weight before heated Dubai faceoff",
+      "url": "https://www.sherdog.com/news/news/Jake-Paul-Cedric-Doumbe-make-weight-before-heated-Dubai-faceoff-204102",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jake Paul and Cedric Doumbe made weight Wednesday ahead of their Christmas Eve boxing match at Coca-Cola Arena in Dubai, United Arab Emirates.",
+      "image": "",
+      "published_at": "2026-12-23T18:41:54Z",
+      "published_kst": "2026-12-24 03:41"
     }
   ]
 }
