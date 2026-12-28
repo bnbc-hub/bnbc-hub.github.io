@@ -287,3 +287,92 @@
   pointer-events: none; transition: 0.2s; z-index: 9999;
 }
 #tab-mma-gym .mma-toast.show { opacity: 1; transform: translateY(0); }
+
+
+/* === v96: Pixel Art Octagon & 15-min Live Commentary Enhancements === */
+@keyframes mmaLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.92); }
+}
+#tab-mma-gym .mma-badge.live {
+  background: #e11d48;
+  color: #fff;
+  animation: mmaLivePulse 1.2s ease-in-out infinite;
+}
+#tab-mma-gym .mma-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d6d;
+  margin-right: 5px;
+  vertical-align: middle;
+  animation: mmaLivePulse 1.1s ease-in-out infinite;
+}
+#tab-mma-gym .mma-oct-canvas-box {
+  background: #060912;
+  border: 2px solid #26354d;
+  box-shadow: inset 0 0 24px rgba(0,0,0,0.65), 0 8px 24px rgba(0,0,0,0.35);
+}
+#tab-mma-gym .mma-oct-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+#tab-mma-gym .mma-logbox {
+  height: 310px;
+  padding: 13px 14px;
+  line-height: 1.72;
+  scroll-behavior: smooth;
+}
+#tab-mma-gym .mma-log-line {
+  margin-bottom: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  word-break: keep-all;
+}
+#tab-mma-gym .mma-log-line.round {
+  color: #f5b942;
+  font-weight: 800;
+  margin-top: 10px;
+  border-bottom: 1px dashed rgba(245,185,66,0.35);
+  padding-bottom: 4px;
+}
+#tab-mma-gym .mma-log-line.corner {
+  color: #93c5fd;
+  background: rgba(59,130,246,0.08);
+  border-left: 2px solid #3b82f6;
+  padding: 4px 8px;
+}
+#tab-mma-gym .mma-log-line.hit {
+  color: #f8fafc;
+}
+#tab-mma-gym .mma-log-line.sub {
+  color: #c4b5fd;
+  background: rgba(139,92,246,0.09);
+  border-left: 2px solid #a78bfa;
+  padding: 3px 8px;
+}
+#tab-mma-gym .mma-log-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--mma-muted);
+  margin-bottom: 6px;
+}
+#tab-mma-gym .mma-result-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(225,29,72,0.14);
+  border: 1px solid rgba(225,29,72,0.45);
+  color: #fda4af;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
