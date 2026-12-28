@@ -227,8 +227,8 @@
       });
     }
 
-    const rng = (seed !== undefined && gachaEngine && gachaEngine.createRng)
-      ? Math.random
+    const rng = (seed !== undefined && gachaEngine && typeof gachaEngine.createRng === "function")
+      ? gachaEngine.createRng(seed)
       : Math.random;
 
     if (candidates.length > 0) {
@@ -322,6 +322,79 @@
               return null;
             });
         });
+      },
+
+      // === v100: BB LIVE 사전 참가 신청 / 취소 / 상태 조회 / 자동 대체 RPC ===
+      registerBbLive: function (payload) {
+        const user = getCurrentUser();
+        if (!user.isAuthenticated || !user.pin) {
+          return Promise.resolve({ ok: false, offline: true, message: "PIN 로그인 후 서버에 동기화됩니다." });
+        }
+        return callRpc("upsert_bnbc_mma_bblive_registration", {
+          p_nickname: user.nickname,
+          p_pin: user.pin,
+          p_season: Number(payload.season || 1),
+          p_week_key: String(payload.weekKey || ""),
+          p_weight_class: payload.weightClass === "HEAVY" ? "HEAVY" : "LIGHT",
+          p_fighter_id: String(payload.fighterId || ""),
+          p_fighter_name: String(payload.fighterName || "")
+        }).catch(function (err) {
+          if (isMissingDbError(err)) return { ok: false, offline: true, missingSql: true };
+          console.warn("[BNBCMmaBridge] BB LIVE 신청 오류:", err);
+          return { ok: false, error: err.message };
+        });
+      },
+
+      cancelBbLive: function (payload) {
+        const user = getCurrentUser();
+        if (!user.isAuthenticated || !user.pin) {
+          return Promise.resolve({ ok: false, offline: true });
+        }
+        return callRpc("cancel_bnbc_mma_bblive_registration", {
+          p_nickname: user.nickname,
+          p_pin: user.pin,
+          p_season: Number(payload.season || 1),
+          p_week_key: String(payload.weekKey || ""),
+          p_weight_class: payload.weightClass === "HEAVY" ? "HEAVY" : "LIGHT"
+        }).catch(function (err) {
+          if (isMissingDbError(err)) return { ok: false, offline: true, missingSql: true };
+          console.warn("[BNBCMmaBridge] BB LIVE 취소 오류:", err);
+          return { ok: false, error: err.message };
+        });
+      },
+
+      getBbLiveState: function (season, weekKey) {
+        const user = getCurrentUser();
+        return callRpc("get_bnbc_mma_bblive_state", {
+          p_season: Number(season || 1),
+          p_week_key: String(weekKey || ""),
+          p_nickname: user.isAuthenticated ? user.nickname : null
+        }).catch(function (err) {
+          if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] BB LIVE 상태 조회 오류:", err);
+          return null;
+        });
+      },
+
+      autoReplaceBbLiveEntry: function (payload) {
+        const user = getCurrentUser();
+        if (!user.isAuthenticated || !user.pin) {
+          return Promise.resolve({ ok: false, offline: true });
+        }
+        return callRpc("auto_replace_bnbc_mma_bblive_entry", {
+          p_nickname: user.nickname,
+          p_pin: user.pin,
+          p_season: Number(payload.season || 1),
+          p_week_key: String(payload.weekKey || ""),
+          p_weight_class: payload.weightClass === "HEAVY" ? "HEAVY" : "LIGHT",
+          p_from_fighter_id: String(payload.fromFighterId || ""),
+          p_to_fighter_id: payload.toFighterId ? String(payload.toFighterId) : null,
+          p_to_fighter_name: payload.toFighterName ? String(payload.toFighterName) : null,
+          p_reason: String(payload.reason || "UNAVAILABLE")
+        }).catch(function (err) {
+          if (isMissingDbError(err)) return { ok: false, offline: true, missingSql: true };
+          console.warn("[BNBCMmaBridge] BB LIVE 자동 대체 오류:", err);
+          return { ok: false, error: err.message };
+        });
       }
     };
   }
@@ -338,9 +411,7 @@
     mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
     adapter.syncFromCloud();
 
-    if (syncTimer) clearInterval(syncTimer);
-    syncTimer = setInterval(function () {
-      if (document.hidden) return;
+    function syncAuthNow() {
       const cur = getCurrentUser();
       const key = cur.userId + ":" + (cur.isAuthenticated ? "1" : "0");
       if (key !== lastAuthKey) {
@@ -348,7 +419,28 @@
         mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
         adapter.syncFromCloud();
       }
-    }, 4000);
+    }
+
+    if (root.__bnbcMmaAuthListener) {
+      try { root.removeEventListener("bnbc:auth-changed", root.__bnbcMmaAuthListener); } catch (e) {}
+    }
+    if (root.__bnbcMmaStorageListener) {
+      try { root.removeEventListener("storage", root.__bnbcMmaStorageListener); } catch (e) {}
+    }
+    root.__bnbcMmaAuthListener = syncAuthNow;
+    root.__bnbcMmaStorageListener = function (ev) {
+      if (!ev || !ev.key || ev.key === "bnbc_v78_auth_session" || ev.key === "bnbc_v72_auth_session") {
+        syncAuthNow();
+      }
+    };
+    try { root.addEventListener("bnbc:auth-changed", root.__bnbcMmaAuthListener); } catch (e) {}
+    try { root.addEventListener("storage", root.__bnbcMmaStorageListener); } catch (e) {}
+
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(function () {
+      if (document.hidden) return;
+      syncAuthNow();
+    }, 2000);
 
     return mountedHandle;
   }

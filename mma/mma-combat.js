@@ -151,6 +151,75 @@
     return `${Math.floor(secTotal / 60)}:${String(secTotal % 60).padStart(2, "0")}`;
   }
 
+
+  // v103: 세부 능력치 10종 계산 및 전투 엔진 연동 헬퍼
+  const EXT_STAT_KEYS_V103 = ["TDD","SUB_DEF","SUB_OFF","PWR","R_HAND","L_HAND","R_KICK","L_KICK","VISION","UNORTHODOX"];
+  function fallbackExtStatsV103(raw, stats) {
+    const s = stats || (raw && raw.stats) || {};
+    const str = Number(s.STR) || 55, spd = Number(s.SPD) || 55, crd = Number(s.CRD) || 55;
+    const bjj = Number(s.BJJ) || 55, wr = Number(s.WR) || 55, pow = Number(s.POW) || 55, chn = Number(s.CHN) || 55;
+    const st = String((raw && raw.body && raw.body.stance) || "ORT").toUpperCase();
+    const ob = st === "ORT" ? 4 : (st === "SWI" ? 2 : -2);
+    const sb = st === "SOU" ? 4 : (st === "SWI" ? 2 : -2);
+    const srcExt = (raw && raw.extStats && typeof raw.extStats === "object") ? raw.extStats : {};
+    const defs = {
+      TDD: wr * 0.62 + spd * 0.22 + chn * 0.16,
+      SUB_DEF: bjj * 0.58 + wr * 0.26 + chn * 0.16,
+      SUB_OFF: bjj * 0.76 + spd * 0.24,
+      PWR: pow * 0.74 + str * 0.26,
+      R_HAND: pow * 0.58 + str * 0.42 + ob,
+      L_HAND: pow * 0.58 + str * 0.42 + sb,
+      R_KICK: pow * 0.46 + str * 0.30 + spd * 0.24 + ob,
+      L_KICK: pow * 0.46 + str * 0.30 + spd * 0.24 + sb,
+      VISION: spd * 0.46 + crd * 0.30 + str * 0.24,
+      UNORTHODOX: spd * 0.42 + crd * 0.26 + str * 0.32
+    };
+    const out = {};
+    for (const k of EXT_STAT_KEYS_V103) {
+      const v = Number(srcExt[k]);
+      out[k] = Number.isFinite(v) ? clamp(v, 25, 99) : clamp(Math.round(defs[k] * 10) / 10, 25, 99);
+    }
+    return out;
+  }
+
+  function getEffectiveExtStat(f, key, round) {
+    const base = (f && f.extStats && typeof f.extStats[key] === "number") ? f.extStats[key] : 55;
+    const fatigueMult = 0.70 + 0.30 * (clamp(f.stamina, 0, 100) / 100);
+    let val = base * (f.condition || 1) * fatigueMult;
+    if (key === "VISION" && f.damage.HEAD > 40) val *= 0.90;
+    if ((key === "R_KICK" || key === "L_KICK") && f.damage.CALF > 25) val *= clamp(1 - f.damage.CALF * 0.005, 0.72, 1.0);
+    if (key === "TDD" && f.damage.THIGH > 25) val *= clamp(1 - f.damage.THIGH * 0.004, 0.75, 1.0);
+    if (f.mentalPenalty > 0) val -= f.mentalPenalty * 0.6;
+    return Math.max(15, val);
+  }
+
+  function isUnorthodoxMoveV103(m) {
+    if (!m) return false;
+    const nm = String(m.name || "");
+    const tags = Array.isArray(m.tags) ? m.tags : [];
+    if (tags.includes("SPIN") || tags.includes("FLYING") || tags.includes("SHOWTIME") || tags.includes("UNORTHODOX")) return true;
+    return /스피닝|백피스트|플라잉|카트휠|쇼타임|토네이도|슈퍼맨|스위치|백킥|힐킥|백엘보|롤링/.test(nm);
+  }
+
+  function pickStrikeLimbKeyV103(move, actor) {
+    const nm = String((move && move.name) || "");
+    const cat = String((move && move.category) || "").toUpperCase();
+    const isRear = /크로스|오버핸드|리어|스트레이트|하이킥|바디킥|미들킥|로우킥/.test(nm);
+    const isLead = /잽|체크 훅|리드/.test(nm);
+    const isSouthpaw = actor && actor.body && actor.body.stance === "SOU";
+    if (cat === "KICK") {
+      if (/왼|레프트/.test(nm)) return "L_KICK";
+      if (/오른|라이트/.test(nm)) return "R_KICK";
+      if (isLead) return isSouthpaw ? "R_KICK" : "L_KICK";
+      return isSouthpaw ? "L_KICK" : "R_KICK";
+    }
+    if (/왼|레프트/.test(nm)) return "L_HAND";
+    if (/오른|라이트/.test(nm)) return "R_HAND";
+    if (isLead) return isSouthpaw ? "R_HAND" : "L_HAND";
+    if (isRear) return isSouthpaw ? "L_HAND" : "R_HAND";
+    return "PWR";
+  }
+
   function createRuntimeFighter(raw, side, movesMap, allMoves, isBigMatch) {
     const traits = new Set(Array.isArray(raw.traits) ? raw.traits : []);
     const forcedKey = FORCED_INJURY_MOD[raw.forcedInjury] ? raw.forcedInjury : "NONE";
@@ -207,6 +276,7 @@
       blackPerk: raw.blackPerk || null,
       traits,
       stats,
+      extStats: fallbackExtStatsV103(raw, stats),
       condition: cond,
       forcedInjury: forcedKey,
       koLosses: raw.koLosses || 0,
@@ -226,7 +296,7 @@
       mentalPenalty: 0,
       shinCheckDamage: 0,
       lastMoveId: null,
-      statsLog: { strikesLanded: 0, strikesAttempted: 0, takedownsLanded: 0, takedownsAttempted: 0, subAttempts: 0, knockdowns: 0, sigUsed: 0 }
+      statsLog: { strikesLanded: 0, strikesAttempted: 0, takedownsLanded: 0, takedownsAttempted: 0, subAttempts: 0, knockdowns: 0, sigUsed: 0, head: 0, body: 0, leg: 0, ctrlSec: 0, unorthodoxUsed: 0, visionSaves: 0, visionCounters: 0, tdDefended: 0, subDefended: 0 }
     };
   }
 
@@ -380,6 +450,10 @@
 
       if (actor.traits.has("T_C04") && m.targetPart === "CALF") w *= 1.8;
       if (actor.traits.has("T_C09") && m.targetPart === "BODY") w *= 1.5;
+      if (isUnorthodoxMoveV103(m)) {
+        const unx = getEffectiveExtStat(actor, "UNORTHODOX", round);
+        w *= clamp(0.45 + (unx / 65) * 1.45, 0.4, 2.8);
+      }
       if (actor.blackPerk === "APEX_FIGHT_IQ" && round >= 2) {
         if (target.damage.CALF >= 20 && m.targetPart === "CALF") w *= 1.7;
         if (target.stamina <= 55 && m.category === "SUBMISSION") w *= 1.9;
@@ -469,12 +543,16 @@
         let cRisk = move.counterRisk * paceActor.defRisk * (switchAmbush ? 0.60 : 1.0);
         if (actor.archetypeCode === "WILD_CHAOS") cRisk *= 1.10;
         if (target.traits.has("T_C13") && move.category === "PUNCH") cRisk *= 1.15;
+        const tVisionMiss = getEffectiveExtStat(target, "VISION", round);
+        cRisk *= clamp(0.78 + (tVisionMiss - 55) * 0.011, 0.65, 1.55);
 
         if (rng() < clamp(cRisk, 0.05, 0.55)) {
           const cDmg = round2(9 * (getEffectiveStat(target, "STR", round) / 65));
           actor.damage.HEAD += cDmg;
           target.statsLog.strikesLanded += 1;
-          logs.push(`[${round}R ${turnTime}] ${actor.name}의 ${move.name}이 빗나갔고, ${target.name}가 빈틈을 찔러 카운터를 맞힙니다!`);
+          target.statsLog.visionCounters = (target.statsLog.visionCounters || 0) + 1;
+          const visNote = getEffectiveExtStat(target, "VISION", round) >= 68 ? " (동체 시력 포착!)" : "";
+          logs.push(`[${round}R ${turnTime}] ${actor.name}의 ${move.name}이 빗나갔고, ${target.name}가 빈틈을 찔러 카운터를 맞힙니다!${visNote}`);
           return { pointsA: target.side === "A" ? cDmg * 0.9 : 0, pointsB: target.side === "B" ? cDmg * 0.9 : 0 };
         }
 
@@ -485,10 +563,17 @@
       actor.statsLog.strikesLanded += 1;
       if (isSig) actor.statsLog.sigUsed += 1;
 
+      const limbKeyV103 = pickStrikeLimbKeyV103(move, actor);
+      const pwrExtV103 = getEffectiveExtStat(actor, "PWR", round);
+      const limbExtV103 = getEffectiveExtStat(actor, limbKeyV103, round);
+      const powerBlendV103 = pwrExtV103 * 0.55 + limbExtV103 * 0.45;
+      const isUnxV103 = isUnorthodoxMoveV103(move);
+      if (isUnxV103) actor.statsLog.unorthodoxUsed = (actor.statsLog.unorthodoxUsed || 0) + 1;
       let dmg = move.baseDamage
-        * (0.70 + 0.60 * (getEffectiveStat(actor, "POW", round) / 70))
+        * (0.68 + 0.62 * ((getEffectiveStat(actor, "POW", round) * 0.45 + powerBlendV103 * 0.55) / 70))
         * pocketActor.dmg
-        * paceActor.offMod;
+        * paceActor.offMod
+        * (isUnxV103 ? 1.12 : 1.0);
 
       if (isSig) dmg *= 1.18 + (actor.signatureLevel - 1) * 0.04;
       if (actor.traits.has("T_C02") && round === 1) dmg *= 1.15;
@@ -509,6 +594,17 @@
         extraHitText = " (볼륨 연타 추가 적중!)";
       }
 
+      // v103: 동체 시력(VISION) 피격 데미지 감소 ("보고 맞는다" 롤)
+      let visionSavedNote = "";
+      const targetVisionV103 = getEffectiveExtStat(target, "VISION", round);
+      const visionSaveProb = clamp((targetVisionV103 - 40) * 0.0085, 0.04, 0.46);
+      if (rng() < visionSaveProb) {
+        const reduceRate = clamp(0.16 + (targetVisionV103 - 45) * 0.0045, 0.14, 0.38);
+        dmg *= (1 - reduceRate);
+        target.statsLog.visionSaves = (target.statsLog.visionSaves || 0) + 1;
+        visionSavedNote = ` [${target.name} 동체 시력으로 보고 맞아 충격 -${Math.round(reduceRate * 100)}%]`;
+      }
+      const unxTagV103 = isUnxV103 ? "[변칙!] " : "";
       const part = target.damage[move.targetPart] !== undefined ? move.targetPart : "HEAD";
       target.damage[part] += dmg;
 
@@ -575,6 +671,7 @@
       if (target.blackPerk === "APEX_FIGHT_IQ" && round >= 2) koProb *= 0.75;
       if (actor.traits.has("T_C10") && actor.damage.HEAD > target.damage.HEAD + 15) koProb *= 1.18;
 
+      if (visionSavedNote) koProb *= 0.65;
       if (koProb > 0 && rng() < clamp(koProb, 0, 0.72)) {
         const koType = part === "BODY" ? "바디 샷 TKO" : (part === "CALF" || part === "THIGH") ? "레그 데미지 TKO" : "KO/TKO";
         logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}${actor.name}의 ${move.name} 정타! ${target.name}가 쓰러지며 심판이 경기를 중단합니다! (${koType})`);
@@ -588,7 +685,7 @@
         return { pointsA: actor.side === "A" ? dmg + 14 : 0, pointsB: actor.side === "B" ? dmg + 14 : 0 };
       }
 
-      logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}${actor.name}, ${move.name} 적중!${extraHitText}${extraDesc}`);
+      logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}${unxTagV103}${actor.name}, ${move.name} 적중!${extraHitText}${extraDesc}${visionSavedNote}`);
       return { pointsA: actor.side === "A" ? dmg : 0, pointsB: actor.side === "B" ? dmg : 0 };
     }
 
@@ -598,6 +695,8 @@
       actor.nextTurnBonusTd = 0;
       if (actor.archetypeCode === "HEX_ATHLETE") tdChance += 0.08;
       if (actor.archetypeCode === "CARDIO_MACHINE") tdChance += 0.07;
+      const tddTargetV103 = getEffectiveExtStat(target, "TDD", round);
+      tdChance += (getEffectiveStat(actor, "WR", round) - tddTargetV103) * 0.0045;
 
       if (rng() < clamp(tdChance, 0.14, 0.90)) {
         if (move.landPosition) {
@@ -616,6 +715,7 @@
         return { pointsA: actor.side === "A" ? 7 : 0, pointsB: actor.side === "B" ? 7 : 0 };
       }
 
+      target.statsLog.tdDefended = (target.statsLog.tdDefended || 0) + 1;
       logs.push(`[${round}R ${turnTime}] ${actor.name}가 ${move.name}을 시도했으나 ${target.name}가 스프롤로 깔끔히 방어합니다.`);
       return { pointsA: target.side === "A" ? 4 : 0, pointsB: target.side === "B" ? 4 : 0 };
     }
@@ -640,8 +740,8 @@
 
     if (move.category === "SUBMISSION") {
       actor.statsLog.subAttempts += 1;
-      const bjjActor = getEffectiveStat(actor, "BJJ", round);
-      const bjjTarget = getEffectiveStat(target, "BJJ", round);
+      const bjjActor = getEffectiveStat(actor, "BJJ", round) * 0.45 + getEffectiveExtStat(actor, "SUB_OFF", round) * 0.55;
+      const bjjTarget = getEffectiveStat(target, "BJJ", round) * 0.45 + getEffectiveExtStat(target, "SUB_DEF", round) * 0.55;
       const fatigueFactor = 1 + (100 - target.stamina) / 110;
 
       let subChance = (move.baseAccuracy * 0.42)
@@ -777,7 +877,19 @@
     const weightClass = WEIGHT_RULES[options.weightClass] ? options.weightClass : (rawA.weightClass || "LIGHT");
     const wcRule = WEIGHT_RULES[weightClass];
     const totalRounds = options.totalRounds || 3;
-    const turnsPerRound = options.turnsPerRound || 6;
+    const __archPaceV102 = (raw) => {
+      const ac = String((raw && raw.archetypeCode) || "");
+      const st = (raw && raw.stats) || {};
+      let p = 0;
+      if (/VOLUME_STRIKER|CARDIO_MACHINE|WILD_CHAOS/.test(ac)) p += 2;
+      else if (/BARREL_BRAWLER|COMPACT_BOMBER|EXPLOSIVE_FREAK|HEX_ATHLETE/.test(ac)) p += 1;
+      else if (/PRIMAL_GRAPPLER/.test(ac)) p += 0.5;
+      if ((Number(st.CRD) || 65) >= 78) p += 1;
+      if ((Number(st.SPD) || 65) >= 78) p += 0.5;
+      return p;
+    };
+    const __autoTurnsV102 = Math.max(8, Math.min(14, Math.round(8 + (__archPaceV102(rawA) + __archPaceV102(rawB)) * 0.75 + (((options.seed ? ((Number(options.seed) * 1664525 + 1013904223) >>> 0) / 4294967296 : Math.random())) * 2 - 0.5))));
+    const turnsPerRound = options.turnsPerRound || __autoTurnsV102;
     const isRivalMatch = Boolean(options.isRivalMatch);
     const isTitleMatch = totalRounds === 5;
     const movesDb = Array.isArray(options.movesDb) ? options.movesDb : (root.MMA_MOVES_150 || []);

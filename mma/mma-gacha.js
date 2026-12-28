@@ -123,7 +123,7 @@
       code: "US", name: "미국", flag: "🇺🇸", color: "#2563eb",
       order: "FL",
       first: ["저스틴", "더스틴", "콜비", "션", "맥스", "라이언", "마이크", "크리스", "케빈", "데릭", "브라이언", "토니"],
-      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", " sandhagen".trim(), "힐", "번즈", "커티스"]
+      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", "Sandhagen".trim(), "힐", "번즈", "커티스"]
     },
     {
       code: "RU", name: "러시아", flag: "🇷🇺", color: "#0ea5e9",
@@ -392,10 +392,177 @@
     return account;
   }
 
+
+  // ==========================================================================
+  // v102: 파이터 성향(성격) 태그 & 누적 커리어 스탯 초기화
+  // ==========================================================================
+  const PERSONALITY_TAGS = {
+    TRASH_TALKER: { code: "TRASH_TALKER", name: "트래쉬토커", badgeCls: "trash", desc: "도발·심리전·노가드 제스처에 능한 악동 스타일", trashW: 0.56, respectW: 0.14, cornerW: 0.30 },
+    RESPECTFUL:   { code: "RESPECTFUL",   name: "리스펙트형", badgeCls: "respect", desc: "글러브 터치와 상대 존중을 중시하는 스포츠맨", trashW: 0.10, respectW: 0.62, cornerW: 0.28 },
+    COLD_BLOOD:   { code: "COLD_BLOOD",   name: "냉혈 승부사", badgeCls: "cold", desc: "감정 흔들림 없이 코너 전술을 수행하는 냉철한 타입", trashW: 0.20, respectW: 0.28, cornerW: 0.52 },
+    PASSIONATE:   { code: "PASSIONATE",   name: "열혈 파이터", badgeCls: "passion", desc: "관장·코치와의 교감과 투지로 관중을 깨우는 타입", trashW: 0.26, respectW: 0.26, cornerW: 0.48 },
+    SHOWMAN:      { code: "SHOWMAN",      name: "쇼맨",       badgeCls: "showman", desc: "화려한 퍼포먼스와 관중 호응을 즐기는 스타 기질", trashW: 0.46, respectW: 0.22, cornerW: 0.32 }
+  };
+  const PERSONALITY_CODES = Object.keys(PERSONALITY_TAGS);
+
+  function getPersonalityMeta(code) {
+    return PERSONALITY_TAGS[code] || PERSONALITY_TAGS.COLD_BLOOD;
+  }
+
+  function createEmptyCareerStatsV102() {
+    return {
+      fights: 0, wins: 0, losses: 0, draws: 0,
+      koWins: 0, subWins: 0, decWins: 0,
+      sigLanded: 0, sigAtt: 0,
+      totalLanded: 0, totalAtt: 0,
+      head: 0, body: 0, leg: 0,
+      tdLanded: 0, tdAtt: 0,
+      ctrlSec: 0, subAtt: 0, kd: 0,
+      trashCount: 0, respectCount: 0, cornerCount: 0,
+      recent: [],
+      processedMatchIds: []
+    };
+  }
+
+  function hashFighterSeedV102(str) {
+    let h = 2166136261;
+    const s = String(str || "default");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function ensureFighterV102Fields(fighter) {
+    if (!fighter) return fighter;
+    if (!fighter.personality || !PERSONALITY_TAGS[fighter.personality]) {
+      const h = hashFighterSeedV102(`${fighter.id || ""}|${fighter.name || ""}|${fighter.archetypeCode || ""}`);
+      const code = PERSONALITY_CODES[h % PERSONALITY_CODES.length];
+      fighter.personality = code;
+    }
+    fighter.personalityLabel = PERSONALITY_TAGS[fighter.personality].name;
+    if (!fighter.careerStats || typeof fighter.careerStats !== "object") {
+      fighter.careerStats = createEmptyCareerStatsV102();
+    } else {
+      const def = createEmptyCareerStatsV102();
+      for (const k of Object.keys(def)) {
+        if (Array.isArray(def[k])) {
+          if (!Array.isArray(fighter.careerStats[k])) fighter.careerStats[k] = [];
+        } else if (typeof fighter.careerStats[k] !== "number" || !Number.isFinite(fighter.careerStats[k])) {
+          fighter.careerStats[k] = 0;
+        }
+      }
+    }
+    return ensureFighterV103Fields(fighter);
+  }
+
+  // v103: 신규 세부 능력치 10종 (스타일·성향·스탠스·등급 반영 자동 부여 + 소수점 누적 성장 지원)
+  const EXTENDED_STAT_KEYS = [
+    "TDD", "SUB_DEF", "SUB_OFF",
+    "PWR", "R_HAND", "L_HAND", "R_KICK", "L_KICK",
+    "VISION", "UNORTHODOX"
+  ];
+  const EXTENDED_STAT_META = {
+    TDD:        { label: "테이크다운 방어", short: "TDD", cat: "DEF" },
+    SUB_DEF:    { label: "서브미션 방어",   short: "SDEF", cat: "DEF" },
+    SUB_OFF:    { label: "서브미션 공격",   short: "SOFF", cat: "GRP" },
+    PWR:        { label: "타격 파워 종합",  short: "PWR", cat: "PWR" },
+    R_HAND:     { label: "오른손 파워",     short: "R-HND", cat: "PWR" },
+    L_HAND:     { label: "왼손 파워",       short: "L-HND", cat: "PWR" },
+    R_KICK:     { label: "오른 킥 파워",    short: "R-KCK", cat: "PWR" },
+    L_KICK:     { label: "왼 킥 파워",      short: "L-KCK", cat: "PWR" },
+    VISION:     { label: "동체 시력",       short: "VIS", cat: "TEC" },
+    UNORTHODOX: { label: "변칙 기술 관심도", short: "UNX", cat: "TEC" }
+  };
+
+  function computeExtendedStatsV103(fighter) {
+    const s = (fighter && fighter.stats) || {};
+    const str = Number(s.STR) || 55;
+    const spd = Number(s.SPD) || 55;
+    const crd = Number(s.CRD) || 55;
+    const bjj = Number(s.BJJ) || 55;
+    const wr  = Number(s.WR)  || 55;
+    const pow = Number(s.POW) || 55;
+    const chn = Number(s.CHN) || 55;
+
+    const arch = String((fighter && fighter.archetypeCode) || "STANDARD_ALLROUNDER").toUpperCase();
+    const pers = String((fighter && fighter.personality) || "COLD_BLOOD").toUpperCase();
+    const stance = String((fighter && fighter.body && fighter.body.stance) || "ORT").toUpperCase();
+    const grade = String((fighter && (fighter.effectiveGrade || fighter.grade)) || "LOCAL").toUpperCase();
+    const tier = String((fighter && fighter.tier) || "ROOKIE").toUpperCase();
+
+    const hBase = hashFighterSeedV102(`v103ext|${(fighter && fighter.id) || ""}|${(fighter && fighter.name) || ""}|${arch}|${stance}`);
+    const jitter = (idx, amp) => (((hBase >>> (idx % 20)) + idx * 31) % (amp * 2 + 1)) - amp;
+
+    const gradeShift =
+      grade === "BLACK" ? 8 :
+      grade === "TITLE" ? 5 :
+      grade === "MAINCARD" ? 2 :
+      grade === "UNDERCARD" ? -1 : -3;
+    const tierShift =
+      tier === "CHAMP" || tier === "LEGEND" ? 5 :
+      tier === "CONTENDER" || tier === "ELITE" ? 3 :
+      tier === "PRO" || tier === "MAIN" ? 1 : 0;
+    const baseShift = gradeShift + tierShift;
+
+    const isWrestler = /TANK|WRESTL|GRAPPL|HEX|PRESSURE|APE/.test(arch);
+    const isBjj = /SUB|BJJ|GRAPPL|DAGESTAN|BOA/.test(arch);
+    const isStriker = /BOMBER|KICK|SNIPER|VOLUME|CHAOS|STRIK|BOX|MUAY/.test(arch);
+    const isKicker = /KICK|MUAY|KARATE|TKD|STONE/.test(arch);
+    const isFlashy = /CHAOS|WILD|KICK|SHOW|KARATE/.test(arch);
+    const isSniper = /SNIPER|COUNTER|TECH|IQ/.test(arch);
+
+    const ortBias = stance === "ORT" ? 5 : (stance === "SWI" ? 2 : -2);
+    const souBias = stance === "SOU" ? 5 : (stance === "SWI" ? 2 : -2);
+
+    const raw = {
+      TDD:        wr * 0.62 + spd * 0.22 + chn * 0.16 + baseShift + (isWrestler ? 7 : isStriker ? 2 : 0) + jitter(1, 5),
+      SUB_DEF:    bjj * 0.58 + wr * 0.26 + chn * 0.16 + baseShift + (isBjj ? 8 : isWrestler ? 4 : 0) + jitter(2, 5),
+      SUB_OFF:    bjj * 0.76 + spd * 0.24 + baseShift + (isBjj ? 10 : isStriker ? -6 : 0) + jitter(3, 6),
+      PWR:        pow * 0.74 + str * 0.26 + baseShift + (/BOMBER|EXPLOSIVE|KO|POWER/.test(arch) ? 7 : 0) + jitter(4, 4),
+      R_HAND:     pow * 0.58 + str * 0.42 + baseShift + ortBias + (/BOMBER|BOX/.test(arch) ? 4 : 0) + jitter(5, 5),
+      L_HAND:     pow * 0.58 + str * 0.42 + baseShift + souBias + (/SNIPER|BOX/.test(arch) ? 4 : 0) + jitter(6, 5),
+      R_KICK:     pow * 0.46 + str * 0.30 + spd * 0.24 + baseShift + ortBias + (isKicker ? 8 : 0) + jitter(7, 5),
+      L_KICK:     pow * 0.46 + str * 0.30 + spd * 0.24 + baseShift + souBias + (isKicker ? 8 : 0) + jitter(8, 5),
+      VISION:     spd * 0.46 + crd * 0.30 + str * 0.24 + baseShift + (isSniper ? 8 : 0) + (pers === "COLD_BLOOD" || pers === "RESPECTFUL" ? 4 : 0) + jitter(9, 5),
+      UNORTHODOX: spd * 0.42 + crd * 0.26 + str * 0.32 + (isFlashy ? 12 : -2) + (pers === "SHOWMAN" ? 16 : pers === "PASSIONATE" ? 5 : pers === "COLD_BLOOD" ? -10 : 0) + jitter(10, 7)
+    };
+    const out = {};
+    for (const k of EXTENDED_STAT_KEYS) {
+      out[k] = clamp(Math.round(raw[k] * 10) / 10, 25, 99);
+    }
+    return out;
+  }
+
+  function ensureFighterV103Fields(fighter) {
+    if (!fighter) return fighter;
+    const computed = computeExtendedStatsV103(fighter);
+    if (!fighter.extStats || typeof fighter.extStats !== "object") {
+      fighter.extStats = computed;
+    } else {
+      for (const k of EXTENDED_STAT_KEYS) {
+        const v = Number(fighter.extStats[k]);
+        fighter.extStats[k] = Number.isFinite(v) ? clamp(Math.round(v * 10) / 10, 25, 99) : computed[k];
+      }
+    }
+    if (!fighter.extStatsAccum || typeof fighter.extStatsAccum !== "object") {
+      fighter.extStatsAccum = {};
+    }
+    for (const k of EXTENDED_STAT_KEYS) {
+      const a = Number(fighter.extStatsAccum[k]);
+      fighter.extStatsAccum[k] = Number.isFinite(a) ? a : 0;
+    }
+    return fighter;
+  }
+
   function ensureFighterV95Fields(fighter) {
     if (!fighter) return fighter;
     if (!fighter.countryCode || !COUNTRY_MAP[fighter.countryCode]) {
-      const c = COUNTRY_MAP.KR;
+      const seedStr = String(fighter.id || fighter.name || "default");
+      let h = 0;
+      for (let i = 0; i < seedStr.length; i++) h = ((h << 5) - h + seedStr.charCodeAt(i)) | 0;
+      const c = COUNTRIES[Math.abs(h) % COUNTRIES.length] || COUNTRY_MAP.KR;
       fighter.countryCode = c.code;
       fighter.nationality = c.name;
       fighter.flag = c.flag;
@@ -413,6 +580,7 @@
     if (!fighter.inheritedBonus) fighter.inheritedBonus = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
     if (!fighter.inheritedAccum) fighter.inheritedAccum = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
     if (typeof fighter.inheritCount !== "number") fighter.inheritCount = 0;
+    ensureFighterV102Fields(fighter);
     return fighter;
   }
 
@@ -562,7 +730,7 @@
     const moveset = assignInitialMoves(rng, archetype, pockets, movesDb, grade.sigLv);
     const nowIso = new Date().toISOString();
 
-    return {
+    const __created = {
       id: `F_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       name: identity.name,
       countryCode: identity.countryCode,
@@ -617,8 +785,14 @@
       inheritedAccum: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 },
       inheritCount: 0,
       isAiSparring: Boolean(isAiSparring),
+      personality: (() => {
+        const idx = Math.floor(rng() * PERSONALITY_CODES.length);
+        return PERSONALITY_CODES[idx] || "COLD_BLOOD";
+      })(),
+      careerStats: createEmptyCareerStatsV102(),
       createdAt: nowIso
     };
+    return ensureFighterV102Fields(__created);
   }
 
   // ==========================================================================
@@ -936,9 +1110,18 @@
 
     account.weeklyPullUsed += quotaCost;
     const pulled = [];
+    const countryCounts = {};
+    let lastCountryCode = null;
     for (let i = 0; i < spawnCount; i++) {
       const { gradeCode, pityTriggered } = rollGradeWithPity(account, rng);
-      const fighter = generateFighter({ weightClass, gradeCode, pityTriggered, movesDb, rng });
+      const eligible = COUNTRIES.filter((c) => c.code !== lastCountryCode && (countryCounts[c.code] || 0) < 2);
+      const pool = eligible.length > 0 ? eligible : COUNTRIES;
+      const chosenCountry = pool[Math.floor(rng() * pool.length)];
+      const fighter = generateFighter({ weightClass, gradeCode, pityTriggered, movesDb, rng, countryCode: chosenCountry ? chosenCountry.code : undefined });
+      if (fighter && fighter.countryCode) {
+        countryCounts[fighter.countryCode] = (countryCounts[fighter.countryCode] || 0) + 1;
+        lastCountryCode = fighter.countryCode;
+      }
       fighter.isBonusPull = mode === "TEN_PLUS_ONE" && i === 10;
       pulled.push(fighter);
     }
@@ -1206,6 +1389,8 @@
   return {
     CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER,
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
+    PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
+    EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,

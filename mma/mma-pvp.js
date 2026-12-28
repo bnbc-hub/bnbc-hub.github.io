@@ -5,7 +5,7 @@
  * 1. 경량급/중량급 ELO (초기 1000, 배치 K=40 / 일반 K=28 / 타이틀 K=36, 피니시 +3, NPC 50%)
  * 2. 챔피언 벨트 & 5R 방어전 (수당 1.5x[합산 상한 1.8x], 주간 수당 +300만, 방어 티켓 +1)
  * 3. 도장 복수전 (KO·SUB 패배 또는 2주+ 부상 시 복수권 발급, 유효 3주, 동일 도장 4주 쿨타임)
- * 4. 금요일 22:00 매칭 (타이틀 → 복수전 → ELO 근접+연속 리매치 회피 → 홀수 NPC 배정)
+ * 4. 수요일 18:00 마감 · 20:00 BB LIVE 매칭 (타이틀 → 복수전 → ELO 근접+연속 리매치 회피 → 홀수 NPC 배정)
  * 5. 잠수 3단계 (1주 정상 / 2주 이자 면제 경고 / 3주 자동 동면: 자금·부상 동결+벨트 반납, 복귀 시 ELO -50)
  * 6. 일요일 22:00 정산 (미출전 훈련·재활·특성 반영, PA 붕괴/개화, 파산 유예 및 계정 자산 보존 리셋)
  * ============================================================================
@@ -103,6 +103,10 @@
     if (typeof f.healthyIdleWeeks !== "number") f.healthyIdleWeeks = 0;
     if (typeof f.titleLossCooldown !== "number") f.titleLossCooldown = 0;
     if (typeof f.lastOpponentUserId === "undefined") f.lastOpponentUserId = null;
+    if (typeof f.winStreak !== "number") f.winStreak = 0;
+    if (typeof f.finishes !== "number") f.finishes = 0;
+    if (!Array.isArray(f.finishHistory)) f.finishHistory = [];
+    if (typeof f.isAiRookie !== "boolean") f.isAiRookie = false;
     if (!f.weeklyPlan) f.weeklyPlan = "TRAIN_STR";
     if (!f.trainIntensity) f.trainIntensity = "NORMAL";
     if (!f.forcedInjury) f.forcedInjury = "NONE";
@@ -146,16 +150,45 @@
     const shortType = isNumbered ? "넘버링 (BB 타이틀전)" : "파이트 나이트";
     const weekStartMs = anchorMs + weekIndex * weekMs;
     const weekEndMs = weekStartMs + weekMs;
-    // 이번 주 수요일 20:00 KST
+    // 이번 주 수요일 18:00 KST 마감 / 20:00 KST 라이브 시작 / 20:15 KST 종료
+    const wedRegDeadlineMs = weekStartMs + 2 * 24 * 60 * 60 * 1000 + 18 * 60 * 60 * 1000;
     const wedStartMs = weekStartMs + 2 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000;
     const wedEndMs = wedStartMs + 15 * 60 * 1000;
     const kstDate = new Date(nowMs + KST_OFFSET);
     const kstDay = kstDate.getUTCDay(); // 0=일, 3=수
     const isWednesdayKst = kstDay === 3;
+    const isLiveNow = nowMs >= wedStartMs && nowMs < wedEndMs;
+    const regOpen = nowMs < wedRegDeadlineMs;
+    const isLocked = nowMs >= wedRegDeadlineMs && nowMs < wedStartMs;
+    const isPostMatch = nowMs >= wedEndMs;
+    const phase = regOpen ? "REG_OPEN" : (isLocked ? "LOCKED_PREVIEW" : (isLiveNow ? "LIVE_NOW" : "POST_MATCH"));
+    const regCountdownMs = Math.max(0, wedRegDeadlineMs - nowMs);
+    const liveCountdownMs = Math.max(0, wedStartMs - nowMs);
     // 다음 수요일 20:00 KST
     const nextWedStartMs = nowMs < wedEndMs ? wedStartMs : (wedStartMs + weekMs);
     const nextWeekNumber = isNumbered ? weekNumber + 2 : weekNumber + 1; // 다음 넘버링(짝수) 주차
     const nextNumberedStartMs = anchorMs + (nextWeekNumber - 1) * weekMs + 2 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000;
+    const bannerText = phase === "REG_OPEN"
+      ? `${eventTitle} · 수요일 18:00 KST 사전 참가 신청 마감`
+      : phase === "LOCKED_PREVIEW"
+      ? "대진표 자동 확정 완료 · 20:00 BB LIVE 시작"
+      : phase === "LIVE_NOW"
+      ? "BB LIVE 실시간 동시 진행 중 · 전 경기 선택 관전"
+      : "BB LIVE 경기 종료 · 결과/다시보기 및 다음 주 준비";
+    const bannerSubText = phase === "REG_OPEN"
+      ? "경량급·중량급 각 1명 지정 가능 (체급별 1/1) · 홀수 시 AI 루키 자동 매칭"
+      : phase === "LOCKED_PREVIEW"
+      ? "20:00 KST부터 경량급·중량급 전 경기가 동시에 라이브로 시작됩니다."
+      : phase === "LIVE_NOW"
+      ? "매치 선택 탭에서 진행 중인 경기를 자유롭게 전환해 관전하세요."
+      : "이번 주 경기가 종료되었습니다. 경기 히스토리에서 다시보기를 확인하세요.";
+    const bannerCta = phase === "REG_OPEN"
+      ? "사전 참가 신청 →"
+      : phase === "LOCKED_PREVIEW"
+      ? "대진표 보기 →"
+      : phase === "LIVE_NOW"
+      ? "LIVE 관전하기 →"
+      : "결과·다시보기 →";
     return {
       season,
       weekNumber,
@@ -167,10 +200,20 @@
       shortType,
       weekStartMs,
       weekEndMs,
+      wedRegDeadlineMs,
       wedStartMs,
       wedEndMs,
       isWednesdayKst,
-      isLiveNow: nowMs >= wedStartMs && nowMs < wedEndMs,
+      phase,
+      regOpen,
+      isLocked,
+      isLiveNow,
+      isPostMatch,
+      regCountdownMs,
+      liveCountdownMs,
+      bannerText,
+      bannerSubText,
+      bannerCta,
       nextWedStartMs,
       nextNumberedWeek: nextWeekNumber,
       nextNumberedStartMs
@@ -182,8 +225,8 @@
       season,
       currentWeek: 1,
       divisions: {
-        LIGHT: { champion: null, priorityChallengerId: null, totalFights: 0 },
-        HEAVY: { champion: null, priorityChallengerId: null, totalFights: 0 }
+        LIGHT: { champion: null, priorityChallengerId: null, totalFights: 0, history: [] },
+        HEAVY: { champion: null, priorityChallengerId: null, totalFights: 0, history: [] }
       },
       grudges: [],
       grudgePairCooldowns: {},
@@ -379,6 +422,369 @@
     return npc;
   }
 
+
+  function computeTitlePriorityMetrics(fighter) {
+    const f = ensureFighterPvpFields(Object.assign({}, fighter || {}));
+    const wins = Number(f.wins) || 0;
+    const losses = Number(f.losses) || 0;
+    const total = wins + losses;
+    const winStreak = Number(f.winStreak) || 0;
+    const finishes = Number(f.finishes) || 0;
+    const finishRate = wins > 0 ? round2((finishes / wins) * 100) : 0;
+    const hist = Array.isArray(f.finishHistory) ? f.finishHistory : [];
+    const recentFinishes = hist.slice(0, 3).filter(x => x && (x.method === "KO/TKO" || x.method === "SUB")).length;
+    const elo = Number(f.elo) || PVP_CONFIG.INITIAL_ELO;
+    // 정렬 점수 (가독성용 종합 점수: 연승 최우선 → 피니쉬 수 → 피니쉬율 → 최근 피니쉬 → ELO)
+    const score = winStreak * 10000 + finishes * 500 + Math.round(finishRate * 3) + recentFinishes * 100 + Math.round(elo * 0.1);
+    return {
+      fighterId: f.id,
+      winStreak,
+      finishes,
+      finishRate,
+      recentFinishes,
+      wins,
+      losses,
+      totalFights: total,
+      elo,
+      score
+    };
+  }
+
+  function rankTitleContenders(entries, div) {
+    const champId = div && div.champion ? div.champion.fighterId : null;
+    const list = (entries || []).filter(e => e && e.fighter && !e.isAiRookie && !e.fighter.isAiRookie && !e.isNpc);
+    const ranked = list.map(e => {
+      const m = computeTitlePriorityMetrics(e.fighter);
+      const isChamp = Boolean(champId && e.fighter.id === champId);
+      return Object.assign({}, e, { priority: m, isChampion: isChamp });
+    });
+    ranked.sort((a, b) => {
+      // ① 연승 → ② 피니쉬 수 → ③ 피니쉬율 → ④ 최근 피니쉬 → ⑤ ELO
+      return (b.priority.winStreak - a.priority.winStreak) ||
+        (b.priority.finishes - a.priority.finishes) ||
+        (b.priority.finishRate - a.priority.finishRate) ||
+        (b.priority.recentFinishes - a.priority.recentFinishes) ||
+        (b.priority.elo - a.priority.elo);
+    });
+    return ranked.map((r, i) => Object.assign(r, { priorityRank: i + 1 }));
+  }
+
+  function getFighterUnavailableReason(fighter) {
+    if (!fighter) return { code: "RELEASED", label: "로스터 제외/방출" };
+    if (fighter.isRetired) return { code: "RETIRED", label: "은퇴" };
+    if (fighter.isReleased) return { code: "RELEASED", label: "영구 방출/이탈" };
+    if ((fighter.suspensionWeeks || 0) > 0 && (fighter.forcedInjury || "NONE") === "NONE") {
+      return { code: "INJURY", label: `부상 결장(${fighter.suspensionWeeks}주)` };
+    }
+    return null;
+  }
+
+  function findHealthyReplacementInWeightClass(acc, weightClass, excludeFighterId) {
+    if (!acc || !acc.roster) return null;
+    const slot = Array.isArray(acc.roster[weightClass]) ? acc.roster[weightClass] : [];
+    for (const cand of slot) {
+      if (!cand || cand.id === excludeFighterId) continue;
+      ensureFighterPvpFields(cand);
+      if (!getFighterUnavailableReason(cand)) return cand;
+    }
+    return null;
+  }
+
+  function resolveAutoReplacementForUser(acc, userId, wc, entry, opts = {}) {
+    const normWc = wc === "HEAVY" ? "HEAVY" : "LIGHT";
+    const wcLabel = normWc === "HEAVY" ? "중량급" : "경량급";
+    if (!acc) {
+      return {
+        ok: false, replaced: false, cancelled: true, entry: null,
+        notice: {
+          type: "AUTO_CANCEL", userId, weightClass: normWc,
+          fromFighterId: entry ? entry.fighterId : null,
+          fromFighterName: (entry && entry.fighterName) || "미상",
+          reasonCode: "RELEASED", reasonLabel: "계정/로스터 정보 없음",
+          message: `[자동 취소] ${wcLabel} 참가 신청이 계정 정보 누락으로 취소되었습니다.`,
+          atMs: opts.nowMs || Date.now()
+        }
+      };
+    }
+    ensureAccountPvpFields(acc);
+    const current = entry && entry.fighterId ? findFighterInAccount(acc, entry.fighterId) : null;
+    const sameWeight = current && current.weightClass === normWc ? current : null;
+    const unavail = getFighterUnavailableReason(sameWeight);
+
+    if (!opts.overrideReason && !unavail && sameWeight) {
+      return { ok: true, replaced: false, cancelled: false, entry: Object.assign({}, entry, { fighterId: sameWeight.id, fighterName: sameWeight.name, weightClass: normWc }), notice: null };
+    }
+
+    const reasonInfo = opts.overrideReason || unavail || { code: "UNAVAILABLE", label: "출전 불가" };
+    const fromName = (sameWeight && sameWeight.name) || (entry && entry.fighterName) || "기존 선수";
+    const fromId = (entry && entry.fighterId) || (sameWeight && sameWeight.id) || null;
+    const replacement = findHealthyReplacementInWeightClass(acc, normWc, fromId);
+
+    if (replacement) {
+      const nextEntry = Object.assign({}, entry, {
+        userId,
+        weightClass: normWc,
+        fighterId: replacement.id,
+        fighterName: replacement.name,
+        replacedFromFighterId: fromId,
+        replacedFromFighterName: fromName,
+        replacementReason: reasonInfo.label,
+        replacementReasonCode: reasonInfo.code,
+        autoReplacedAtMs: opts.nowMs || Date.now()
+      });
+      const message = `[자동 대체] 기존 선수 이탈(${fromName} · ${reasonInfo.label})로 같은 체급 보유 선수(${replacement.name})가 대체 출전합니다.`;
+      return { ok: true, replaced: true, cancelled: false, entry: nextEntry, notice: {
+        type: "AUTO_REPLACE",
+        userId,
+        weightClass: normWc,
+        fromFighterId: fromId,
+        fromFighterName: fromName,
+        toFighterId: replacement.id,
+        toFighterName: replacement.name,
+        reasonCode: reasonInfo.code,
+        reasonLabel: reasonInfo.label,
+        message,
+        atMs: opts.nowMs || Date.now()
+      }};
+    }
+
+    return {
+      ok: false, replaced: false, cancelled: true, entry: null,
+      notice: {
+        type: "AUTO_CANCEL",
+        userId,
+        weightClass: normWc,
+        fromFighterId: fromId,
+        fromFighterName: fromName,
+        reasonCode: reasonInfo.code,
+        reasonLabel: reasonInfo.label,
+        message: `[자동 취소] ${wcLabel} 기존 선수(${fromName} · ${reasonInfo.label}) 이탈 후 대체 가능한 동일 체급 선수가 없어 참가 신청이 취소되었습니다.`,
+        atMs: opts.nowMs || Date.now()
+      }
+    };
+  }
+
+  function validateAndNormalizeRegistrations(weekKey, accountsMap, rawEntries, opts = {}) {
+    // (userId, weightClass) 당 정확히 1명만 허용 (경량급+중량급 동시 신청은 허용!)
+    const byKey = new Map();
+    const blockedDuplicates = [];
+    for (const raw of (rawEntries || [])) {
+      if (!raw || !raw.userId || !raw.fighterId) continue;
+      const acc = accountsMap[raw.userId];
+      const f = acc ? findFighterInAccount(acc, raw.fighterId) : null;
+      const wc = (raw.weightClass === "HEAVY" || (f && f.weightClass === "HEAVY")) ? "HEAVY" : "LIGHT";
+      const key = `${raw.userId}__${wc}`;
+      if (byKey.has(key)) {
+        const prev = byKey.get(key);
+        blockedDuplicates.push({ userId: raw.userId, weightClass: wc, replacedFighterId: prev.fighterId, keptFighterId: raw.fighterId });
+      }
+      byKey.set(key, Object.assign({}, raw, { weekKey, weightClass: wc, fighterName: (f && f.name) || raw.fighterName || "" }));
+    }
+
+    const validEntries = [];
+    const autoNotices = [];
+    for (const [, entry] of byKey.entries()) {
+      const acc = accountsMap[entry.userId];
+      const check = resolveAutoReplacementForUser(acc, entry.userId, entry.weightClass, entry, opts);
+      if (check.notice) autoNotices.push(check.notice);
+      if (check.ok && check.entry) validEntries.push(check.entry);
+    }
+
+    return { validEntries, autoNotices, blockedDuplicates };
+  }
+
+  function buildAiRookieFighter(weekKey, weightClass, targetFighter, gachaEngine, movesDb) {
+    const wc = weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+    const seedStr = `${weekKey}_AI_ROOKIE_${wc}_${targetFighter ? targetFighter.id : "OPEN"}`;
+    const rng = createRng(seedStr);
+    const countries = [
+      { nationality: "대한민국", flag: "🇰🇷", name: "강지훈" },
+      { nationality: "일본", flag: "🇯🇵", name: "사토 켄지" },
+      { nationality: "미국", flag: "🇺🇸", name: "콜튼 밀러" },
+      { nationality: "브라질", flag: "🇧🇷", name: "루카스 실바" },
+      { nationality: "영국", flag: "🇬🇧", name: "올리버 헤이스" },
+      { nationality: "호주", flag: "🇦🇺", name: "잭슨 로이드" }
+    ];
+    const pick = countries[Math.floor(rng() * countries.length)];
+
+    let rookie;
+    if (gachaEngine && typeof gachaEngine.generateFighter === "function") {
+      rookie = gachaEngine.generateFighter({ weightClass: wc, gradeCode: "LOCAL", movesDb: movesDb || [], rng, isAiSparring: true });
+    } else {
+      rookie = {
+        id: `AIR_${hashString(seedStr).toString(36)}`,
+        name: pick.name,
+        flag: pick.flag,
+        nationality: pick.nationality,
+        weightClass: wc,
+        grade: "LOCAL",
+        archetypeCode: "STANDARD_ALLROUNDER",
+        body: { height: wc === "HEAVY" ? 188 : 175, armReach: wc === "HEAVY" ? 192 : 179, legReach: wc === "HEAVY" ? 109 : 101, armDelta: 0, legDelta: 0, stance: "ORT" },
+        specialtyPocket: "P3_MID_SHORT",
+        subPocket: null,
+        stats: { STR: 50, SPD: 52, CRD: 54, BJJ: 46, WR: 48, POW: 50, CHN: 52 },
+        traits: [],
+        moves: []
+      };
+    }
+
+    if (targetFighter && targetFighter.stats) {
+      const avgUser = STAT_KEYS.reduce((s, k) => s + (targetFighter.stats[k] || 50), 0) / STAT_KEYS.length;
+      const avgAi = STAT_KEYS.reduce((s, k) => s + (rookie.stats[k] || 50), 0) / STAT_KEYS.length;
+      const shift = Math.round(avgUser - avgAi - 2);
+      for (const k of STAT_KEYS) {
+        rookie.stats[k] = clamp((rookie.stats[k] || 50) + shift + Math.floor((rng() - 0.5) * 6), 30, 88);
+      }
+    }
+
+    rookie.isNpc = true;
+    rookie.isAiRookie = true;
+    rookie.isAiSparring = true;
+    if (!rookie.flag) rookie.flag = pick.flag;
+    if (!rookie.nationality) rookie.nationality = pick.nationality;
+    const baseName = String(rookie.name || pick.name).replace(/^\[(?:NPC|AI 루키)\]\s*/g, "");
+    rookie.name = `[AI 루키] ${baseName}`;
+    rookie.elo = targetFighter ? Math.max(900, (targetFighter.elo || 1000) - 25) : 975;
+    rookie.winStreak = 0;
+    rookie.finishes = 0;
+    rookie.finishHistory = [];
+    rookie.tactic = {
+      focus: ["BALANCE", "STRIKE", "GRAPPLE"][Math.floor(rng() * 3)],
+      pace: "NORMAL",
+      style: ["BALANCED", "OUTFIGHT", "PRESSURE_WRESTLE"][Math.floor(rng() * 3)],
+      scoutingBonus: 0
+    };
+    return rookie;
+  }
+
+  function buildBbLiveMatchups(weekKey, league, accountsMap, rawEntries, deps = {}) {
+    const gachaEngine = deps.gachaEngine || root.MMAGachaEngine || null;
+    const movesDb = deps.movesDb || root.MMA_MOVES_150 || [];
+    const schedule = deps.schedule || getKstSeasonSchedule(deps.nowMs || Date.now());
+    const isNumbered = typeof deps.isNumbered === "boolean" ? deps.isNumbered : Boolean(schedule.isNumbered);
+    const wedStartMs = Number(deps.startedAtMs || schedule.wedStartMs) || Date.now();
+
+    const norm = validateAndNormalizeRegistrations(weekKey, accountsMap, rawEntries, { nowMs: deps.nowMs || Date.now() });
+    const validByWeight = { LIGHT: [], HEAVY: [] };
+
+    for (const entry of norm.validEntries) {
+      const acc = accountsMap[entry.userId];
+      const fighter = findFighterInAccount(acc, entry.fighterId);
+      if (!acc || !fighter) continue;
+      ensureFighterPvpFields(fighter);
+      validByWeight[entry.weightClass].push({
+        userId: entry.userId,
+        gymName: acc.gymName || entry.userId,
+        fighter,
+        tactic: entry.tactic || fighter.tactic || { focus: "BALANCE", pace: "NORMAL", style: "BALANCED", scoutingBonus: 0 },
+        forcedInjury: entry.forcedInjury || fighter.forcedInjury || "NONE",
+        autoReplaced: Boolean(entry.replacedFromFighterId),
+        replacedFromFighterName: entry.replacedFromFighterName || null,
+        replacementReason: entry.replacementReason || null
+      });
+    }
+
+    const matchups = [];
+    function pushBbMatch(wc, eA, eB, meta) {
+      const isAi = Boolean(meta.isAiRookieMatch || meta.isNpcMatch);
+      // 하드 룰: AI 루키 경기는 어떤 경우에도 타이틀전이 될 수 없음!
+      const isTitle = isAi ? false : Boolean(meta.isTitle);
+      const seedStr = `${weekKey}_BBLIVE_${wc}_${eA.fighter.id}_${eB.fighter.id}`;
+      matchups.push({
+        matchId: `BBL_${weekKey}_${wc}_${matchups.length + 1}`,
+        weekKey,
+        weightClass: wc,
+        totalRounds: isTitle ? 5 : 3,
+        isTitle,
+        isVacantTitle: isTitle && Boolean(meta.isVacantTitle),
+        isNpcMatch: isAi,
+        isAiRookieMatch: isAi,
+        isOfficial: true,
+        startedAtMs: wedStartMs,
+        durationSec: 900,
+        matchSeed: hashString(seedStr),
+        prioritySnapshot: meta.prioritySnapshot || null,
+        sideA: {
+          userId: eA.userId, gymName: eA.gymName, fighterId: eA.fighter.id, fighterName: eA.fighter.name,
+          isNpc: false, isAiRookie: false, tactic: eA.tactic, forcedInjury: eA.forcedInjury,
+          autoReplaced: Boolean(eA.autoReplaced), replacedFromFighterName: eA.replacedFromFighterName, replacementReason: eA.replacementReason
+        },
+        sideB: isAi
+          ? {
+              userId: "AI_ROOKIE", gymName: "AI 루키", fighterId: eB.fighter.id, fighterName: eB.fighter.name,
+              isNpc: true, isAiRookie: true, npcSnapshot: eB.fighter, tactic: eB.fighter.tactic, forcedInjury: "NONE"
+            }
+          : {
+              userId: eB.userId, gymName: eB.gymName, fighterId: eB.fighter.id, fighterName: eB.fighter.name,
+              isNpc: false, isAiRookie: false, tactic: eB.tactic, forcedInjury: eB.forcedInjury,
+              autoReplaced: Boolean(eB.autoReplaced), replacedFromFighterName: eB.replacedFromFighterName, replacementReason: eB.replacementReason
+            },
+        status: "SCHEDULED",
+        result: null
+      });
+    }
+
+    const priorityTables = { LIGHT: [], HEAVY: [] };
+
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      const div = (league && league.divisions && league.divisions[wc]) || { champion: null, priorityChallengerId: null, totalFights: 0, history: [] };
+      const ranked = rankTitleContenders(validByWeight[wc], div);
+      priorityTables[wc] = ranked;
+      const used = new Set();
+
+      // 짝수 주차(넘버링): 체급별 독립 BB 타이틀전 배정 (연승 → 피니쉬 우선권, AI 절대 불가)
+      if (isNumbered) {
+        const champEntry = div.champion ? ranked.find(e => e.fighter.id === div.champion.fighterId && !used.has(e.userId)) : null;
+        if (champEntry) {
+          const challengers = ranked.filter(e => e.userId !== champEntry.userId && !used.has(e.userId));
+          if (challengers.length > 0) {
+            const topChal = challengers[0];
+            used.add(champEntry.userId);
+            used.add(topChal.userId);
+            pushBbMatch(wc, champEntry, topChal, {
+              isTitle: true, isVacantTitle: false,
+              prioritySnapshot: { red: champEntry.priority, blue: topChal.priority }
+            });
+          }
+        } else if (ranked.length >= 2) {
+          const c1 = ranked[0];
+          const c2 = ranked[1];
+          used.add(c1.userId);
+          used.add(c2.userId);
+          pushBbMatch(wc, c1, c2, {
+            isTitle: true, isVacantTitle: true,
+            prioritySnapshot: { red: c1.priority, blue: c2.priority }
+          });
+        }
+      }
+
+      // 나머지 인간 유저 매칭
+      const rem = ranked.filter(e => !used.has(e.userId));
+      while (rem.length >= 2) {
+        const a = rem.shift();
+        const b = rem.shift();
+        pushBbMatch(wc, a, b, { isTitle: false, prioritySnapshot: { red: a.priority, blue: b.priority } });
+      }
+      // 홀수 인원 시 AI 루키 자동 매칭 (타이틀전 절대 불가!)
+      if (rem.length === 1) {
+        const solo = rem.shift();
+        const rookie = buildAiRookieFighter(weekKey, wc, solo.fighter, gachaEngine, movesDb);
+        pushBbMatch(wc, solo, { fighter: rookie }, { isTitle: false, isAiRookieMatch: true, isNpcMatch: true, prioritySnapshot: { red: solo.priority, blue: null } });
+      }
+    }
+
+    return {
+      weekKey,
+      isNumbered,
+      lockedAtMs: deps.nowMs || Date.now(),
+      startedAtMs: wedStartMs,
+      matchups,
+      priorityTables,
+      autoNotices: norm.autoNotices,
+      blockedDuplicates: norm.blockedDuplicates
+    };
+  }
+
   function buildWeeklyMatchups(weekKey, league, accountsMap, entries, deps = {}) {
     const gachaEngine = deps.gachaEngine || root.MMAGachaEngine || null;
     const movesDb = deps.movesDb || root.MMA_MOVES_150 || [];
@@ -387,7 +793,6 @@
 
     const validByWeight = { LIGHT: [], HEAVY: [] };
     for (const rawEntry of entries) {
-      if (seenUsers.has(rawEntry.userId)) continue;
       const acc = accountsMap[rawEntry.userId];
       if (!acc) continue;
       ensureAccountPvpFields(acc);
@@ -398,7 +803,9 @@
       const forced = rawEntry.forcedInjury || fighter.forcedInjury || "NONE";
       if ((fighter.suspensionWeeks || 0) > 0 && forced === "NONE") continue;
 
-      seenUsers.add(rawEntry.userId);
+      const userWcKey = `${rawEntry.userId}__${fighter.weightClass}`;
+      if (seenUsers.has(userWcKey)) continue;
+      seenUsers.add(userWcKey);
       validByWeight[fighter.weightClass].push({
         userId: rawEntry.userId,
         gymName: acc.gymName || rawEntry.userId,
@@ -599,12 +1006,22 @@
         if (match.isNpcMatch) f.npcMatchCount = (f.npcMatchCount || 0) + 1;
         else f.lastOpponentUserId = oppUserId;
 
+        if (!Array.isArray(f.finishHistory)) f.finishHistory = [];
         if (isWin) {
           f.wins = (f.wins || 0) + 1;
+          f.winStreak = (f.winStreak || 0) + 1;
           acc.consecutiveLosses = 0;
-          if (res.method === "KO/TKO" || res.method === "SUB") f.finishes = (f.finishes || 0) + 1;
+          if (res.method === "KO/TKO" || res.method === "SUB") {
+            f.finishes = (f.finishes || 0) + 1;
+            f.finishHistory.unshift({ method: res.method, round: res.finishRound || 1, weekKey: match.weekKey || "" });
+            if (f.finishHistory.length > 5) f.finishHistory.pop();
+          } else {
+            f.finishHistory.unshift({ method: res.method || "DEC", round: res.finishRound || 3, weekKey: match.weekKey || "" });
+            if (f.finishHistory.length > 5) f.finishHistory.pop();
+          }
         } else if (isLoss) {
           f.losses = (f.losses || 0) + 1;
+          f.winStreak = 0;
           acc.consecutiveLosses = (acc.consecutiveLosses || 0) + 1;
         }
 
@@ -651,22 +1068,38 @@
         : applyFighterAfterMatch(accB, fB, res.fighters.B, res.winner === "B", res.winner === "A", match.sideA.userId);
 
       let beltEvent = null;
-      if (match.isTitle && res.winner !== "DRAW") {
+      if (match.isTitle && !match.isNpcMatch && !match.isAiRookieMatch && res.winner !== "DRAW") {
         const winSide = res.winner === "A" ? { acc: accA, f: fA, userId: match.sideA.userId } : { acc: accB, f: fB, userId: match.sideB.userId };
+        const loseSide = res.winner === "A" ? { acc: accB, f: fB, userId: match.sideB.userId } : { acc: accA, f: fA, userId: match.sideA.userId };
         const wasChamp = div.champion && div.champion.fighterId === winSide.f.id;
+        if (!Array.isArray(div.history)) div.history = [];
 
         if (wasChamp) {
           div.champion.defenses += 1;
           div.champion.healthyDodgeWeeks = 0;
+          div.champion.fighterName = winSide.f.name;
           winSide.acc.tickets = (winSide.acc.tickets || 0) + PVP_CONFIG.CHAMP_DEFENSE_TICKET;
-          beltEvent = `${winSide.f.name} 타이틀 ${div.champion.defenses}차 방어 성공! (뽑기권 +${PVP_CONFIG.CHAMP_DEFENSE_TICKET})`;
+          beltEvent = `${winSide.f.name} ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} 타이틀 ${div.champion.defenses}차 방어 성공! (뽑기권 +${PVP_CONFIG.CHAMP_DEFENSE_TICKET})`;
         } else {
           div.champion = {
-            userId: winSide.userId, fighterId: winSide.f.id,
-            wonWeek: league.currentWeek, defenses: 0, healthyDodgeWeeks: 0
+            userId: winSide.userId, fighterId: winSide.f.id, fighterName: winSide.f.name,
+            gymName: winSide.acc.gymName || winSide.userId,
+            wonWeek: league.currentWeek, wonWeekKey: match.weekKey || "", defenses: 0, healthyDodgeWeeks: 0
           };
-          beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} 챔피언 등극: ${winSide.f.name}!`;
+          beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} BB 챔피언 등극: ${winSide.f.name}!`;
         }
+        div.history.unshift({
+          weekKey: match.weekKey || "",
+          weightClass: match.weightClass,
+          championUserId: winSide.userId,
+          championFighterId: winSide.f.id,
+          championName: winSide.f.name,
+          opponentName: loseSide.f ? loseSide.f.name : "",
+          method: res.method || "DEC",
+          eventType: wasChamp ? "DEFENSE" : "CROWNED",
+          defenseNumber: wasChamp ? div.champion.defenses : 0
+        });
+        if (div.history.length > 30) div.history.pop();
         if (div.priorityChallengerId === fA.id || div.priorityChallengerId === fB.id) div.priorityChallengerId = null;
       }
 
@@ -967,10 +1400,166 @@
     return { weekKey, nextWeek: league.currentWeek, reports: settlementReports };
   }
 
+
+  // v103: 금·토·일 공식 스파링데이 PVP 단일 설정 상수 (이름/요일/제한 변경 용이)
+  const BB_SPARRING_CONFIG = {
+    LABEL: "BB SPARRING",
+    SUB_LABEL: "공식 스파링데이",
+    OPEN_DAYS_KST: [5, 6, 0], // 5=금, 6=토, 0=일 (KST 기준)
+    DAILY_LIMIT: 3,
+    EXP_WIN: 32,
+    EXP_LOSS: 14,
+    MAX_STAT_CAP: 99,
+    STORAGE_PREFIX: "bnbc_bb_sparring_v103_"
+  };
+
+  function getKstDateKey(nowMs = Date.now()) {
+    const KST_OFFSET = 9 * 60 * 60 * 1000;
+    const d = new Date(nowMs + KST_OFFSET);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getKstDayOfWeek(nowMs = Date.now()) {
+    const KST_OFFSET = 9 * 60 * 60 * 1000;
+    return new Date(nowMs + KST_OFFSET).getUTCDay(); // 0=일..6=토
+  }
+
+  function getBbSparringStatus(nowMs = Date.now(), usedToday = 0) {
+    const day = getKstDayOfWeek(nowMs);
+    const dateKey = getKstDateKey(nowMs);
+    const isOpenDay = BB_SPARRING_CONFIG.OPEN_DAYS_KST.includes(day);
+    const isWednesday = day === 3;
+    const used = Math.max(0, Number(usedToday) || 0);
+    const remaining = Math.max(0, BB_SPARRING_CONFIG.DAILY_LIMIT - used);
+    const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+    const canChallenge = isOpenDay && remaining > 0;
+    let reason = "";
+    if (isWednesday) {
+      reason = `수요일은 오후 8시 공식 BB LIVE 자동 경기 날이라 ${BB_SPARRING_CONFIG.LABEL}이 열리지 않습니다.`;
+    } else if (!isOpenDay) {
+      reason = `${BB_SPARRING_CONFIG.LABEL}은 매주 금·토·일(KST)에만 열립니다. (오늘은 ${dayNames[day]}요일)`;
+    } else if (remaining <= 0) {
+      reason = `오늘(${dateKey}) ${BB_SPARRING_CONFIG.LABEL} 도전 횟수(${BB_SPARRING_CONFIG.DAILY_LIMIT}/${BB_SPARRING_CONFIG.DAILY_LIMIT})를 모두 사용했습니다.`;
+    }
+    return {
+      label: BB_SPARRING_CONFIG.LABEL,
+      subLabel: BB_SPARRING_CONFIG.SUB_LABEL,
+      dateKey,
+      kstDay: day,
+      kstDayName: dayNames[day],
+      isOpenDay,
+      isWednesday,
+      dailyLimit: BB_SPARRING_CONFIG.DAILY_LIMIT,
+      used,
+      remaining,
+      canChallenge,
+      reason
+    };
+  }
+
+  // 절제된 의미 있는 성장 계산: 승패 + 경기 퍼포먼스(유효타/TD/피니시/동체시력/변칙) + 체감(diminishing) 곡선
+  function computeBbSparringGrowth(fighter, isWin, perf, opts) {
+    if (!fighter) return { expGain: 0, coreDeltas: {}, extDeltas: {}, isWin: Boolean(isWin) };
+    const p = perf || {};
+    const sigLanded = Math.max(0, Number(p.sigLanded || p.strikesLanded) || 0);
+    const tdLanded = Math.max(0, Number(p.tdLanded || p.takedownsLanded) || 0);
+    const tdDefended = Math.max(0, Number(p.tdDefended) || 0);
+    const visionSaves = Math.max(0, Number(p.visionSaves) || 0);
+    const visionCounters = Math.max(0, Number(p.visionCounters) || 0);
+    const unorthodoxUsed = Math.max(0, Number(p.unorthodoxUsed) || 0);
+    const subAttempts = Math.max(0, Number(p.subAttempts) || 0);
+    const isFinish = Boolean(p.isFinish);
+
+    const expGain = (isWin ? BB_SPARRING_CONFIG.EXP_WIN : BB_SPARRING_CONFIG.EXP_LOSS)
+      + (isFinish ? 10 : 0)
+      + Math.min(8, Math.floor(sigLanded / 10))
+      + Math.min(4, tdLanded + tdDefended)
+      + Math.min(4, visionSaves + visionCounters);
+
+    const dimFactor = (cur) => {
+      if (cur >= 92) return 0.25;
+      if (cur >= 84) return 0.45;
+      if (cur >= 75) return 0.65;
+      if (cur >= 65) return 0.85;
+      return 1.0;
+    };
+
+    const baseCoreMult = isWin ? 1.0 : 0.45;
+    const coreDeltas = {};
+    const extDeltas = {};
+
+    if (!fighter.sparringAccum || typeof fighter.sparringAccum !== "object") fighter.sparringAccum = {};
+    const coreCandidates = [
+      ["STR", 0.22 + Math.min(0.18, sigLanded * 0.008)],
+      ["SPD", 0.16 + Math.min(0.12, visionCounters * 0.04)],
+      ["CRD", 0.18 + (isFinish ? 0.04 : 0.08)],
+      ["WR",  0.14 + Math.min(0.20, (tdLanded + tdDefended) * 0.06)],
+      ["BJJ", 0.12 + Math.min(0.18, subAttempts * 0.08)],
+      ["POW", 0.14 + (isFinish ? 0.12 : 0)],
+      ["CHN", isWin ? 0.08 : 0.18]
+    ];
+    for (const [k, rawGain] of coreCandidates) {
+      const cur = Number((fighter.stats && fighter.stats[k]) || 50);
+      const gain = round2(rawGain * baseCoreMult * dimFactor(cur));
+      if (gain <= 0) continue;
+      fighter.sparringAccum[k] = round2((Number(fighter.sparringAccum[k]) || 0) + gain);
+      coreDeltas[k] = gain;
+      if (fighter.sparringAccum[k] >= 1.0 && fighter.stats && typeof fighter.stats[k] === "number" && fighter.stats[k] < BB_SPARRING_CONFIG.MAX_STAT_CAP) {
+        const whole = Math.floor(fighter.sparringAccum[k]);
+        fighter.stats[k] = Math.min(BB_SPARRING_CONFIG.MAX_STAT_CAP, fighter.stats[k] + whole);
+        fighter.sparringAccum[k] = round2(fighter.sparringAccum[k] - whole);
+      }
+    }
+
+    if (!fighter.extStats || typeof fighter.extStats !== "object") fighter.extStats = {};
+    const extCandidates = [
+      ["TDD",        0.10 + Math.min(0.25, tdDefended * 0.12)],
+      ["SUB_DEF",    0.08 + Math.min(0.18, subAttempts * 0.06)],
+      ["SUB_OFF",    0.08 + Math.min(0.22, subAttempts * 0.09)],
+      ["PWR",        0.10 + (isFinish ? 0.12 : 0)],
+      ["R_HAND",     0.08 + Math.min(0.14, sigLanded * 0.005)],
+      ["L_HAND",     0.08 + Math.min(0.14, sigLanded * 0.005)],
+      ["R_KICK",     0.06 + Math.min(0.12, sigLanded * 0.004)],
+      ["L_KICK",     0.06 + Math.min(0.12, sigLanded * 0.004)],
+      ["VISION",     0.12 + Math.min(0.28, (visionSaves + visionCounters) * 0.08)],
+      ["UNORTHODOX", 0.05 + Math.min(0.25, unorthodoxUsed * 0.09)]
+    ];
+    for (const [k, rawGain] of extCandidates) {
+      const cur = Number(fighter.extStats[k] || 55);
+      const gain = Math.round(rawGain * baseCoreMult * dimFactor(cur) * 10) / 10;
+      if (gain <= 0) continue;
+      const next = Math.min(BB_SPARRING_CONFIG.MAX_STAT_CAP, Math.round((cur + gain) * 10) / 10);
+      const applied = Math.round((next - cur) * 10) / 10;
+      if (applied > 0) {
+        fighter.extStats[k] = next;
+        extDeltas[k] = applied;
+      }
+    }
+
+    fighter.sparringExp = (Number(fighter.sparringExp) || 0) + expGain;
+    fighter.sparringFights = (Number(fighter.sparringFights) || 0) + 1;
+    if (isWin) fighter.sparringWins = (Number(fighter.sparringWins) || 0) + 1;
+
+    return {
+      expGain,
+      totalExp: fighter.sparringExp,
+      coreDeltas,
+      extDeltas,
+      isWin
+    };
+  }
+
   return {
     PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
+    computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
+    findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
+    BB_SPARRING_CONFIG, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, computeBbSparringGrowth,
+    validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,
     buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy, getKstSeasonSchedule
   };
 });

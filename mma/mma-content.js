@@ -32,9 +32,9 @@
     { id: "WM_QUIZ_PART1",   title: "격투 퀴즈 3문제 풀기 (1차)",       rewardTickets: 1, category: "QUIZ" },
     { id: "WM_QUIZ_PART2",   title: "격투 퀴즈 3문제 풀기 (2차)",       rewardTickets: 1, category: "QUIZ" },
     { id: "WM_CAMP_FULL",    title: "미출전 선수 전원 단련/재활 배정",  rewardTickets: 1, category: "CAMP" },
-    { id: "WM_MEDIA_DONE",   title: "금요일 미디어 데이 대응 완료",     rewardTickets: 1, category: "MEDIA" },
-    { id: "WM_MATCH_FINISH", title: "토요일 파이트 나이트 공식전 완주", rewardTickets: 1, category: "MATCH" },
-    { id: "WM_MATCH_WIN",    title: "토요일 공식전 승리 달성",          rewardTickets: 1, category: "MATCH" },
+    { id: "WM_MEDIA_DONE",   title: "수요일 BB LIVE 사전 참가 신청 완료", rewardTickets: 1, category: "BB_LIVE" },
+    { id: "WM_MATCH_FINISH", title: "수요일 BB LIVE 공식전 완주",          rewardTickets: 1, category: "MATCH" },
+    { id: "WM_MATCH_WIN",    title: "수요일 BB LIVE 공식전 승리 달성",     rewardTickets: 1, category: "MATCH" },
     { id: "WM_MATCH_STOP",   title: "KO/TKO 또는 서브미션 피니시 승리", rewardTickets: 1, category: "MATCH" },
     { id: "WM_BONUS_CLEAR",  title: "관장 긴급 보너스 미션 성공",       rewardTickets: 1, category: "MATCH" }
   ];
