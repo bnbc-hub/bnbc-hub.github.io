@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-28T12:50:18.963199Z",
-  "updated_kst": "2026-12-28 21:50 KST",
+  "updated_at": "2026-12-28T18:41:42.602395Z",
+  "updated_kst": "2026-12-29 03:41 KST",
   "total": 80,
   "sources_ok": [
     "MMA Fighting",
@@ -32,7 +32,147 @@
   ],
   "items": [
     {
-      "title": "Conor McGregor shares rehab update and comeback goals: ‘Scan coming this week’",
+      "title": "Conor McGregor’s injury status receiving crucial update soon: “We’ll see where I’m really at”",
+      "url": "https://www.bjpenn.com/mma-news/ufc/conor-mcgregors-injury-status-receiving-crucial-update-soon-well-see-where-im-really-at",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Incoming Update",
+      "image": "",
+      "published_at": "2026-12-28T18:23:21Z",
+      "published_kst": "2026-12-29 03:23"
+    },
+    {
+      "title": "Jake Paul undecided on fighting future after 2nd straight brutal knockout loss",
+      "url": "https://www.mmafighting.com/boxing/528450/jake-paul-undecided-on-fighting-future-after-2nd-straight-brutal-knockout-loss",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jake Paul has a major decision to make after suffering a second straight knockout loss in a row. Falling to Anthony Joshua on short notice, which resulted in a broken jaw, wasn’t all that surprising given Paul’s experie…",
+      "image": "",
+      "published_at": "2026-12-28T17:46:03Z",
+      "published_kst": "2026-12-29 02:46"
+    },
+    {
+      "title": "Jake Paul might retire following devastating KO loss to Cedric Doumbe: “There’s health implications with fighting”",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-might-retire-following-devastating-ko-loss-to-cedric-doumbe-theres-health-implications-with-fighting",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Retire?",
+      "image": "",
+      "published_at": "2026-12-28T17:43:22Z",
+      "published_kst": "2026-12-29 02:43"
+    },
+    {
+      "title": "Floyd Mayweather would ‘love to fight Conor McGregor in bare knuckle,’ according to BKFC boss",
+      "url": "https://www.mmamania.com/boxing/494405/bkfc-floyd-mayweather-conor-mcgregor-rematch-bare-knuckle-boxing",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Floyd Mayweather’s hands are “real brittle” according to the undefeated pugilist. Peanut brittle, to be more specific, and he needs to wrap his mitts “a million times” so they don’t break when he competes. That’s why it…",
+      "image": "",
+      "published_at": "2026-12-28T17:14:59Z",
+      "published_kst": "2026-12-29 02:14"
+    },
+    {
+      "title": "Khabib Nurmagomedov reveals his coaching philosophy that led to Islam Makhachev’s title success",
+      "url": "https://bloodyelbow.com/2026/12/28/khabib-nurmagomedov-reveals-his-coaching-philosophy-that-led-to-islam-makhachevs-title-success",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Khabib Nurmagomedov has revealed that coaches must have complete control in order to bring fighters to the top level. During his legendary fighting career, the ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/11/GettyImages-2246911290-scaled.jpg",
+      "published_at": "2026-12-28T17:00:00Z",
+      "published_kst": "2026-12-29 02:00"
+    },
+    {
+      "title": "Floyd Mayweather’s desire to rematch Conor McGregor in a different sport revealed",
+      "url": "https://bloodyelbow.com/2026/12/28/floyd-mayweathers-desire-to-rematch-conor-mcgregor-in-a-different-sport-revealed",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Floyd Mayweather is apparently open to renewing his rivalry with Conor McGregor. The 50-0 boxing legend stopped McGregor in the 10th round of their lucrative ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-839697282-scaled.jpg",
+      "published_at": "2026-12-28T15:30:00Z",
+      "published_kst": "2026-12-29 00:30"
+    },
+    {
+      "title": "‘Just fight Ulberg!’ Fed-up UFC fans react to Navajo Stirling’s claims about Paulo Costa contract",
+      "url": "https://www.mmamania.com/ufc-news/494395/just-fight-ulberg-ufc-fans-react-navajo-stirling-claims-paulo-costa-contract",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Navajo Stirling spent his Christmas break feuding with Paulo Costa (and vice versa). Both combatants are currently ranked in the Top 5 at 205 pounds, but Stirling is much closer to securing the next light heavyweight ti…",
+      "image": "",
+      "published_at": "2026-12-28T15:06:46Z",
+      "published_kst": "2026-12-29 00:06"
+    },
+    {
+      "title": "Video: Khabib Nurmagomedov, Islam Makhachev and Dana White featured in A.I. Home Alone parody",
+      "url": "https://www.mmafighting.com/ufc/528439/video-khabib-nurmagomedov-islam-makhachev-and-dana-white-featured-in-a-i-home-alone-parody",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "While artificial intelligence drives a lot of people crazy, sometimes it creates something that a lot of people can enjoy. With Christmas 2026 now on the backburner, and the official holiday season about to come to an e…",
+      "image": "",
+      "published_at": "2026-12-28T14:50:44Z",
+      "published_kst": "2026-12-28 23:50"
+    },
+    {
+      "title": "Dustin Poirier reflects on iconic 2021 rematch win over Conor McGregor",
+      "url": "https://www.bjpenn.com/mma-news/dustin-poirier/dustin-poirier-reflects-on-iconic-2021-rematch-win-over-conor-mcgregor",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "What a moment",
+      "image": "",
+      "published_at": "2026-12-28T14:48:36Z",
+      "published_kst": "2026-12-28 23:48"
+    },
+    {
+      "title": "Brandon Moreno explains why he would ‘love’ to fight Joshua Van in possible title fight",
+      "url": "https://www.bjpenn.com/mma-news/brandon-moreno/brandon-moreno-explains-why-he-would-love-to-fight-joshua-van-in-possible-title-fight",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Fun idea",
+      "image": "",
+      "published_at": "2026-12-28T14:39:46Z",
+      "published_kst": "2026-12-28 23:39"
+    },
+    {
+      "title": "Conor McGregor shares lates rehab update and comeback goals – ‘Scan coming this week’",
       "url": "https://www.mmamania.com/ufc-news/494378/conor-mcgregor-shares-rehab-update-and-comeback-goals-scan-coming-this-week",
       "source": "MMA Mania",
       "tags": [
@@ -40,10 +180,66 @@
         "해외"
       ],
       "kind": "news",
-      "summary": "Conor McGregor continues to plot his fighting comeback following a devastating knee injury. In July, McGregor made his long awaited return to the UFC after five years away from the sport. What was supposed to be a dream…",
+      "summary": "Conor McGregor continues to plot (another) fighting comeback following a devastating knee injury sustained earlier this year (re-live that here). In July, McGregor made his long-awaited return to UFC after five years aw…",
       "image": "",
-      "published_at": "2026-12-28T12:43:00Z",
-      "published_kst": "2026-12-28 21:43"
+      "published_at": "2026-12-28T14:37:11Z",
+      "published_kst": "2026-12-28 23:37"
+    },
+    {
+      "title": "Lyoto Machida celebrates ‘greatest gift’ after Christmas Day comeback ends in defeat",
+      "url": "https://bloodyelbow.com/2026/12/28/lyoto-machida-celebrates-greatest-gift-after-christmas-day-comeback-ends-in-defeat",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Lyoto Machida is widely regarded as one of the greatest karate practitioners in MMA history. The former UFC light heavyweight champion retired from MMA in ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-2296195922-scaled.jpg",
+      "published_at": "2026-12-28T14:00:00Z",
+      "published_kst": "2026-12-28 23:00"
+    },
+    {
+      "title": "Mikuru Asakura rips Luiz Gustavo for Super RIZIN 6 breakdown: ‘Does he have a champion’s heart?’",
+      "url": "https://www.mmamania.com/international-mma-news-results/494384/mikuru-asakura-rips-luiz-gustavo-for-super-rizin-6-breakdown-does-he-have-a-champions-heart",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Mikuru Asakura has made a statement regarding his removal from Super RIZIN 6. Asakura was set to face lightweight champion Luiz Gustavo in the main event of RIZIN’s big New Year’s Eve card, but a Gustavo knee injury led…",
+      "image": "",
+      "published_at": "2026-12-28T13:52:20Z",
+      "published_kst": "2026-12-28 22:52"
+    },
+    {
+      "title": "Conor McGregor reveals expected timeline for UFC return",
+      "url": "https://www.mmafighting.com/ufc/528423/conor-mcgregor-reveals-expected-timeline-for-ufc-return",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Former UFC champion Conor McGregor expects to have his return to the octagon in 2027. Less than two weeks after UFC CEO Dana White said he was not 100 percent certain that “The Notorious” would ever fight again after su…",
+      "image": "",
+      "published_at": "2026-12-28T13:18:32Z",
+      "published_kst": "2026-12-28 22:18"
+    },
+    {
+      "title": "RIZIN New Year’s Eve card loses main event ahead of Dec. 31 show",
+      "url": "https://www.mmafighting.com/rizin/528401/rizin-new-years-eve-card-loses-main-event-ahead-of-dec-31-show",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "RIZIN has lost its main event just days away from the high-profile New Year’s Eve card in Japan. Luiz Gustavo has been forced out of his lightweight title fight against local favorite Mikuru Asakura due to injury. As a…",
+      "image": "",
+      "published_at": "2026-12-28T13:17:15Z",
+      "published_kst": "2026-12-28 22:17"
     },
     {
       "title": "Jon Jones vs. Francis Ngannou targeted for Christmas Eve 2027",
@@ -100,6 +296,20 @@
       "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/07/GettyImages-2251911375-scaled.jpg",
       "published_at": "2026-12-28T08:01:36Z",
       "published_kst": "2026-12-28 17:01"
+    },
+    {
+      "title": "MMA Fighting’s 2026 Fight of the Year: Justin Gaethje vs. Ilia Topuria",
+      "url": "https://www.mmafighting.com/ufc/528408/mma-fightings-2026-fight-of-the-year-justin-gaethje-vs-ilia-topuria",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "There are few things in this world as thrilling as a good fight. Knockouts are great, and submissions are cool, but it’s back-and-forth wars that are the real show, because, as the saying goes, it takes two to tango. A…",
+      "image": "",
+      "published_at": "2026-12-28T06:19:08Z",
+      "published_kst": "2026-12-28 15:19"
     },
     {
       "title": "Sean O’Malley backs Conor McGregor to score ‘guaranteed’ win in final UFC fight",
@@ -254,20 +464,6 @@
       "image": "",
       "published_at": "2026-12-27T20:28:15Z",
       "published_kst": "2026-12-28 05:28"
-    },
-    {
-      "title": "RIZIN New Year’s Eve card loses main event ahead of Dec. 31 show",
-      "url": "https://www.mmafighting.com/rizin/528401/rizin-new-years-eve-card-loses-main-event-ahead-of-dec-31-show",
-      "source": "MMA Fighting",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "RIZIN has lost its main event just days away from the high profile New Year’s Eve card in Japan. Luiz Gustavo has been forced out of his lightweight title fight against local favorite Mikuru Asakura due to injury. As a…",
-      "image": "",
-      "published_at": "2026-12-27T20:27:57Z",
-      "published_kst": "2026-12-28 05:27"
     },
     {
       "title": "Cris Cyborg vs. Julianna Pena set for RAF 18 wrestling match in Fresno",
@@ -522,34 +718,6 @@
       "published_kst": "2026-12-28 00:00"
     },
     {
-      "title": "VIP no more? Watch Jake Paul get punted out of DJ booth in Dubai",
-      "url": "https://www.mmamania.com/boxing/494356/vip-no-more-watch-jake-paul-get-punted-out-of-dj-booth-in-dubai",
-      "source": "MMA Mania",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Jake Paul took another humbling on Boxing Day, just two sleeps removed from getting knocked out by MMA welterweight Cedric Doumbe in his latest fight. Paul was hoping to mount a successful comeback one year after a jaw-…",
-      "image": "",
-      "published_at": "2026-12-27T14:48:41Z",
-      "published_kst": "2026-12-27 23:48"
-    },
-    {
-      "title": "Heavyweight hopeful Jamahal Hill ‘held his own’ against Francis Ngannou",
-      "url": "https://www.mmamania.com/ufc-news/494352/heavyweight-hopeful-jamahal-hill-held-his-own-against-francis-ngannou",
-      "source": "MMA Mania",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Former UFC light heavyweight champion Jamahal Hill plans to return to action in 2027 as a heavyweight, and his coach has all the confidence that his fighter can succeed in his new weight class. Hill exploded to the top…",
-      "image": "",
-      "published_at": "2026-12-27T14:12:20Z",
-      "published_kst": "2026-12-27 23:12"
-    },
-    {
       "title": "MMA Fighting’s 2026 Breakthrough of the Year: Josh Hokit",
       "url": "https://www.mmafighting.com/ufc/527942/mma-fightings-2026-breakthrough-of-the-year-josh-hokit",
       "source": "MMA Fighting",
@@ -562,20 +730,6 @@
       "image": "",
       "published_at": "2026-12-27T14:03:14Z",
       "published_kst": "2026-12-27 23:03"
-    },
-    {
-      "title": "Conor McGregor back on top as most drug-tested UFC fighter in 2026",
-      "url": "https://www.mmamania.com/ufc-news/494347/conor-mcgregor-back-on-top-as-most-drug-tested-ufc-fighter-in-2026",
-      "source": "MMA Mania",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Conor McGregor’s comeback fight against Max Holloway was a complete disaster inside the cage, ending in a minute due to a knee injury suffered by “The Notorious” on the first jump kick attack of the evening. But McGrego…",
-      "image": "",
-      "published_at": "2026-12-27T13:47:50Z",
-      "published_kst": "2026-12-27 22:47"
     },
     {
       "title": "Conor McGregor offers positive comeback update as he details brutality of ACL surgery",
@@ -662,62 +816,6 @@
       "published_kst": "2026-12-27 15:04"
     },
     {
-      "title": "UFC Cleveland’s Joe Pyfer fed up with constant negativity surrounding MMA – ‘I hate the sport as a whole’",
-      "url": "https://www.mmamania.com/latest-news/494310/ufc-clevelands-joe-pyfer-fed-up-with-constant-negativity-surrounding-mma-i-hate-the-sport-as-a-whole",
-      "source": "MMA Mania",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Joe Pyfer has fallen out of love with mixed martial arts (MMA). The No. 6-ranked Ultimate Fighting Championship (UFC) Middleweight contender returns to action against super prospect Bo Nickal in the main event of UFC Cl…",
-      "image": "",
-      "published_at": "2026-12-27T06:03:08Z",
-      "published_kst": "2026-12-27 15:03"
-    },
-    {
-      "title": "Henry Cejudo says RAF could ‘rival’ UFC after Makhachev joins Chimaev and Tsarukyan in the promotion",
-      "url": "https://bloodyelbow.com/2026/12/27/henry-cejudo-says-raf-could-rival-ufc-after-makhachev-joins-chimaev-and-tsarukyan-in-the-promotion",
-      "source": "Bloody Elbow",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Henry Cejudo anticipates a big year for Real American Freestyle. The surging wrestling organization launched in the second half of 2025 and has continued to ...",
-      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/11/Henry-Cejudo-RAF-Wrestling.png",
-      "published_at": "2026-12-27T06:00:00Z",
-      "published_kst": "2026-12-27 15:00"
-    },
-    {
-      "title": "Kayla Harrison told ‘it’ll be easy to go away’ if she wins another title before retiring by teammate",
-      "url": "https://bloodyelbow.com/2026/12/26/kayla-harrison-told-itll-be-easy-to-go-away-if-she-wins-another-title-before-retiring-by-teammate",
-      "source": "Bloody Elbow",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Krzysztof Jotko still sees one goal that Kayla Harrison can try to accomplish before ending her MMA career with no regrets. In November, Harrison submitted ...",
-      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/11/kayla-harrison-1764256397265-1.jpg",
-      "published_at": "2026-12-27T04:30:00Z",
-      "published_kst": "2026-12-27 13:30"
-    },
-    {
-      "title": "Jon Jones’ commitment to coaching called out as ex-UFC fighter Luke Barnatt says he set a bad example",
-      "url": "https://bloodyelbow.com/2026/12/26/jon-jones-commitment-to-coaching-called-out-as-ex-ufc-fighter-luke-barnatt-says-he-set-a-bad-example",
-      "source": "Bloody Elbow",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Luke Barnatt reflected on what it was like to be around Jon Jones during his time on ‘The Ultimate Fighter’ back in 2012. Jones seemingly ...",
-      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/jon-jones-1798301614787.jpg",
-      "published_at": "2026-12-27T03:00:00Z",
-      "published_kst": "2026-12-27 12:00"
-    },
-    {
       "title": "Curtis Blaydes vs. Tyrell Fortune Announced for UFC Vegas 125",
       "url": "https://cagesidepress.com/2026/12/26/curtis-blaydes-tyrell-fortune-announced-ufc-vegas-125",
       "source": "Cageside Press",
@@ -730,20 +828,6 @@
       "image": "",
       "published_at": "2026-12-27T01:03:02Z",
       "published_kst": "2026-12-27 10:03"
-    },
-    {
-      "title": "Anything but fighting: Chase Hooper loves building Guns, reading ‘Blood Meridian’",
-      "url": "https://www.mmafighting.com/ufc/527557/anything-but-fighting-chase-hooper-loves-building-guns-reading-blood-meridian",
-      "source": "MMA Fighting",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "LAS VEGAS — UFC lightweight Chase Hooper joins MMA Fighting’s José Youngs on Anything But Fighting to talk about his interest in building guns and reading Cormac McCarthy’s Blood Meridian. Hooper (17-5-1, 1 NC) most rec…",
-      "image": "",
-      "published_at": "2026-12-26T19:39:46Z",
-      "published_kst": "2026-12-27 04:39"
     },
     {
       "title": "BKFC president David Feldman reveals Floyd Mayweather said he’d ‘love to fight’ Conor McGregor in bare-knuckle",
@@ -788,34 +872,6 @@
       "published_kst": "2026-12-27 02:29"
     },
     {
-      "title": "Video: Undefeated prospect scores 3-second knockout on Boxing Day",
-      "url": "https://www.mmafighting.com/videos/528360/video-undefeated-prospect-scores-3-second-knockout-on-boxing-day",
-      "source": "MMA Fighting",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Boxing Day indeed. On Saturday morning, undefeated prospect Masashi Osawa had his fourth professional MMA fight, taking on Yudai Tanaka at DEEP Osaka Impact 2026 7th Round at the Sumiyoshi Center in Sumiyoshi, Osaka, Ja…",
-      "image": "",
-      "published_at": "2026-12-26T16:28:10Z",
-      "published_kst": "2026-12-27 01:28"
-    },
-    {
-      "title": "‘This would never happen in any other sport’: Demetrious Johnson rips Jake Paul’s faceoff with KSI after brutal knockout loss",
-      "url": "https://www.mmafighting.com/boxing/528355/this-would-never-happen-in-any-other-sport-demetrious-johnson-rips-jake-pauls-faceoff-with-ksi-after-brutal-knockout-loss",
-      "source": "MMA Fighting",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Demetrious Johnson, one of the all-time greats in MMA was left just as confused as the rest of the rest of the world after Jake Paul and KSI faced off, had a pro-wrestling style pull-apart, and apparently booked their g…",
-      "image": "",
-      "published_at": "2026-12-26T03:23:58Z",
-      "published_kst": "2026-12-26 12:23"
-    },
-    {
       "title": "러시아 언론의 이혼 보도에 반응한 하빕, 라자발리 셰이둘라예프를 공략할 수 있다 믿는 일본 최대 기대주 아키모토 쿄마, 황인수와의 경기 일주일 만에 출전한 미첼 그리고 논란",
       "url": "https://www.youtube.com/watch?v=K4-zhXrFihc",
       "source": "격시탈 MMA뉴스",
@@ -842,20 +898,6 @@
       "image": "",
       "published_at": "2026-12-25T19:23:57Z",
       "published_kst": "2026-12-26 04:23"
-    },
-    {
-      "title": "MMA Fighting’s 2026 Submission of the Year: Paddy Pimblett vs. Benoit Saint Denis",
-      "url": "https://www.mmafighting.com/ufc/527745/mma-fightings-2026-submission-of-the-year-paddy-pimblett-vs-benoit-saint-denis",
-      "source": "MMA Fighting",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Of all the unique aspects of mixed martial arts that make this sport unlike any other, the ability to walk through the threat of getting punched and kicked in the face to make an opponent surrender by bending their limb…",
-      "image": "",
-      "published_at": "2026-12-25T16:00:50Z",
-      "published_kst": "2026-12-26 01:00"
     },
     {
       "title": "[인터뷰] \"꿈을 쫓다 보니 상처뿐\"… ZFN 승리 황인수, 만장일치 승리의 뒷이야기와 ‘마지막 시합’ 고백",
@@ -1108,48 +1150,6 @@
       "image": "",
       "published_at": "2026-12-24T01:20:59Z",
       "published_kst": "2026-12-24 10:20"
-    },
-    {
-      "title": "Mike Malott is leading Canadian MMA his own way, only stupid people compare him to GSP, per Jesse Ronson",
-      "url": "https://www.bjpenn.com/mma-news/mike-malott/mike-malott-is-leading-canadian-mma-his-own-way-only-stupid-people-compare-him-to-gsp-per-jesse-ronson",
-      "source": "BJPENN.COM",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Leading the way",
-      "image": "",
-      "published_at": "2026-12-24T01:15:13Z",
-      "published_kst": "2026-12-24 10:15"
-    },
-    {
-      "title": "Elbek Alyshov to defend ONE gold in Carlo Bumina-ang rematch at The Inner Circle 45",
-      "url": "https://www.bjpenn.com/mma-news/one-championship/elbek-alyshov-defends-one-gold-in-carlo-bumina-ang-rematch-at-the-inner-circle-45",
-      "source": "BJPENN.COM",
-      "tags": [
-        "뉴스",
-        "해외"
-      ],
-      "kind": "news",
-      "summary": "Guillotine sequel",
-      "image": "",
-      "published_at": "2026-12-24T00:00:02Z",
-      "published_kst": "2026-12-24 09:00"
-    },
-    {
-      "title": "Watch and listen to the full mini-episode on YouTube, Spotify, and Apple Podcasts",
-      "url": "https://www.youtube.com/shorts/jc1nFLaGQas",
-      "source": "THE MMA LAB",
-      "tags": [
-        "영상",
-        "해외"
-      ],
-      "kind": "video",
-      "summary": "From starting on a factory forklift to launching a family-run wellness brand, Graasi founder Chris LaCorata shares why he built an organic barley grass drink for athletes and the MMA community. Watch and listen to the f…",
-      "image": "https://i3.ytimg.com/vi/jc1nFLaGQas/hqdefault.jpg",
-      "published_at": "2026-12-23T23:04:31Z",
-      "published_kst": "2026-12-24 08:04"
     }
   ]
 }
