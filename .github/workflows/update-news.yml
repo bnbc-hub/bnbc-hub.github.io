@@ -1,0 +1,49 @@
+name: Update MMA News Feed
+
+on:
+  schedule:
+    # 하루 4회 자동 실행 (UTC 기준 00, 06, 12, 18시 = KST 09, 15, 21, 03시)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-mma-news
+  cancel-in-progress: false
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch latest MMA news and video feeds
+        run: python3 scripts/fetch_news.py
+
+      - name: Commit and push data/news.json if changed
+        run: |
+          if [ ! -f data/news.json ]; then
+            echo "data/news.json not found; skipping commit."
+            exit 0
+          fi
+
+          if git diff --quiet -- data/news.json && [ -z "$(git ls-files --others --exclude-standard -- data/news.json)" ]; then
+            echo "No changes in data/news.json."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news.json
+          git commit -m "chore: update MMA news feed [skip ci]"
+          git push
