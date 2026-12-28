@@ -343,6 +343,7 @@
     return {
       tickets: 3,
       weeklyPullUsed: 0,
+      weeklyPullWeekKey: getKstSeasonWeekKey(),
       pityBlack: 0,
       pityMaincard: 0,
       totalPulls: 0,
@@ -356,8 +357,25 @@
     };
   }
 
+  function getKstSeasonWeekKey(dateInput = new Date()) {
+    const ms = (dateInput instanceof Date) ? dateInput.getTime() : Number(dateInput) || Date.now();
+    const KST_OFFSET = 9 * 60 * 60 * 1000;
+    const anchorMs = Date.UTC(2026, 11, 28, 0, 0, 0) - KST_OFFSET; // 2026-12-28(월) 00:00 KST = 시즌 1 · 1주차
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    if (ms < anchorMs) return "2026-12-28_S1W01";
+    const idx = Math.floor((ms - anchorMs) / weekMs);
+    const weekNum = idx + 1;
+    return `S1W${String(weekNum).padStart(2, "0")}`;
+  }
+
   function ensureAccountV95Fields(account) {
     if (!account) return account;
+    if (typeof account.weeklyPullUsed !== "number" || Number.isNaN(account.weeklyPullUsed) || account.weeklyPullUsed < 0) {
+      account.weeklyPullUsed = 0;
+    }
+    if (!account.weeklyPullWeekKey) {
+      account.weeklyPullWeekKey = getKstSeasonWeekKey();
+    }
     if (!Array.isArray(account.hallOfFame)) account.hallOfFame = [];
     if (!Array.isArray(account.retiredHistory)) account.retiredHistory = [];
     if (!account.claimedRewards) account.claimedRewards = {};
@@ -398,7 +416,12 @@
     return fighter;
   }
 
-  function resetWeeklyPullLimit(account) {
+  function resetWeeklyPullLimit(account, nextWeekKey = null) {
+    const targetKey = nextWeekKey || getKstSeasonWeekKey();
+    if (account.weeklyPullWeekKey && account.weeklyPullWeekKey === targetKey) {
+      return account;
+    }
+    account.weeklyPullWeekKey = targetKey;
     account.weeklyPullUsed = 0;
     return account;
   }
@@ -1190,6 +1213,6 @@
     retireFighterCeremony, getHofClaimStatus, claimHofTickets,
     assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray,
     applyPotentialDecay, checkPotentialAwakening,
-    settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey
+    settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey, getKstSeasonWeekKey
   };
 });

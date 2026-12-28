@@ -463,11 +463,11 @@
   margin-right: 4px;
 }
 #tab-mma-gym .mma-log-line .log-corner-a {
-  color: #38bdf8 !important;
+  color: #ef4444 !important;
   font-weight: 800 !important;
 }
 #tab-mma-gym .mma-log-line .log-corner-b {
-  color: #f87171 !important;
+  color: #3b82f6 !important;
   font-weight: 800 !important;
 }
 #tab-mma-gym .mma-log-line .log-hl-ko {
@@ -481,4 +481,279 @@
 #tab-mma-gym .mma-log-meta {
   color: #94a3b8 !important;
   font-weight: 600 !important;
+}
+
+/* ============================================================================
+ * MMA MANAGER v98 — RED(LEFT)/BLUE(RIGHT) UNIFICATION, CRISP OVERLAY,
+ * BB LIVE AUTO-SCHEDULE, LIVE STATS, BELL BANNER & HISTORY
+ * ============================================================================ */
+#tab-mma-gym .mma-oct-side.red-corner .mma-oct-name {
+  color: #fecaca;
+  border-left: 3px solid #ef4444;
+  padding-left: 7px;
+}
+#tab-mma-gym .mma-oct-side.blue-corner .mma-oct-name {
+  color: #bfdbfe;
+  border-right: 3px solid #3b82f6;
+  padding-right: 7px;
+}
+#tab-mma-gym .mma-corner-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+#tab-mma-gym .mma-corner-chip.red {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+}
+#tab-mma-gym .mma-corner-chip.blue {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.55);
+}
+#tab-mma-gym .mma-oct-bar.hp.red-hp > i {
+  background: linear-gradient(90deg, #b91c1c, #ef4444, #f87171) !important;
+}
+#tab-mma-gym .mma-oct-bar.hp.blue-hp > i {
+  background: linear-gradient(90deg, #60a5fa, #3b82f6, #1d4ed8) !important;
+}
+
+/* Crisp HTML DOM overlay above low-res pixel canvas */
+#tab-mma-gym .mma-oct-canvas-box {
+  position: relative !important;
+  overflow: hidden !important;
+}
+#tab-mma-gym .mma-oct-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+}
+#tab-mma-gym .mma-oct-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: rgba(9, 13, 22, 0.90);
+  color: #f8fafc;
+  font-size: clamp(11px, 1.35vw, 13px);
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: left 0.14s linear, top 0.14s linear;
+}
+#tab-mma-gym .mma-oct-tag.red {
+  border-bottom: 3px solid #ef4444;
+}
+#tab-mma-gym .mma-oct-tag.blue {
+  border-bottom: 3px solid #3b82f6;
+}
+#tab-mma-gym .mma-oct-callout {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(14px, 2vw, 22px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.82);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+#tab-mma-gym .mma-oct-callout.show {
+  opacity: 1;
+}
+#tab-mma-gym .mma-oct-callout.critical {
+  color: #fef08a;
+  background: rgba(153, 27, 27, 0.92);
+  border-color: #facc15;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.75);
+  transform: translateX(-50%) scale(1.08);
+}
+#tab-mma-gym .mma-oct-callout.finish {
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.95);
+  border-color: #f59e0b;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.65);
+  transform: translateX(-50%) scale(1.1);
+}
+#tab-mma-gym .mma-oct-pos-chip {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.78);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  white-space: nowrap;
+}
+#tab-mma-gym .mma-oct-pos-chip.ground {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.55);
+}
+#tab-mma-gym .mma-oct-pos-chip.cage {
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.55);
+}
+
+/* Round Bell Banner */
+#tab-mma-gym .mma-bell-banner {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.95);
+  z-index: 6;
+  pointer-events: none;
+  padding: 8px 24px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96));
+  border: 2px solid #f5b942;
+  color: #fef08a;
+  font-size: clamp(18px, 2.8vw, 28px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), 0 0 18px rgba(245, 185, 66, 0.45);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  white-space: nowrap;
+}
+#tab-mma-gym .mma-bell-banner.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* BB LIVE Auto-Schedule Status Panel */
+#tab-mma-gym .mma-auto-panel {
+  background: linear-gradient(135deg, #0d1424, #111b30);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+#tab-mma-gym .mma-auto-panel.numbered {
+  border-color: rgba(245, 185, 66, 0.55);
+  background: linear-gradient(135deg, #161425, #1f1912);
+}
+#tab-mma-gym .mma-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  #tab-mma-gym .mma-auto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#tab-mma-gym .mma-auto-item {
+  background: rgba(9, 13, 22, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+#tab-mma-gym .mma-auto-item .k { font-size: 0.7rem; color: #94a3b8; }
+#tab-mma-gym .mma-auto-item .v { font-size: 0.86rem; font-weight: 800; color: #f1f5f9; margin-top: 2px; }
+
+/* BB CHAMPION Banner */
+#tab-mma-gym .mma-champ-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(245, 185, 66, 0.14), rgba(15, 23, 42, 0.92), rgba(245, 185, 66, 0.08));
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  margin-bottom: 10px;
+}
+#tab-mma-gym .mma-badge.champ {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  color: #111827;
+  font-weight: 900;
+  border: none;
+}
+
+/* Live Stats Card */
+#tab-mma-gym .mma-live-stats {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(9, 13, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.78rem;
+}
+#tab-mma-gym .mma-ls-row {
+  display: contents;
+}
+#tab-mma-gym .mma-ls-val-a { text-align: right; font-weight: 800; color: #fca5a5; }
+#tab-mma-gym .mma-ls-lbl { text-align: center; color: #94a3b8; font-weight: 700; font-size: 0.72rem; padding: 0 6px; }
+#tab-mma-gym .mma-ls-val-b { text-align: left; font-weight: 800; color: #93c5fd; }
+
+/* Wednesday Lock Notice */
+#tab-mma-gym .mma-wed-lock-note {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+/* Match History List */
+#tab-mma-gym .mma-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+#tab-mma-gym .mma-hist-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+}
+#tab-mma-gym .mma-hist-row:hover {
+  border-color: rgba(245, 185, 66, 0.45);
+}
+#tab-mma-gym .mma-hist-row .win { color: #34d399; font-weight: 800; }
+#tab-mma-gym .mma-hist-row .loss { color: #f87171; font-weight: 800; }
+#tab-mma-gym .mma-hist-row .draw { color: #fbbf24; font-weight: 800; }
+
+/* Sound Toggle Chip */
+#tab-mma-gym .mma-btn.sound-on {
+  border-color: #2ee5b5;
+  color: #2ee5b5;
 }

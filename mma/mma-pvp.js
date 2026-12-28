@@ -131,6 +131,52 @@
     return [userIdA, userIdB].sort().join("__");
   }
 
+  function getKstSeasonSchedule(nowMs = Date.now()) {
+    const KST_OFFSET = 9 * 60 * 60 * 1000;
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const anchorMs = Date.UTC(2026, 11, 28, 0, 0, 0) - KST_OFFSET; // 2026-12-28(월) 00:00 KST
+    const rawDiff = nowMs - anchorMs;
+    const weekIndex = rawDiff < 0 ? 0 : Math.floor(rawDiff / weekMs);
+    const weekNumber = weekIndex + 1;
+    const season = 1;
+    const weekKey = `S${season}W${String(weekNumber).padStart(2, "0")}`;
+    const isNumbered = weekNumber % 2 === 0;
+    const eventType = isNumbered ? "NUMBERED_TITLE" : "FIGHT_NIGHT";
+    const eventTitle = isNumbered ? "BB LIVE · 넘버링 (BB 타이틀전)" : "BB LIVE · 파이트 나이트";
+    const shortType = isNumbered ? "넘버링 (BB 타이틀전)" : "파이트 나이트";
+    const weekStartMs = anchorMs + weekIndex * weekMs;
+    const weekEndMs = weekStartMs + weekMs;
+    // 이번 주 수요일 20:00 KST
+    const wedStartMs = weekStartMs + 2 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000;
+    const wedEndMs = wedStartMs + 15 * 60 * 1000;
+    const kstDate = new Date(nowMs + KST_OFFSET);
+    const kstDay = kstDate.getUTCDay(); // 0=일, 3=수
+    const isWednesdayKst = kstDay === 3;
+    // 다음 수요일 20:00 KST
+    const nextWedStartMs = nowMs < wedEndMs ? wedStartMs : (wedStartMs + weekMs);
+    const nextWeekNumber = isNumbered ? weekNumber + 2 : weekNumber + 1; // 다음 넘버링(짝수) 주차
+    const nextNumberedStartMs = anchorMs + (nextWeekNumber - 1) * weekMs + 2 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000;
+    return {
+      season,
+      weekNumber,
+      weekKey,
+      isNumbered,
+      hasTitleBout: isNumbered,
+      eventType,
+      eventTitle,
+      shortType,
+      weekStartMs,
+      weekEndMs,
+      wedStartMs,
+      wedEndMs,
+      isWednesdayKst,
+      isLiveNow: nowMs >= wedStartMs && nowMs < wedEndMs,
+      nextWedStartMs,
+      nextNumberedWeek: nextWeekNumber,
+      nextNumberedStartMs
+    };
+  }
+
   function createLeagueState(season = 1) {
     return {
       season,
@@ -898,8 +944,9 @@
 
       acc.sideJob = "NONE";
       if (acc.chickenDebuffWeeks > 0) acc.chickenDebuffWeeks -= 1;
-      if (gachaEngine && typeof gachaEngine.resetWeeklyPullLimit === "function") gachaEngine.resetWeeklyPullLimit(acc);
-      else acc.weeklyPullUsed = 0;
+      const _nextKey = `S${league.season}W${String(league.currentWeek + 1).padStart(2, "0")}`;
+      if (gachaEngine && typeof gachaEngine.resetWeeklyPullLimit === "function") gachaEngine.resetWeeklyPullLimit(acc, _nextKey);
+      else { acc.weeklyPullWeekKey = _nextKey; acc.weeklyPullUsed = 0; }
 
       acc.ledger.unshift({ weekKey, income: totalIncome, expense: totalExpense, net: netChange, balance: acc.cash, bankruptcyState });
       if (acc.ledger.length > 24) acc.ledger.pop();
@@ -924,6 +971,6 @@
     PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
-    buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy
+    buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy, getKstSeasonSchedule
   };
 });
