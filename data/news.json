@@ -1,0 +1,1155 @@
+{
+  "updated_at": "2026-12-28T00:18:07.033849Z",
+  "updated_kst": "2026-12-28 09:18 KST",
+  "total": 80,
+  "sources_ok": [
+    "MMA Fighting",
+    "MMA Mania",
+    "Sherdog",
+    "Bloody Elbow",
+    "Cageside Press",
+    "BJPENN.COM",
+    "RANK5 컴뱃스포츠",
+    "RANK5 전체기사",
+    "격시탈 MMA뉴스",
+    "냥냥펀치 아카데미",
+    "육PD의 격투기 연구소 (RANK5)",
+    "THE MMA LAB"
+  ],
+  "sources_failed": [
+    {
+      "name": "MMA Junkie",
+      "error": "HTTPError: HTTP Error 402: Payment Required"
+    },
+    {
+      "name": "ESPN MMA",
+      "error": "ParseError: no element found: line 1, column 0"
+    },
+    {
+      "name": "LowKickMMA",
+      "error": "HTTPError: HTTP Error 403: Forbidden"
+    }
+  ],
+  "items": [
+    {
+      "title": "Jake Paul’s ex-girlfriend mocks his KO loss to Cedric Doumbe in crude social media posts",
+      "url": "https://bloodyelbow.com/2026/12/27/jake-pauls-ex-girlfriend-mocks-his-ko-loss-to-cedric-doumbe-in-crude-social-media-posts",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jake Paul’s ex-girlfriend has come out of the woodwork in the aftermath of his latest KO defeat. On Christmas Eve, Paul was left unconscious in ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/Jake-Paul-Alissa-Violet.png",
+      "published_at": "2026-12-28T00:00:00Z",
+      "published_kst": "2026-12-28 09:00"
+    },
+    {
+      "title": "Navajo Stirling says he’ll send Paulo Costa to Jake Paul as UFC star responds",
+      "url": "https://bloodyelbow.com/2026/12/27/navajo-stirling-says-hell-send-paulo-costa-to-jake-paul-as-ufc-star-responds",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Costa has responded to Stirling's callout.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/09/GettyImages-2270632248-scaled.jpg",
+      "published_at": "2026-12-27T22:30:00Z",
+      "published_kst": "2026-12-28 07:30"
+    },
+    {
+      "title": "Jorge Masvidal vows to out-violent Mike Perry in UFC 337 return fight: “I’m gonna hit him with everything and the kitchen sink”",
+      "url": "https://www.bjpenn.com/mma-news/ufc/jorge-masvidal-vows-to-out-violent-mike-perry-in-ufc-337-return-fight-im-gonna-hit-him-with-everything-and-the-kitchen-sink",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "More Violent",
+      "image": "",
+      "published_at": "2026-12-27T21:51:37Z",
+      "published_kst": "2026-12-28 06:51"
+    },
+    {
+      "title": "Damian Pinas puts pressure on the UFC to book next fight just weeks after 4th KO win",
+      "url": "https://bloodyelbow.com/2026/12/27/damian-pinas-puts-pressure-on-the-ufc-to-book-next-fight-just-weeks-after-4th-ko-win",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Pinas wants a return sooner rather than later.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-2309592609-scaled.jpg",
+      "published_at": "2026-12-27T21:00:00Z",
+      "published_kst": "2026-12-28 06:00"
+    },
+    {
+      "title": "Joe Pyfer takes issue with Chechen fighters while ripping Khamzat Chimaev for one-sided grappling matches",
+      "url": "https://www.bjpenn.com/mma-news/ufc/joe-pyfer-takes-issue-with-chechen-fighters-while-ripping-khamzat-chimaev-for-one-sided-grappling-matches",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Not A Fan",
+      "image": "",
+      "published_at": "2026-12-27T20:58:18Z",
+      "published_kst": "2026-12-28 05:58"
+    },
+    {
+      "title": "Michael Morales wants two UFC title defenses before a middleweight move",
+      "url": "https://www.sherdog.com/news/news/Michael-Morales-wants-two-UFC-title-defenses-before-a-middleweight-move-204126",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Michael Morales wants to become a two-division Ultimate Fighting Championship ruler, but he plans to establish himself at welterweight before moving up.",
+      "image": "",
+      "published_at": "2026-12-27T20:39:49Z",
+      "published_kst": "2026-12-28 05:39"
+    },
+    {
+      "title": "Ali Abdelaziz teases Usman Nurmagomedov’s next contractual move",
+      "url": "https://www.sherdog.com/news/news/Ali-Abdelaziz-teases-Usman-Nurmagomedovs-next-contractual-move-204125",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Ali Abdelaziz has teased an announcement about Usman Nurmagomedov ’s next career move, saying it will surprise MMA fans.",
+      "image": "",
+      "published_at": "2026-12-27T20:28:15Z",
+      "published_kst": "2026-12-28 05:28"
+    },
+    {
+      "title": "RIZIN New Year’s Eve card loses main event ahead of Dec. 31 show",
+      "url": "https://www.mmafighting.com/rizin/528401/rizin-new-years-eve-card-loses-main-event-ahead-of-dec-31-show",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "RIZIN has lost its main event just days away from the high profile New Year’s Eve card in Japan. Luiz Gustavo has been forced out of his lightweight title fight against local favorite Mikuru Asakura due to injury. As a…",
+      "image": "",
+      "published_at": "2026-12-27T20:27:57Z",
+      "published_kst": "2026-12-28 05:27"
+    },
+    {
+      "title": "Cris Cyborg vs. Julianna Pena set for RAF 18 wrestling match in Fresno",
+      "url": "https://www.sherdog.com/news/news/Cris-Cyborg-vs-Julianna-Pena-set-for-RAF-18-wrestling-match-in-Fresno-204124",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Cris Cyborg will make her Real American Freestyle debut against former two-time Ultimate Fighting Championship women’s bantamweight champion Julianna Pena at RAF 18 on Feb. 13.",
+      "image": "",
+      "published_at": "2026-12-27T20:17:34Z",
+      "published_kst": "2026-12-28 05:17"
+    },
+    {
+      "title": "Demetrious Johnson questions KSI’s Jake Paul callout after Doumbe’s KO",
+      "url": "https://www.sherdog.com/news/news/Demetrious-Johnson-questions-KSIs-Jake-Paul-callout-after-Doumbes-KO-204123",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Demetrious Johnson has criticized the attention given to Jake Paul and KSI after Cedric Doumbe ’s knockout victory in Dubai.",
+      "image": "",
+      "published_at": "2026-12-27T20:04:53Z",
+      "published_kst": "2026-12-28 05:04"
+    },
+    {
+      "title": "UFC star ‘John Pork’ Magomed Zaynukov taken down by overweight fan in training drill",
+      "url": "https://bloodyelbow.com/2026/12/27/ufc-star-john-pork-magomed-zaynukov-taken-down-by-overweight-fan-in-training-drill",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "UFC star Magomed Zaynukov learned why there are weight classes in MMA during a recent gym session. Popular lightweight contender Zaynukov is currently preparing for ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/John-Pork-takedown.png",
+      "published_at": "2026-12-27T19:30:00Z",
+      "published_kst": "2026-12-28 04:30"
+    },
+    {
+      "title": "Paddy Pimblett announces third stripe BJJ black belt promotion from Paul Rimmer",
+      "url": "https://www.sherdog.com/news/news/Paddy-Pimblett-announces-third-stripe-BJJ-black-belt-promotion-from-Paul-Rimmer-204122",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Paddy Pimblett says he has received a third stripe on his Brazilian jiu-jitsu black belt from longtime coach Paul Rimmer .",
+      "image": "",
+      "published_at": "2026-12-27T19:24:06Z",
+      "published_kst": "2026-12-28 04:24"
+    },
+    {
+      "title": "Jaden Ortega says he’ll face Jonny Parsons in UFC debut on March 6",
+      "url": "https://www.sherdog.com/news/news/Jaden-Ortega-says-hell-face-Jonny-Parsons-in-UFC-debut-on-March-6-204121",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jaden Ortega says he will make his Ultimate Fighting Championship debut against Jonny Parsons on March 6 at the Meta Apex in Las Vegas.",
+      "image": "",
+      "published_at": "2026-12-27T19:15:48Z",
+      "published_kst": "2026-12-28 04:15"
+    },
+    {
+      "title": "KSI picked the perfect time to start building Jake Paul fight after stunning KO, says former UFC contender",
+      "url": "https://www.bjpenn.com/boxing-news/ksi-picked-the-perfect-time-to-start-building-jake-paul-fight-after-stunning-ko-says-former-ufc-contender",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Perfect Timing",
+      "image": "",
+      "published_at": "2026-12-27T19:13:17Z",
+      "published_kst": "2026-12-28 04:13"
+    },
+    {
+      "title": "Khabib Nurmagomedov calls online marriage rumors an ‘absolute lie’",
+      "url": "https://www.sherdog.com/news/news/Khabib-Nurmagomedov-calls-online-marriage-rumors-an-absolute-lie-204120",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Khabib Nurmagomedov has denied online rumors about his marriage, calling the claims an “absolute lie.”",
+      "image": "",
+      "published_at": "2026-12-27T19:07:03Z",
+      "published_kst": "2026-12-28 04:07"
+    },
+    {
+      "title": "Curtis Blaydes to face Tyrell Fortune at UFC Vegas 125 on Jan. 23",
+      "url": "https://www.sherdog.com/news/news/Curtis-Blaydes-to-face-Tyrell-Fortune-at-UFC-Vegas-125-on-Jan-23-204119",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Curtis Blaydes will face Tyrell Fortune at UFC Vegas 125 on Jan. 23 at the Meta Apex in Las Vegas.",
+      "image": "",
+      "published_at": "2026-12-27T18:58:37Z",
+      "published_kst": "2026-12-28 03:58"
+    },
+    {
+      "title": "Michael Morales is destined for gold, but Carlos Prates vows it won’t happen at UFC 336: “Not the 30th of January”",
+      "url": "https://www.bjpenn.com/mma-news/michael-morales-is-destined-for-gold-but-carlos-prates-vows-it-wont-happen-at-ufc-336-not-the-30th-of-january",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Not The Right Time",
+      "image": "",
+      "published_at": "2026-12-27T18:39:40Z",
+      "published_kst": "2026-12-28 03:39"
+    },
+    {
+      "title": "Top 15 heavyweights plus 2 more fights added to Sean Brady vs. Gabriel Bonfim card",
+      "url": "https://www.mmafighting.com/ufc/528393/top-15-heavyweights-plus-2-more-fights-added-to-sean-brady-vs-gabriel-bonfim-card",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A trio of new fights have been added to the upcoming UFC Fight Night card at the Meta APEX scheduled for Jan. 23 including a battle of top 15 ranked heavyweights. The card is headlined by a welterweight showdown between…",
+      "image": "",
+      "published_at": "2026-12-27T18:13:33Z",
+      "published_kst": "2026-12-28 03:13"
+    },
+    {
+      "title": "Ilia Topuria will be a serious threat to his next opponent, says Daniel Cormier: “Bad nights happen for everybody”",
+      "url": "https://www.bjpenn.com/mma-news/ufc/ilia-topuria-will-be-a-serious-threat-to-his-next-opponent-says-daniel-cormier-bad-nights-happen-for-everybody",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Still Dangerous",
+      "image": "",
+      "published_at": "2026-12-27T18:07:44Z",
+      "published_kst": "2026-12-28 03:07"
+    },
+    {
+      "title": "Paddy Pimblett makes his UFC lightweight GOAT pick between Islam Makhachev and Khabib Nurmagomedov",
+      "url": "https://bloodyelbow.com/2026/12/27/paddy-pimblett-makes-his-ufc-lightweight-goat-pick-between-islam-makhachev-and-khabib-nurmagomedov",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Paddy Pimblett thinks Islam Makhachev succeeded Khabib Nurmagomedov’s lightweight legacy. Charles Oliveira’s memorable title fight wins separated Nurmagomedov and Makhachev’s reigns, as the latter reached ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/07/GettyImages-2285713563-scaled.jpg",
+      "published_at": "2026-12-27T18:00:00Z",
+      "published_kst": "2026-12-28 03:00"
+    },
+    {
+      "title": "Joe Rogan wonders if Michael Morales will use his grappling against Carlos Prates: “You don’t see it very often”",
+      "url": "https://www.bjpenn.com/mma-news/ufc/joe-rogan-wonders-if-michael-morales-will-use-his-grappling-against-carlos-prates-you-dont-see-it-very-often",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Will He Grapple?",
+      "image": "",
+      "published_at": "2026-12-27T17:41:27Z",
+      "published_kst": "2026-12-28 02:41"
+    },
+    {
+      "title": "Disaster! Mikuru Asakura pulled from RIZIN NYE main event after opponent injures knee",
+      "url": "https://www.mmamania.com/international-mma-news-results/494340/disaster-mikuru-asakura-pulled-from-rizin-nye-main-event-after-opponent-injures-knee",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "RIZIN Fighting Federation’s big Super RIZIN 6 New Years Eve card has taken a big hit as regional superstar Mikuru Asakura will no longer fight in a main event lightweight title fight due to his opponent Luiz Gustavo suf…",
+      "image": "",
+      "published_at": "2026-12-27T17:24:41Z",
+      "published_kst": "2026-12-28 02:24"
+    },
+    {
+      "title": "Jake Paul was knocked back to reality by Cedric Doumbe, says KSI: “You are nowhere near that level”",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-was-knocked-back-to-reality-by-cedric-doumbe-says-ksi-you-are-nowhere-near-that-level",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Back to Reality",
+      "image": "",
+      "published_at": "2026-12-27T16:53:01Z",
+      "published_kst": "2026-12-28 01:53"
+    },
+    {
+      "title": "UFC fans unhappy as Curtis Blaydes’ next fight is announced against unranked heavyweight",
+      "url": "https://bloodyelbow.com/2026/12/27/ufc-fans-unhappy-as-curtis-blaydes-next-fight-is-announced-against-unranked-heavyweight",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Fans aren't happy with the matchmaking.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/04/GettyImages-2270927752-scaled.jpg",
+      "published_at": "2026-12-27T16:30:00Z",
+      "published_kst": "2026-12-28 01:30"
+    },
+    {
+      "title": "Michael Morales is on borrowed time at welterweight: “I’ve gotten bigger and stronger”",
+      "url": "https://www.bjpenn.com/mma-news/ufc/michael-morales-is-on-borrowed-time-at-welterweight-ive-gotten-bigger-and-stronger",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Future Middleweight",
+      "image": "",
+      "published_at": "2026-12-27T16:08:58Z",
+      "published_kst": "2026-12-28 01:08"
+    },
+    {
+      "title": "Mercedes diplomacy! Khamzat Chimaev tries to squash Georgia-Dagestan feud with lavish gift and unity plea",
+      "url": "https://www.mmamania.com/ufc-news/494360/mercedes-diplomacy-khamzat-chimaev-tries-to-squash-georgia-dagestan-feud-with-lavish-gift-and-unity-plea",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Khamzat Chimaev is weighing in on the growing discord between Georgian and Dagestani fighters following a violent confrontation involving Merab Dvalishvili and brothers Usman and Umar Nurmagomedov. On November 11th, Usm…",
+      "image": "",
+      "published_at": "2026-12-27T15:41:02Z",
+      "published_kst": "2026-12-28 00:41"
+    },
+    {
+      "title": "Alex Pereira vs Francis Ngannou: ‘Poatan’ needs one KO in 2027 to match the UFC’s scariest puncher",
+      "url": "https://bloodyelbow.com/2026/12/27/alex-pereira-vs-francis-ngannou-poatan-needs-one-ko-in-2027-to-match-the-ufcs-scariest-puncher",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Francis Ngannou could fall down the UFC’s knockout list soon. Ngannou ruled the roost as the promotion’s most powerful puncher and scariest KO artist before ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-2309601918-1-scaled.jpg",
+      "published_at": "2026-12-27T15:00:00Z",
+      "published_kst": "2026-12-28 00:00"
+    },
+    {
+      "title": "VIP no more? Watch Jake Paul get punted out of DJ booth in Dubai",
+      "url": "https://www.mmamania.com/boxing/494356/vip-no-more-watch-jake-paul-get-punted-out-of-dj-booth-in-dubai",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jake Paul took another humbling on Boxing Day, just two sleeps removed from getting knocked out by MMA welterweight Cedric Doumbe in his latest fight. Paul was hoping to mount a successful comeback one year after a jaw-…",
+      "image": "",
+      "published_at": "2026-12-27T14:48:41Z",
+      "published_kst": "2026-12-27 23:48"
+    },
+    {
+      "title": "Heavyweight hopeful Jamahal Hill ‘held his own’ against Francis Ngannou",
+      "url": "https://www.mmamania.com/ufc-news/494352/heavyweight-hopeful-jamahal-hill-held-his-own-against-francis-ngannou",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Former UFC light heavyweight champion Jamahal Hill plans to return to action in 2027 as a heavyweight, and his coach has all the confidence that his fighter can succeed in his new weight class. Hill exploded to the top…",
+      "image": "",
+      "published_at": "2026-12-27T14:12:20Z",
+      "published_kst": "2026-12-27 23:12"
+    },
+    {
+      "title": "MMA Fighting’s 2026 Breakthrough of the Year: Josh Hokit",
+      "url": "https://www.mmafighting.com/ufc/527942/mma-fightings-2026-breakthrough-of-the-year-josh-hokit",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Never has there been more opportunity to make a name for yourself in MMA; at the same time, never has there been more competition. It’s not enough just to win, though that remains the most important thing once pen has b…",
+      "image": "",
+      "published_at": "2026-12-27T14:03:14Z",
+      "published_kst": "2026-12-27 23:03"
+    },
+    {
+      "title": "Conor McGregor back on top as most drug-tested UFC fighter in 2026",
+      "url": "https://www.mmamania.com/ufc-news/494347/conor-mcgregor-back-on-top-as-most-drug-tested-ufc-fighter-in-2026",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Conor McGregor’s comeback fight against Max Holloway was a complete disaster inside the cage, ending in a minute due to a knee injury suffered by “The Notorious” on the first jump kick attack of the evening. But McGrego…",
+      "image": "",
+      "published_at": "2026-12-27T13:47:50Z",
+      "published_kst": "2026-12-27 22:47"
+    },
+    {
+      "title": "Conor McGregor reacts to being the most drug-tested UFC fighter in 2026",
+      "url": "https://bloodyelbow.com/2026/12/27/conor-mcgregor-reacts-to-being-the-most-drug-tested-ufc-fighter-in-2026",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Conor McGregor topped the drug-testing charts in his comeback year. The former UFC lightweight and featherweight champion finally returned to competition in 2026, as he ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/07/GettyImages-2285711263-scaled.jpg",
+      "published_at": "2026-12-27T13:30:00Z",
+      "published_kst": "2026-12-27 22:30"
+    },
+    {
+      "title": "Islam Makhachev’s manager pushes back on Joe Rogan’s anti-RAF take for UFC fighters",
+      "url": "https://bloodyelbow.com/2026/12/27/islam-makhachevs-manager-pushes-back-on-joe-rogans-anti-raf-take-for-ufc-fighters",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Joe Rogan does not understand why UFC stars take on side quests. Real American Freestyle has established itself as a major organization since launching in ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/05/GettyImages-2194652223-scaled-e1747353843697.jpg",
+      "published_at": "2026-12-27T12:00:00Z",
+      "published_kst": "2026-12-27 21:00"
+    },
+    {
+      "title": "Hype Armenia fight card, start time, date and location | Tsarukyan vs. Chikadze",
+      "url": "https://www.mmamania.com/bjj-news/494318/hype-armenia-fight-card-start-time-date-and-location-tsarukyan-vs-chikadze",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Hype Fighting Championship (Hype FC) will close out 2026 with a return trip to Armenia this Wednesday (Dec. 30, 2026), bringing together several familiar faces from Ultimate Fighting Championship (UFC) for a night of su…",
+      "image": "",
+      "published_at": "2026-12-27T06:45:57Z",
+      "published_kst": "2026-12-27 15:45"
+    },
+    {
+      "title": "From Japan to Arkansas?! Legendary Japanese MMA promotion Pancrase brings historic Neo-Blood Tournament to America",
+      "url": "https://www.mmamania.com/latest-news/494315/from-japan-to-arkansas-legendary-japanese-mma-promotion-pancrase-brings-historic-neo-blood-tournament-to-america",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "One of the most important promotions in mixed martial arts (MMA) history is headed back to the United States. Earlier today (Sat., Dec. 26, 2026), legendary Japanese fight promotion Pancrase announced that it will hold…",
+      "image": "",
+      "published_at": "2026-12-27T06:32:32Z",
+      "published_kst": "2026-12-27 15:32"
+    },
+    {
+      "title": "Highlights! Russian fighter crumples opponent with grounded body shot, finishes him with disgusting hammerfists",
+      "url": "https://www.mmamania.com/international-mma-news-results/494307/highlights-russian-fighter-crumples-opponent-with-grounded-body-shot-finishes-him-with-disgusting-hammerfists",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "What was the referee waiting for? Russian Welterweight Sergey Bobryshev delivered one of the more vicious ground-and-pound knockouts of the year yesterday (Sat., Dec. 26, 2026) when he obliterated Vladislav Shabalin in…",
+      "image": "",
+      "published_at": "2026-12-27T06:04:03Z",
+      "published_kst": "2026-12-27 15:04"
+    },
+    {
+      "title": "UFC Cleveland’s Joe Pyfer fed up with constant negativity surrounding MMA – ‘I hate the sport as a whole’",
+      "url": "https://www.mmamania.com/latest-news/494310/ufc-clevelands-joe-pyfer-fed-up-with-constant-negativity-surrounding-mma-i-hate-the-sport-as-a-whole",
+      "source": "MMA Mania",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Joe Pyfer has fallen out of love with mixed martial arts (MMA). The No. 6-ranked Ultimate Fighting Championship (UFC) Middleweight contender returns to action against super prospect Bo Nickal in the main event of UFC Cl…",
+      "image": "",
+      "published_at": "2026-12-27T06:03:08Z",
+      "published_kst": "2026-12-27 15:03"
+    },
+    {
+      "title": "Henry Cejudo says RAF could ‘rival’ UFC after Makhachev joins Chimaev and Tsarukyan in the promotion",
+      "url": "https://bloodyelbow.com/2026/12/27/henry-cejudo-says-raf-could-rival-ufc-after-makhachev-joins-chimaev-and-tsarukyan-in-the-promotion",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Henry Cejudo anticipates a big year for Real American Freestyle. The surging wrestling organization launched in the second half of 2025 and has continued to ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/11/Henry-Cejudo-RAF-Wrestling.png",
+      "published_at": "2026-12-27T06:00:00Z",
+      "published_kst": "2026-12-27 15:00"
+    },
+    {
+      "title": "Kayla Harrison told ‘it’ll be easy to go away’ if she wins another title before retiring by teammate",
+      "url": "https://bloodyelbow.com/2026/12/26/kayla-harrison-told-itll-be-easy-to-go-away-if-she-wins-another-title-before-retiring-by-teammate",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Krzysztof Jotko still sees one goal that Kayla Harrison can try to accomplish before ending her MMA career with no regrets. In November, Harrison submitted ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/11/kayla-harrison-1764256397265-1.jpg",
+      "published_at": "2026-12-27T04:30:00Z",
+      "published_kst": "2026-12-27 13:30"
+    },
+    {
+      "title": "Jon Jones’ commitment to coaching called out as ex-UFC fighter Luke Barnatt says he set a bad example",
+      "url": "https://bloodyelbow.com/2026/12/26/jon-jones-commitment-to-coaching-called-out-as-ex-ufc-fighter-luke-barnatt-says-he-set-a-bad-example",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Luke Barnatt reflected on what it was like to be around Jon Jones during his time on ‘The Ultimate Fighter’ back in 2012. Jones seemingly ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/jon-jones-1798301614787.jpg",
+      "published_at": "2026-12-27T03:00:00Z",
+      "published_kst": "2026-12-27 12:00"
+    },
+    {
+      "title": "Dmitry Bivol praises Jake Paul’s recent performance despite losing by KO",
+      "url": "https://bloodyelbow.com/2026/12/26/dmitry-bivol-praises-jake-pauls-recent-performance-despite-losing-by-ko",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Bivol expressed some worry for Paul.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-2310718130-1-scaled.jpg",
+      "published_at": "2026-12-27T01:30:00Z",
+      "published_kst": "2026-12-27 10:30"
+    },
+    {
+      "title": "Curtis Blaydes vs. Tyrell Fortune Announced for UFC Vegas 125",
+      "url": "https://cagesidepress.com/2026/12/26/curtis-blaydes-tyrell-fortune-announced-ufc-vegas-125",
+      "source": "Cageside Press",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Heavyweight action has been added to next month’s UFC Vegas 125. On Saturday, promotion officials announced that heavyweight contender Curtis Blaydes (20-6, 1NC) will take on former Bellator star Tyrell Fortune (18-4, 2…",
+      "image": "",
+      "published_at": "2026-12-27T01:03:02Z",
+      "published_kst": "2026-12-27 10:03"
+    },
+    {
+      "title": "Ex-MMA champion ‘lost interest’ in fighting after rejected UFC release request kept him out for years",
+      "url": "https://bloodyelbow.com/2026/12/26/ex-mma-champion-lost-interest-in-fighting-after-rejected-ufc-release-request-kept-him-out-for-years",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Sergey Morozov chose to end his UFC career during a winning streak. The leading promotion in MMA has made some widely criticized roster decisions in ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-1370209258-scaled.jpg",
+      "published_at": "2026-12-27T00:00:00Z",
+      "published_kst": "2026-12-27 09:00"
+    },
+    {
+      "title": "Josh Hokit will end 2027 as champion without having to avenge Ciryl Gane defeat says ex-UFC titleholder",
+      "url": "https://bloodyelbow.com/2026/12/26/josh-hokit-will-end-2027-as-champion-without-having-to-avenge-ciryl-gane-defeat-says-ex-ufc-titleholder",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Early predictions are coming in for 2027 and Chris Weidman believes that Josh Hokit will end next year as the UFC’s top heavyweight. Hokit featured ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/05/GettyImages-2270632235-scaled.jpg",
+      "published_at": "2026-12-26T22:30:00Z",
+      "published_kst": "2026-12-27 07:30"
+    },
+    {
+      "title": "Michael ‘Venom’ Page says he’s getting paid more than he was in the UFC 3 months after his release",
+      "url": "https://bloodyelbow.com/2026/12/26/michael-venom-page-says-hes-getting-paid-more-than-he-was-in-the-ufc-3-months-after-his-release",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Michael Page is apparently reaping the rewards from the UFC’s controversial decision. The former Bellator title challenger went 5-1 during his stint inside the UFC ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/09/GettyImages-2293709734-scaled.jpg",
+      "published_at": "2026-12-26T21:00:00Z",
+      "published_kst": "2026-12-27 06:00"
+    },
+    {
+      "title": "Anything but fighting: Chase Hooper loves building Guns, reading ‘Blood Meridian’",
+      "url": "https://www.mmafighting.com/ufc/527557/anything-but-fighting-chase-hooper-loves-building-guns-reading-blood-meridian",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "LAS VEGAS — UFC lightweight Chase Hooper joins MMA Fighting’s José Youngs on Anything But Fighting to talk about his interest in building guns and reading Cormac McCarthy’s Blood Meridian. Hooper (17-5-1, 1 NC) most rec…",
+      "image": "",
+      "published_at": "2026-12-26T19:39:46Z",
+      "published_kst": "2026-12-27 04:39"
+    },
+    {
+      "title": "BKFC president David Feldman reveals Floyd Mayweather said he’d ‘love to fight’ Conor McGregor in bare-knuckle",
+      "url": "https://www.mmafighting.com/bkfc/526002/bkfc-president-david-feldman-reveals-floyd-mayweather-said-hed-love-to-fight-conor-mcgregor-in-bare-knuckle",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Conor McGregor has been gunning for a rematch against Floyd Mayweather for nearly a decade and he might get his chance without the gloves on this time. On Friday, Mayweather attended the BKFC event in Florida where he h…",
+      "image": "",
+      "published_at": "2026-12-26T19:38:53Z",
+      "published_kst": "2026-12-27 04:38"
+    },
+    {
+      "title": "Jason Jackson reacts to Ian Machado Garry’s public shoutout, hopes UFC comes calling: ‘I’m ready right now’",
+      "url": "https://www.mmafighting.com/ufc/527672/jason-jackson-reacts-to-ian-machado-garrys-public-shoutout-hopes-ufc-comes-calling-im-ready-right-now",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Jason Jackson has been one of the top welterweights in MMA for numerous years but despite his best efforts, he’s never gotten the call to join the UFC roster. Now the former Bellator MMA champion is hoping that changes…",
+      "image": "",
+      "published_at": "2026-12-26T19:37:51Z",
+      "published_kst": "2026-12-27 04:37"
+    },
+    {
+      "title": "Conor McGregor’s coach shows respect to Jake Paul’s positive impact on boxing after he was KO’d cold",
+      "url": "https://bloodyelbow.com/2026/12/26/conor-mcgregors-coach-shows-respect-to-jake-pauls-positive-impact-on-boxing-after-he-was-kod-cold",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "John Kavanagh does not think Jake Paul’s knockout loss took away what he has accomplished. Many boxing and MMA fans got to see what they ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/GettyImages-2310718213-scaled.jpg",
+      "published_at": "2026-12-26T19:30:00Z",
+      "published_kst": "2026-12-27 04:30"
+    },
+    {
+      "title": "MMA fighter who collapsed mid-fight says his health ‘failed him’ after Christmas Day scare",
+      "url": "https://bloodyelbow.com/2026/12/26/mma-fighter-who-collapsed-mid-fight-says-his-health-failed-him-after-christmas-day-scare",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A scary scene in Russia.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/12/Screenshot-2026-12-26-at-16.35.39.png",
+      "published_at": "2026-12-26T19:00:00Z",
+      "published_kst": "2026-12-27 04:00"
+    },
+    {
+      "title": "Michael Morales reveals middleweight plan just weeks out from 170lb title fight at UFC 336",
+      "url": "https://bloodyelbow.com/2026/12/26/michael-morales-reveals-middleweight-plan-just-weeks-out-from-170lb-title-fight-at-ufc-336",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A frustrating admission from Morales.",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2026/10/GettyImages-2246903461-scaled.jpg",
+      "published_at": "2026-12-26T18:00:00Z",
+      "published_kst": "2026-12-27 03:00"
+    },
+    {
+      "title": "Michael Morales admits he doesn’t have long left at 170 pounds: ‘I don’t know how I make welterweight’",
+      "url": "https://www.mmafighting.com/ufc/528367/michael-morales-admits-he-doesnt-have-long-left-at-170-pounds-i-dont-know-how-i-make-welterweight",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Michael Morales doesn’t have long left at 170 pounds. Next month, Morales takes on Carlos Prates for an interim welterweight title in the co-main event of UFC 336 in Toronto. It’s a huge opportunity, not only because th…",
+      "image": "",
+      "published_at": "2026-12-26T17:29:43Z",
+      "published_kst": "2026-12-27 02:29"
+    },
+    {
+      "title": "Jamahal Hill tipped for UFC heavyweight success after what happened when he sparred Francis Ngannou",
+      "url": "https://bloodyelbow.com/2026/12/26/jamahal-hill-tipped-for-ufc-heavyweight-success-after-what-happened-when-he-sparred-francis-ngannou",
+      "source": "Bloody Elbow",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A new name will be joining the UFC heavyweight division in 2027. Jamahal Hill has struggled since becoming UFC light heavyweight champion at the start ...",
+      "image": "https://cdn1.bloodyelbow.com/uploads/1/2025/12/GettyImages-2148334177-scaled.jpg",
+      "published_at": "2026-12-26T16:30:00Z",
+      "published_kst": "2026-12-27 01:30"
+    },
+    {
+      "title": "Video: Undefeated prospect scores 3-second knockout on Boxing Day",
+      "url": "https://www.mmafighting.com/videos/528360/video-undefeated-prospect-scores-3-second-knockout-on-boxing-day",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Boxing Day indeed. On Saturday morning, undefeated prospect Masashi Osawa had his fourth professional MMA fight, taking on Yudai Tanaka at DEEP Osaka Impact 2026 7th Round at the Sumiyoshi Center in Sumiyoshi, Osaka, Ja…",
+      "image": "",
+      "published_at": "2026-12-26T16:28:10Z",
+      "published_kst": "2026-12-27 01:28"
+    },
+    {
+      "title": "‘This would never happen in any other sport’: Demetrious Johnson rips Jake Paul’s faceoff with KSI after brutal knockout loss",
+      "url": "https://www.mmafighting.com/boxing/528355/this-would-never-happen-in-any-other-sport-demetrious-johnson-rips-jake-pauls-faceoff-with-ksi-after-brutal-knockout-loss",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Demetrious Johnson, one of the all-time greats in MMA was left just as confused as the rest of the rest of the world after Jake Paul and KSI faced off, had a pro-wrestling style pull-apart, and apparently booked their g…",
+      "image": "",
+      "published_at": "2026-12-26T03:23:58Z",
+      "published_kst": "2026-12-26 12:23"
+    },
+    {
+      "title": "러시아 언론의 이혼 보도에 반응한 하빕, 라자발리 셰이둘라예프를 공략할 수 있다 믿는 일본 최대 기대주 아키모토 쿄마, 황인수와의 경기 일주일 만에 출전한 미첼 그리고 논란",
+      "url": "https://www.youtube.com/watch?v=K4-zhXrFihc",
+      "source": "격시탈 MMA뉴스",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join",
+      "image": "https://i4.ytimg.com/vi/K4-zhXrFihc/hqdefault.jpg",
+      "published_at": "2026-12-25T23:33:57Z",
+      "published_kst": "2026-12-26 08:33"
+    },
+    {
+      "title": "Jake Paul releases statement following brutal KO loss to Cédric Doumbé: “It’s embarrassing”",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-boxing-news/jake-paul-releases-statement-following-brutal-ko-loss-to-cedric-doumbe-its-embarrassing",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Embarrassing",
+      "image": "",
+      "published_at": "2026-12-25T19:23:57Z",
+      "published_kst": "2026-12-26 04:23"
+    },
+    {
+      "title": "MMA Fighting’s 2026 Submission of the Year: Paddy Pimblett vs. Benoit Saint Denis",
+      "url": "https://www.mmafighting.com/ufc/527745/mma-fightings-2026-submission-of-the-year-paddy-pimblett-vs-benoit-saint-denis",
+      "source": "MMA Fighting",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Of all the unique aspects of mixed martial arts that make this sport unlike any other, the ability to walk through the threat of getting punched and kicked in the face to make an opponent surrender by bending their limb…",
+      "image": "",
+      "published_at": "2026-12-25T16:00:50Z",
+      "published_kst": "2026-12-26 01:00"
+    },
+    {
+      "title": "[인터뷰] \"꿈을 쫓다 보니 상처뿐\"… ZFN 승리 황인수, 만장일치 승리의 뒷이야기와 ‘마지막 시합’ 고백",
+      "url": "https://www.rank5.kr/news/articleView.html?idxno=21084",
+      "source": "RANK5 전체기사",
+      "tags": [
+        "뉴스",
+        "국내"
+      ],
+      "kind": "news",
+      "summary": "UFC 출신 베테랑을 상대로 만장일치 승리를 거둔 황인수(32, 코리안좀비MMA)가 경기 후 인터뷰를 가졌다. 황인수는 승리의 기쁨과 함께 그간 쌓인 마음의 상처, 그리고 거취를 둘러싼 복잡한 심경을 털어놨다. 외부의 냉소와 악조건 속에서 케이지에 올랐던 그는 “이번 시합을 앞두고는 솔직히 시합을 안 하고 싶었다”며 “마지막 시합이라는 마음으로 다 쏟아부었다”고 고백했다.황인수는 상대의 주…",
+      "image": "",
+      "published_at": "2026-12-25T15:15:46Z",
+      "published_kst": "2026-12-26 00:15"
+    },
+    {
+      "title": "Jake Paul’s fiancée provides reality check following second consecutive knockout loss",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-boxing-news/jake-pauls-fiancee-provides-reality-check-following-second-consecutive-knockout-loss",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Reality Check",
+      "image": "",
+      "published_at": "2026-12-25T09:07:35Z",
+      "published_kst": "2026-12-25 18:07"
+    },
+    {
+      "title": "Pros react after Cédric Doumbé KO’s Jake Paul",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-boxing-news/pros-react-after-cedric-doumbe-kos-jake-paul",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Nasty Left Hook!",
+      "image": "",
+      "published_at": "2026-12-25T08:27:08Z",
+      "published_kst": "2026-12-25 17:27"
+    },
+    {
+      "title": "Cédric Doumbé KO’s Jake Paul (Video)",
+      "url": "https://www.bjpenn.com/boxing-news/jake-paul-boxing-news/cedric-doumbe-kos-jake-paul-video",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Out Cold!",
+      "image": "",
+      "published_at": "2026-12-25T07:51:02Z",
+      "published_kst": "2026-12-25 16:51"
+    },
+    {
+      "title": "‘Twas the Night Before Christmas, and Jake Paul Got Knocked Out",
+      "url": "https://cagesidepress.com/2026/12/24/twas-the-night-before-christmas-jake-paul-got-knocked-out",
+      "source": "Cageside Press",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Those on the east coast sitting down to an early dinner on Christmas Eve were served up a real delicacy: Jake Paul being knocked out by PFL star Cedric Doumbe. The holidays kicked off with a disaster for Paul, who was r…",
+      "image": "",
+      "published_at": "2026-12-25T02:59:35Z",
+      "published_kst": "2026-12-25 11:59"
+    },
+    {
+      "title": "임자 만난 제이크폴 KO패, 영구적인 뇌손상 고백한 전 UFC파이터 더스틴 포이리에, 황인수에게 완전히 꽂혀 길거리 싸움까지 언급한 ZFN 나비 나비예프",
+      "url": "https://www.youtube.com/watch?v=dAknEdiXlsY",
+      "source": "격시탈 MMA뉴스",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join 0:00 인트로 00:05 임자 만난 제…",
+      "image": "https://i1.ytimg.com/vi/dAknEdiXlsY/hqdefault.jpg",
+      "published_at": "2026-12-25T02:50:05Z",
+      "published_kst": "2026-12-25 11:50"
+    },
+    {
+      "title": "[듣는 인터뷰] 황인수 세컨드 하동호 코치가 평가하는 페레이라 경기 평점은?",
+      "url": "https://www.youtube.com/watch?v=j6PVUc7AKfQ",
+      "source": "육PD의 격투기 연구소 (RANK5)",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompic, KTK격투기, taekwoncop, 무요비, 타도 아줌마, 홍콩콩나물 ** 육…",
+      "image": "https://i3.ytimg.com/vi/j6PVUc7AKfQ/hqdefault.jpg",
+      "published_at": "2026-12-25T01:00:01Z",
+      "published_kst": "2026-12-25 10:00"
+    },
+    {
+      "title": "Olivia Bahsous stops Rabiatul Yunus and sets sights on three ONE belts",
+      "url": "https://www.bjpenn.com/mma-news/one-championship/olivia-bahsous-stops-rabiatul-yunus-and-sets-sights-on-three-one-belts",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Triple crown dream",
+      "image": "",
+      "published_at": "2026-12-25T00:00:10Z",
+      "published_kst": "2026-12-25 09:00"
+    },
+    {
+      "title": "Cedric Doumbe knocks out Jake Paul in sixth round of Dubai main event",
+      "url": "https://www.sherdog.com/news/news/Cedric-Doumbe-knocks-out-Jake-Paul-in-sixth-round-of-Dubai-main-event-204111",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Cedric Doumbe promised to knock out Jake Paul and send him into retirement. On Thursday at Coca-Cola Arena in Dubai, United Arab Emirates, he delivered the knockout. Whether Paul follows through on retirement remains to…",
+      "image": "",
+      "published_at": "2026-12-24T23:18:16Z",
+      "published_kst": "2026-12-25 08:18"
+    },
+    {
+      "title": "Ben Tynan meets unbeaten Marlon Godoy in ONE Fight Night 51 heavyweight headliner",
+      "url": "https://www.bjpenn.com/mma-news/one-championship/ben-tynan-meets-unbeaten-marlon-godoy-in-one-fight-night-51-heavyweight-headliner",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Heavyweight headliner",
+      "image": "",
+      "published_at": "2026-12-24T21:00:23Z",
+      "published_kst": "2026-12-25 06:00"
+    },
+    {
+      "title": "[LIVE🔴] 홀리한 밤에 2차 세계대전 게임 ㅎㄷㄷㄷ ㄱㄱㄱ...콜 오브 듀티",
+      "url": "https://www.youtube.com/watch?v=ft0WyWDQByM",
+      "source": "육PD의 격투기 연구소 (RANK5)",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompic, KTK격투기, taekwoncop, 무요비, 타도 아줌마, 홍콩콩나물 ** 육…",
+      "image": "https://i3.ytimg.com/vi/ft0WyWDQByM/hqdefault.jpg",
+      "published_at": "2026-12-24T18:38:38Z",
+      "published_kst": "2026-12-25 03:38"
+    },
+    {
+      "title": "[듣는 인터뷰] \"마지막 시합... 꿈을 쫓다 보니 여기 저기 상처 뿐\" ZFN 승리 황인수",
+      "url": "https://www.youtube.com/watch?v=tAzOBzVYLH4",
+      "source": "육PD의 격투기 연구소 (RANK5)",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "** 숏폼, 롱폼 제작을 위해 영상을 무단으로 도용할 경우 저작권 신고하겠습니다. 육PD 격투기 연구소 채널 멤버십 가입 링크! 육PD에게 취재의 자유를! 300제육전사 가입!!!! https://www.youtube.com/channel/UCG7-5h7piQGq7yX17ozG_OA/join ** 300제육전사 감사합니다! 이재훈총감독, 은D(최은지), 소재현, 와쿠컷, 안경호, gompi…",
+      "image": "https://i1.ytimg.com/vi/tAzOBzVYLH4/hqdefault.jpg",
+      "published_at": "2026-12-24T11:32:16Z",
+      "published_kst": "2026-12-24 20:32"
+    },
+    {
+      "title": "Paddy Pimblett says no one knew who Ilia Topuria was before intense rivalry",
+      "url": "https://www.bjpenn.com/mma-news/paddy-pimblett/paddy-pimblett-says-no-one-knew-who-ilia-topuria-was-before-intense-rivalry",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "It's time",
+      "image": "",
+      "published_at": "2026-12-24T06:11:59Z",
+      "published_kst": "2026-12-24 15:11"
+    },
+    {
+      "title": "Diego Lopes reflects on ‘incredible’ return to Brazil after BMF title win",
+      "url": "https://www.bjpenn.com/mma-news/diego-lopes/diego-lopes-reflects-on-incredible-return-to-brazil-after-bmf-title-win",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A true star",
+      "image": "",
+      "published_at": "2026-12-24T06:05:26Z",
+      "published_kst": "2026-12-24 15:05"
+    },
+    {
+      "title": "Sean Strickland’s coach will “make sure he’s motivated” ahead of UFC 337",
+      "url": "https://www.bjpenn.com/mma-news/sean-strickland/sean-stricklands-coach-will-make-sure-hes-motivated-ahead-of-ufc-337",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "A slight concern",
+      "image": "",
+      "published_at": "2026-12-24T05:55:01Z",
+      "published_kst": "2026-12-24 14:55"
+    },
+    {
+      "title": "UFC 코미어와 함께 있는 모습 포착된 존 존스의 제자 게이블 스티브슨, 앙숙이었던 파이터에게 남긴 추성훈의 메시지, ZFN'함서희vs케이트 로터스' 뒤바뀐 여론, 박현성 근황",
+      "url": "https://www.youtube.com/watch?v=73iMsuXdwMk",
+      "source": "격시탈 MMA뉴스",
+      "tags": [
+        "영상",
+        "국내"
+      ],
+      "kind": "video",
+      "summary": "#MMA뉴스, #격투기뉴스, #UFC뉴스 구독과 좋아요 알림설정까지 부탁드립니다 * 격시탈 채널을 후원하고 싶으신 분은 채널에 가입해주시면 한달에 990원이 결제되며 댓글을 남길시 뱃지가 달립니다 채널 운영하는데 많은 도움이됩니다 감사합니다 https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ/join 0:00 인트로 00:05 존 존스 제자…",
+      "image": "https://i4.ytimg.com/vi/73iMsuXdwMk/hqdefault.jpg",
+      "published_at": "2026-12-24T04:16:07Z",
+      "published_kst": "2026-12-24 13:16"
+    },
+    {
+      "title": "Boxing: Jake Paul vs. Cedric Doumbe play-by-play, results & round scoring",
+      "url": "https://www.sherdog.com/news/news/Boxing-Jake-Paul-vs-Cedric-Doumbe-playbyplay-results-round-scoring-204106",
+      "source": "Sherdog",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Sherdog's live boxing coverage will begin Friday at approximately 5:30 p.m. ET/2:30 p.m. PT with live results of the main card and play-by-play of Jake Paul vs. Cedric Doumbe .",
+      "image": "",
+      "published_at": "2026-12-24T02:14:26Z",
+      "published_kst": "2026-12-24 11:14"
+    },
+    {
+      "title": "Dustin Poirier Opens Up About “Irreversible Damage” to Brain",
+      "url": "https://cagesidepress.com/2026/12/23/dustin-poirier-irreversible-damage-brain",
+      "source": "Cageside Press",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Now retired, former UFC interim lightweight champ and multiple time title challenger Dustin Poirier has opened up about the damage his brain absorbed during his fighting career. “The Diamond” became a fan favorite for b…",
+      "image": "",
+      "published_at": "2026-12-24T01:20:59Z",
+      "published_kst": "2026-12-24 10:20"
+    },
+    {
+      "title": "Mike Malott is leading Canadian MMA his own way, only stupid people compare him to GSP, per Jesse Ronson",
+      "url": "https://www.bjpenn.com/mma-news/mike-malott/mike-malott-is-leading-canadian-mma-his-own-way-only-stupid-people-compare-him-to-gsp-per-jesse-ronson",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Leading the way",
+      "image": "",
+      "published_at": "2026-12-24T01:15:13Z",
+      "published_kst": "2026-12-24 10:15"
+    },
+    {
+      "title": "Elbek Alyshov to defend ONE gold in Carlo Bumina-ang rematch at The Inner Circle 45",
+      "url": "https://www.bjpenn.com/mma-news/one-championship/elbek-alyshov-defends-one-gold-in-carlo-bumina-ang-rematch-at-the-inner-circle-45",
+      "source": "BJPENN.COM",
+      "tags": [
+        "뉴스",
+        "해외"
+      ],
+      "kind": "news",
+      "summary": "Guillotine sequel",
+      "image": "",
+      "published_at": "2026-12-24T00:00:02Z",
+      "published_kst": "2026-12-24 09:00"
+    },
+    {
+      "title": "Watch and listen to the full mini-episode on YouTube, Spotify, and Apple Podcasts",
+      "url": "https://www.youtube.com/shorts/jc1nFLaGQas",
+      "source": "THE MMA LAB",
+      "tags": [
+        "영상",
+        "해외"
+      ],
+      "kind": "video",
+      "summary": "From starting on a factory forklift to launching a family-run wellness brand, Graasi founder Chris LaCorata shares why he built an organic barley grass drink for athletes and the MMA community. Watch and listen to the f…",
+      "image": "https://i3.ytimg.com/vi/jc1nFLaGQas/hqdefault.jpg",
+      "published_at": "2026-12-23T23:04:31Z",
+      "published_kst": "2026-12-24 08:04"
+    },
+    {
+      "title": "Meet the Founder of Graasi: Chris LaCorata | Between Rounds Mini-Episode",
+      "url": "https://www.youtube.com/watch?v=uolVD0TPap8",
+      "source": "THE MMA LAB",
+      "tags": [
+        "영상",
+        "해외"
+      ],
+      "kind": "video",
+      "summary": "On this special mini-episode of Between Rounds, John Crouch sits down with Chris LaCorata, founder and president of our partner Graasi. Chris opens up about his background in wrestling and 37 years in beverage manufactu…",
+      "image": "https://i2.ytimg.com/vi/uolVD0TPap8/hqdefault.jpg",
+      "published_at": "2026-12-23T23:00:02Z",
+      "published_kst": "2026-12-24 08:00"
+    }
+  ]
+}
