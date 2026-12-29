@@ -122,18 +122,19 @@
   };
 
   // v110: 전 화면 공통 스카우트 등급(티어) 색상 렌더링 헬퍼
-  const TIER_ORDER_V110 = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
+  const TIER_ORDER_V110 = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK", "LEGEND"];
   function getTierMetaV110(gradeCode) {
     const { gacha } = getEngines();
     if (gacha && typeof gacha.getTierMetaV110 === "function") return gacha.getTierMetaV110(gradeCode);
     const k = String(gradeCode || "LOCAL").toUpperCase();
     const fallback = {
-      STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", rate: 0.478 },
+      STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", rate: 0.47799 },
       LOCAL:     { code: "LOCAL",     cssKey: "local",     name: "로컬",     color: "#10b981", rate: 0.400 },
       UNDERCARD: { code: "UNDERCARD", cssKey: "undercard", name: "언더카드", color: "#3b82f6", rate: 0.080 },
       MAINCARD:  { code: "MAINCARD",  cssKey: "maincard",  name: "메인카드", color: "#a855f7", rate: 0.030 },
       TITLE:     { code: "TITLE",     cssKey: "title",     name: "타이틀",   color: "#f59e0b", rate: 0.010 },
-      BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", rate: 0.002 }
+      BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", rate: 0.002 },
+      LEGEND:    { code: "LEGEND",    cssKey: "legend",    name: "레전드",   color: "#fde047", rate: 0.00001 }
     };
     return (gacha && gacha.GRADES && gacha.GRADES[k]) || fallback[k] || fallback.LOCAL;
   }
@@ -3367,7 +3368,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v133",
+      VERSION: "v136",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3384,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v133",
+      VERSION: "v136",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4633,6 +4634,24 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (res.ok) { persist(); render(); }
     },
 
+    claimLegendHof(weightClass) {
+      if (!checkAuthForMutation()) return;
+      const { gacha, moves } = getEngines();
+      if (!gacha || typeof gacha.claimLegendFromHof !== "function") {
+        showToast("레전드 영입 엔진이 아직 로드되지 않았습니다.");
+        return;
+      }
+      const me = getMe();
+      const wc = weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+      const res = gacha.claimLegendFromHof(me, wc, { movesDb: moves || null });
+      showToast(res.message || (res.ok ? "레전드 파이터 영입 완료!" : "레전드 영입 조건이 부족합니다."));
+      if (res.ok) {
+        persist();
+        if (typeof saveState === "function") saveState();
+        render();
+      }
+    },
+
     releaseFighter(id) {
       if (!checkAuthForMutation()) return;
       const me = getMe();
@@ -5566,12 +5585,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 20개국 인명 풀)</h2>
             <div class="mma-scout-rates">
               <span class="c-muted">확률 100.0%:</span>
-              ${renderTierBadgeV110("STREET", { sm: true, suffix: " 47.8%" })}
+              ${renderTierBadgeV110("STREET", { sm: true, suffix: " 47.799%" })}
               ${renderTierBadgeV110("LOCAL", { sm: true, suffix: " 40.0%" })}
               ${renderTierBadgeV110("UNDERCARD", { sm: true, suffix: " 8.0%" })}
               ${renderTierBadgeV110("MAINCARD", { sm: true, hasBlackPot: true, suffix: " 3.0%(잠재력1.0%)" })}
               ${renderTierBadgeV110("TITLE", { sm: true, suffix: " 1.0%" })}
               ${renderTierBadgeV110("BLACK", { sm: true, suffix: " 0.2%" })}
+              ${renderTierBadgeV110("LEGEND", { sm: true, suffix: " 0.001%" })}
               <span class="c-muted">(200회 천장: 메인카드 1 + 언더카드 2)</span>
             </div>
           </div>
@@ -6535,8 +6555,30 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
           <span class="mma-badge gold">7일마다 선수당 뽑기권 +5장 (중복 수령 방지)</span>
         </div>
         <div class="mma-banner info" style="margin-bottom:12px;">
-          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 블랙 등급 기본 확률 <strong>0.2%</strong> · <strong>200회 천장(메인1+언더2)</strong> · <strong>10회 언더카드 보장</strong></span>
+          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 레전드 <strong>0.001%</strong> / 블랙 <strong>0.2%</strong> · <strong>200회 천장(메인1+언더2)</strong> · <strong>10회 언더카드 보장</strong></span>
         </div>
+        ${(() => {
+          const lst = (gacha && typeof gacha.getLegendClaimStatus === "function")
+            ? gacha.getLegendClaimStatus(me)
+            : { req: 5, availableBlack: 0, progress: 0, availableClaims: 0, canClaim: false, blackHofCount: 0, spent: 0 };
+          const pct = Math.min(100, Math.round((lst.progress / (lst.req || 5)) * 100));
+          return `
+          <div class="mma-legend-hof-box">
+            <div class="mma-legend-hof-head">
+              <div>
+                <div class="mma-legend-hof-title">${renderTierBadgeV110("LEGEND", { sm: true })} 레전드 영입 진행도: 블랙 <strong>${lst.availableBlack} / ${lst.req}명</strong></div>
+                <div class="c-muted" style="font-size:0.74rem; margin-top:3px;">누적 블랙 헌액 ${lst.blackHofCount}명 · 사용 완료 ${lst.spent}명 · 수령 가능 <strong>${lst.availableClaims}회</strong> (로스터 만원 시 대기함 자동 보관)</div>
+              </div>
+              <div class="mma-row" style="gap:6px;">
+                <button class="mma-btn mma-legend-claim-btn sm" data-act="claimLegendHof" data-wc="LIGHT" ${lst.canClaim ? "" : "disabled"}>🏆 레전드 영입 (경량급)</button>
+                <button class="mma-btn mma-legend-claim-btn sm" data-act="claimLegendHof" data-wc="HEAVY" ${lst.canClaim ? "" : "disabled"}>🏆 레전드 영입 (중량급)</button>
+              </div>
+            </div>
+            <div class="mma-legend-progress-track">
+              <div class="mma-legend-progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>`;
+        })()}
         ${hofCards}
       </div>
       <div class="mma-card">
@@ -6677,6 +6719,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "confirmEarlyRetire") actions.confirmEarlyRetire(btn.dataset.id);
       else if (act === "ceremonyRetire") actions.runCeremonyRetire(btn.dataset.id);
       else if (act === "claimHof") actions.claimHofTicket(btn.dataset.hid);
+      else if (act === "claimLegendHof") actions.claimLegendHof(btn.dataset.wc || "LIGHT");
       else if (act === "release") actions.releaseFighter(btn.dataset.id);
       else if (act === "randomSparring") actions.runRandomSparring();
       else if (act === "casualSparring") actions.runCasualSparring();

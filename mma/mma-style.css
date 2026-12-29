@@ -2575,3 +2575,287 @@
   background: rgba(245, 158, 11, 0.24);
   box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4);
 }
+
+
+/* ===== v135 LEGEND TIER (Obsidian + Gold Gradient) ===== */
+#tab-mma-gym {
+  --tier-legend: #fde047;
+  --tier-legend-bg: linear-gradient(135deg, #09090b 0%, #1c1917 55%, #29200b 100%);
+  --tier-legend-text: #fef9c3;
+}
+#tab-mma-gym .mma-tier-badge.tier-legend {
+  background: linear-gradient(135deg, #09090b 0%, #261f0d 100%);
+  border: 1px solid #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.35), inset 0 1px 0 rgba(254, 249, 195, 0.25);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+#tab-mma-gym .mma-tier-dot.tier-legend {
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 65%, #b45309 100%);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+}
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-legend,
+.mma-tier-frame.tier-legend {
+  background: linear-gradient(160deg, #09090b 0%, #171412 60%, #271f0a 100%);
+  border: 1.5px solid #facc15;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.28), 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(250, 204, 21, 0.22);
+}
+#tab-mma-gym .mma-bbreg-row.tier-legend {
+  border-left: 4px solid #facc15;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14) 0%, rgba(15, 23, 42, 0.5) 100%);
+  box-shadow: inset 4px 0 12px rgba(250, 204, 21, 0.22);
+}
+#tab-mma-gym .mma-avatar-box.tier-legend,
+#tab-mma-gym .mma-avatar-bust.tier-legend {
+  background: linear-gradient(145deg, #09090b 0%, #221c0c 100%);
+  border: 1.5px solid #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+}
+#tab-mma-gym .mma-legend-hof-box {
+  background: linear-gradient(135deg, #09090b 0%, #1c1917 65%, #2b2109 100%);
+  border: 1.5px solid rgba(250, 204, 21, 0.72);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(254, 240, 138, 0.18);
+  color: #f8fafc;
+}
+#tab-mma-gym .mma-legend-hof-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+#tab-mma-gym .mma-legend-hof-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #fef3c7;
+}
+#tab-mma-gym .mma-legend-progress-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+#tab-mma-gym .mma-legend-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b45309 0%, #f59e0b 45%, #fde047 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+}
+#tab-mma-gym .mma-legend-claim-btn {
+  background: linear-gradient(135deg, #f59e0b 0%, #facc15 50%, #fef08a 100%);
+  color: #09090b;
+  border: 1px solid #fef08a;
+  font-weight: 800;
+}
+#tab-mma-gym .mma-legend-claim-btn:disabled {
+  background: #27272a;
+  color: #71717a;
+  border-color: #3f3f46;
+  cursor: not-allowed;
+}
+
+
+/* ===== v136 GPU-FRIENDLY CHARACTER FRAME FX (BLACK & LEGEND) ===== */
+@keyframes bnbcV136BorderSpin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes bnbcV136SheenSweep {
+  0%   { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  18%  { opacity: 0.72; }
+  48%  { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+  100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+}
+@keyframes bnbcV136GlowPulseBlack {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.45), 0 0 14px rgba(168, 85, 247, 0.35), 0 0 24px rgba(244, 63, 94, 0.2); }
+  50%      { box-shadow: 0 0 0 1.5px rgba(244, 63, 94, 0.65), 0 0 20px rgba(168, 85, 247, 0.52), 0 0 32px rgba(244, 63, 94, 0.34); }
+}
+@keyframes bnbcV136GlowPulseLegend {
+  0%, 100% { box-shadow: 0 0 0 1.5px rgba(254, 240, 138, 0.75), 0 0 18px rgba(250, 204, 21, 0.48), 0 0 34px rgba(245, 158, 11, 0.32), inset 0 0 10px rgba(254, 249, 195, 0.16); }
+  50%      { box-shadow: 0 0 0 2px rgba(255, 251, 235, 0.92), 0 0 28px rgba(250, 204, 21, 0.72), 0 0 46px rgba(217, 119, 6, 0.46), inset 0 0 14px rgba(254, 249, 195, 0.28); }
+}
+@keyframes bnbcV136StarGlint {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.55; }
+  50%      { transform: scale(1.22) rotate(18deg); opacity: 1; }
+}
+
+/* Shared frame setup (v136-frame-fx-black / legend) */
+#tab-mma-gym .mma-avatar-box.tier-black,
+#tab-mma-gym .mma-avatar-bust.tier-black,
+#tab-mma-gym .mma-avatar-box.tier-legend,
+#tab-mma-gym .mma-avatar-bust.tier-legend,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-black,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-legend,
+.mma-tier-frame.tier-black,
+.mma-tier-frame.tier-legend {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  will-change: transform, opacity;
+}
+
+/* BLACK: dark obsidian metallic + purple/crimson neon aura rotating border + diagonal hologram sheen */
+#tab-mma-gym .mma-avatar-box.tier-black,
+#tab-mma-gym .mma-avatar-bust.tier-black,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-black,
+.mma-tier-frame.tier-black {
+  background: linear-gradient(155deg, #09090f 0%, #161124 58%, #210f1b 100%);
+  border: 1.5px solid rgba(192, 132, 252, 0.78);
+  animation: bnbcV136GlowPulseBlack 3.2s ease-in-out infinite;
+}
+#tab-mma-gym .mma-avatar-box.tier-black::before,
+#tab-mma-gym .mma-avatar-bust.tier-black::before,
+.mma-tier-frame.tier-black::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(168, 85, 247, 0) 0deg,
+    rgba(192, 132, 252, 0.55) 65deg,
+    rgba(244, 63, 94, 0.55) 130deg,
+    rgba(168, 85, 247, 0) 200deg,
+    rgba(56, 189, 248, 0.25) 280deg,
+    rgba(168, 85, 247, 0) 360deg
+  );
+  animation: bnbcV136BorderSpin 5.5s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.42;
+}
+#tab-mma-gym .mma-avatar-box.tier-black::after,
+#tab-mma-gym .mma-avatar-bust.tier-black::after,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-black::after,
+.mma-tier-frame.tier-black::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(216, 180, 254, 0.28) 45%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(251, 113, 133, 0.22) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: bnbcV136SheenSweep 4.6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* LEGEND: royal gold + white gold + prism amber rotating conic border + dual aura + diamond shimmer + starlight glint */
+#tab-mma-gym .mma-avatar-box.tier-legend,
+#tab-mma-gym .mma-avatar-bust.tier-legend,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-legend,
+.mma-tier-frame.tier-legend {
+  background: linear-gradient(155deg, #090806 0%, #1c1608 55%, #302206 100%);
+  border: 2px solid #fef08a;
+  animation: bnbcV136GlowPulseLegend 2.6s ease-in-out infinite;
+}
+#tab-mma-gym .mma-avatar-box.tier-legend::before,
+#tab-mma-gym .mma-avatar-bust.tier-legend::before,
+.mma-tier-frame.tier-legend::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0) 0deg,
+    rgba(255, 251, 235, 0.85) 50deg,
+    rgba(250, 204, 21, 0.82) 110deg,
+    rgba(245, 158, 11, 0.65) 170deg,
+    rgba(250, 204, 21, 0) 220deg,
+    rgba(253, 224, 71, 0.72) 290deg,
+    rgba(255, 251, 235, 0.45) 330deg,
+    rgba(250, 204, 21, 0) 360deg
+  );
+  animation: bnbcV136BorderSpin 3.6s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.56;
+}
+#tab-mma-gym .mma-avatar-box.tier-legend::after,
+#tab-mma-gym .mma-avatar-bust.tier-legend::after,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-legend::after,
+.mma-tier-frame.tier-legend::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 52%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(253, 224, 71, 0.34) 40%,
+    rgba(255, 255, 255, 0.75) 50%,
+    rgba(245, 158, 11, 0.36) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: bnbcV136SheenSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+#tab-mma-gym .mma-avatar-box.tier-legend > canvas,
+#tab-mma-gym .mma-avatar-box.tier-legend > img,
+#tab-mma-gym .mma-avatar-bust.tier-legend > canvas,
+#tab-mma-gym .mma-avatar-bust.tier-legend > img,
+#tab-mma-gym .mma-avatar-box.tier-black > canvas,
+#tab-mma-gym .mma-avatar-box.tier-black > img,
+#tab-mma-gym .mma-avatar-bust.tier-black > canvas,
+#tab-mma-gym .mma-avatar-bust.tier-black > img {
+  position: relative;
+  z-index: 1;
+}
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-legend > *,
+#tab-mma-gym .mma-fcard.mma-tier-card.tier-black > * {
+  position: relative;
+  z-index: 1;
+}
+#tab-mma-gym .mma-tier-badge.tier-legend::before {
+  content: "✦ ";
+  display: inline-block;
+  color: #fffbeb;
+  animation: bnbcV136StarGlint 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tab-mma-gym .mma-avatar-box.tier-black,
+  #tab-mma-gym .mma-avatar-bust.tier-black,
+  #tab-mma-gym .mma-avatar-box.tier-legend,
+  #tab-mma-gym .mma-avatar-bust.tier-legend,
+  #tab-mma-gym .mma-fcard.mma-tier-card.tier-black,
+  #tab-mma-gym .mma-fcard.mma-tier-card.tier-legend,
+  .mma-tier-frame.tier-black,
+  .mma-tier-frame.tier-legend,
+  #tab-mma-gym .mma-avatar-box.tier-black::before,
+  #tab-mma-gym .mma-avatar-bust.tier-black::before,
+  #tab-mma-gym .mma-avatar-box.tier-black::after,
+  #tab-mma-gym .mma-avatar-bust.tier-black::after,
+  #tab-mma-gym .mma-fcard.mma-tier-card.tier-black::after,
+  .mma-tier-frame.tier-black::before,
+  .mma-tier-frame.tier-black::after,
+  #tab-mma-gym .mma-avatar-box.tier-legend::before,
+  #tab-mma-gym .mma-avatar-bust.tier-legend::before,
+  #tab-mma-gym .mma-avatar-box.tier-legend::after,
+  #tab-mma-gym .mma-avatar-bust.tier-legend::after,
+  #tab-mma-gym .mma-fcard.mma-tier-card.tier-legend::after,
+  .mma-tier-frame.tier-legend::before,
+  .mma-tier-frame.tier-legend::after,
+  #tab-mma-gym .mma-tier-badge.tier-legend::before {
+    animation: none !important;
+  }
+}

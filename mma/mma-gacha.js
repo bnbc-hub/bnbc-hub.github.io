@@ -39,6 +39,7 @@
     CASH_COST_SINGLE: 800,
     CASH_COST_TEN_PLUS_ONE: 8000,
     PITY_MAINCARD_200_LIMIT: 200,
+    LEGEND_BLACK_HOF_REQ: 5,
     PITY_MAINCARD_LIMIT: 10,
     MAINCARD_BLACK_POTENTIAL_RATE: 0.01,
     AWAKENING_TRAINING_REQ: 60,
@@ -83,15 +84,44 @@
 
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
 
-  // 합계: 0.478 + 0.400 + 0.080 + 0.030 + 0.010 + 0.002 = 1.000 (100.0%)
-  // v110: 전 화면 공통 고대비 티어 색상 시스템 (단일 진실 공급원)
+  // 합계: 0.47799 + 0.400 + 0.080 + 0.030 + 0.010 + 0.002 + 0.00001 = 1.00000 (100.000%)
+  // v135: 최상위 레전드(LEGEND) 티어 추가 (0.001% 확률 + 블랙 5명 HOF 헌액 확정 영입)
   const GRADES = {
-    STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", textColor: "#cbd5e1", bgColor: "rgba(100,116,139,0.22)", borderColor: "#64748b", rate: 0.478, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
-    LOCAL:     { code: "LOCAL",     cssKey: "local",     name: "로컬",     color: "#10b981", textColor: "#6ee7b7", bgColor: "rgba(16,185,129,0.20)",  borderColor: "#10b981", rate: 0.400, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
-    UNDERCARD: { code: "UNDERCARD", cssKey: "undercard", name: "언더카드", color: "#3b82f6", textColor: "#93c5fd", bgColor: "rgba(59,130,246,0.20)",  borderColor: "#3b82f6", rate: 0.080, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
-    MAINCARD:  { code: "MAINCARD",  cssKey: "maincard",  name: "메인카드", color: "#a855f7", textColor: "#d8b4fe", bgColor: "rgba(168,85,247,0.22)",  borderColor: "#a855f7", rate: 0.030, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
-    TITLE:     { code: "TITLE",     cssKey: "title",     name: "타이틀",   color: "#f59e0b", textColor: "#fde68a", bgColor: "rgba(245,158,11,0.20)",  borderColor: "#f59e0b", rate: 0.010, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
-    BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", textColor: "#fef3c7", bgColor: "#0b0f17",                borderColor: "#fbbf24", rate: 0.002, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
+    STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", textColor: "#cbd5e1", bgColor: "rgba(100,116,139,0.22)", borderColor: "#64748b", rate: 0.47799, statRange: [34, 42], basePA: 66,  subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
+    LOCAL:     { code: "LOCAL",     cssKey: "local",     name: "로컬",     color: "#10b981", textColor: "#6ee7b7", bgColor: "rgba(16,185,129,0.20)",  borderColor: "#10b981", rate: 0.400,   statRange: [38, 46], basePA: 74,  subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
+    UNDERCARD: { code: "UNDERCARD", cssKey: "undercard", name: "언더카드", color: "#3b82f6", textColor: "#93c5fd", bgColor: "rgba(59,130,246,0.20)",  borderColor: "#3b82f6", rate: 0.080,   statRange: [42, 50], basePA: 81,  subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
+    MAINCARD:  { code: "MAINCARD",  cssKey: "maincard",  name: "메인카드", color: "#a855f7", textColor: "#d8b4fe", bgColor: "rgba(168,85,247,0.22)",  borderColor: "#a855f7", rate: 0.030,   statRange: [46, 54], basePA: 88,  subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
+    TITLE:     { code: "TITLE",     cssKey: "title",     name: "타이틀",   color: "#f59e0b", textColor: "#fde68a", bgColor: "rgba(245,158,11,0.20)",  borderColor: "#f59e0b", rate: 0.010,   statRange: [50, 58], basePA: 94,  subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
+    BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", textColor: "#fef3c7", bgColor: "#0b0f17",                borderColor: "#fbbf24", rate: 0.002,   statRange: [54, 62], basePA: 99,  subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 },
+    LEGEND:    { code: "LEGEND",    cssKey: "legend",    name: "레전드",   color: "#fde047", textColor: "#fef9c3", bgColor: "#09070c",                borderColor: "#f59e0b", rate: 0.00001, statRange: [59, 68], basePA: 100, subPocket: true,  pros: [3, 3], flawChance: 0.05, sigLv: 3, manualExp: 40 }
+  };
+
+  // v135: 실제 UFC 전설 선수 오마주/패러디 레전드 로스터 (경량 6 + 중량 6 = 총 12명)
+  const LEGEND_ROSTER_V135 = {
+    LIGHT: [
+      { name: "이글 하비브",       nickname: "더 이글",         countryCode: "RU", nationality: "러시아",   flag: "🇷🇺", countryColor: "#3b82f6", style: "스매시 그라운드",   signatureLabel: "다게스탄 수갑 압박", quote: "스매시 타임. 옥타곤은 이제 내 산이다.",   archetypeCode: "CHAIN_WRESTLER",    stance: "ORT", specialtyPocket: "P1_CLINCH",    subPocket: "P2_CLOSE",    perkCode: "IRON_WILL",      statBias: { WR: 6, BJJ: 4, CRD: 5 }, skinIdx: 1, hairStyle: "BUZZ",       beardStyle: "FULL_BEARD", shortsStyle: "CHAMP_GOLD" },
+      { name: "코너 맥딜러",       nickname: "더 노토리어스",   countryCode: "IE", nationality: "아일랜드", flag: "🇮🇪", countryColor: "#22c55e", style: "레프트 카운터",     signatureLabel: "크로니 레프트 훅",   quote: "정밀함이 파워를 이기고, 타이밍이 스피드를 이긴다.", archetypeCode: "SNIPER_SOUTHPAW", stance: "SOU", specialtyPocket: "P3_MID_SHORT", subPocket: "P4_MID_LONG", perkCode: "KILL_SHOT",      statBias: { STR: 6, POW: 6, SPD: 4 }, skinIdx: 0, hairStyle: "SLICK_BACK", beardStyle: "FULL_BEARD", shortsStyle: "CHAMP_GOLD" },
+      { name: "찰스 브롱크스",     nickname: "두 브롱크스",     countryCode: "BR", nationality: "브라질",   flag: "🇧🇷", countryColor: "#facc15", style: "서브미션 사냥꾼",   signatureLabel: "등짝 리어네이키드",   quote: "챔피언에게는 이름이 있다. 두 브롱크스!",     archetypeCode: "SUB_HUNTER",       stance: "ORT", specialtyPocket: "P2_CLOSE",     subPocket: "P1_CLINCH",   perkCode: "APEX_PREDATOR",  statBias: { BJJ: 7, STR: 4, POW: 3 }, skinIdx: 2, hairStyle: "SPIKY",      beardStyle: "GOATEE",     shortsStyle: "CHAMP_GOLD" },
+      { name: "이슬람 산맥",       nickname: "더 마운틴",       countryCode: "RU", nationality: "러시아",   flag: "🇷🇺", countryColor: "#3b82f6", style: "다게스탄 클린치",   signatureLabel: "바디록 트립 초크",   quote: "벨트는 그냥 내 허리 위를 기다릴 뿐이다.",   archetypeCode: "CHAIN_WRESTLER",    stance: "SOU", specialtyPocket: "P1_CLINCH",    subPocket: "P3_MID_SHORT",perkCode: "IRON_WILL",      statBias: { WR: 5, BJJ: 5, STR: 4 }, skinIdx: 1, hairStyle: "SHORT_CROP", beardStyle: "CHIN_STRAP", shortsStyle: "CHAMP_GOLD" },
+      { name: "일리아 마타도르",   nickname: "엘 마타도르",     countryCode: "ES", nationality: "스페인",   flag: "🇪🇸", countryColor: "#ef4444", style: "컴비네이션 훅",     signatureLabel: "불스아이 바디-헤드", quote: "장미를 던져라. 오늘 밤 전설이 태어난다.",   archetypeCode: "FLASH_POCKET",      stance: "ORT", specialtyPocket: "P2_CLOSE",     subPocket: "P3_MID_SHORT",perkCode: "KILL_SHOT",      statBias: { STR: 6, POW: 5, SPD: 5 }, skinIdx: 1, hairStyle: "FADE_QUIFF", beardStyle: "FULL_BEARD", shortsStyle: "CHAMP_GOLD" },
+      { name: "저스틴 하이라이트", nickname: "더 하이라이트",   countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "레그킥 난타",       signatureLabel: "캐넌 로우킥 & 훅",   quote: "판정? 그런 건 내 사전에 없다. 끝장낸다.",   archetypeCode: "PRESSURE_BRAWLER",  stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P2_CLOSE",    perkCode: "ZOMBIE_CHIN",    statBias: { POW: 6, CHN: 5, CRD: 4 }, skinIdx: 0, hairStyle: "BUZZ",       beardStyle: "STUBBLE",    shortsStyle: "CHAMP_GOLD" },
+      { name: "맥스 블레스드",     nickname: "블레스드",        countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "하와이 볼륨 복서",   signatureLabel: "노룩 바디-헤드 러시", quote: "최고는 최고다. 오늘 밤 5라운드 내내 쏜다!", archetypeCode: "PRESSURE_BRAWLER",  stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P2_CLOSE",    perkCode: "IRON_WILL",      statBias: { STR: 6, CRD: 7, CHN: 5 }, skinIdx: 2, hairStyle: "SHORT_CROP", beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "더스틴 다이아몬드", nickname: "더 다이아몬드",   countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "사우스포 길로틴",     signatureLabel: "스위치 쉬프팅 콤보", quote: "압박이 다이아몬드를 만든다. 링 위로 가자.", archetypeCode: "SNIPER_SOUTHPAW",   stance: "SOU", specialtyPocket: "P2_CLOSE",     subPocket: "P3_MID_SHORT",perkCode: "KILL_SHOT",      statBias: { STR: 6, BJJ: 5, CHN: 4 }, skinIdx: 0, hairStyle: "SLICK_BACK", beardStyle: "FULL_BEARD", shortsStyle: "CHAMP_GOLD" },
+      { name: "호세 킹알도",       nickname: "킹 오브 리오",    countryCode: "BR", nationality: "브라질",   flag: "🇧🇷", countryColor: "#facc15", style: "레그킥 왕",         signatureLabel: "리버풀 채찍 로우킥", quote: "내 다리에 걸리면 누구든 주저앉는다.",       archetypeCode: "FLASH_POCKET",      stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P1_CLINCH",   perkCode: "MATRIX_REFLEX",  statBias: { STR: 6, SPD: 6, WR: 4 },  skinIdx: 2, hairStyle: "BUZZ",       beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "토니 엘쿠쿠이",     nickname: "엘 쿠쿠이",       countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "앨보우 난타",       signatureLabel: "다스초크 & 엘보우",  quote: "CSO. 옥타곤은 이제 내 놀이터다.",           archetypeCode: "SUB_HUNTER",        stance: "SWI", specialtyPocket: "P2_CLOSE",     subPocket: "P1_CLINCH",   perkCode: "ZOMBIE_CHIN",    statBias: { CRD: 7, BJJ: 5, CHN: 6 }, skinIdx: 2, hairStyle: "BUZZ",       beardStyle: "STUBBLE",    shortsStyle: "CHAMP_GOLD" }
+    ],
+    HEAVY: [
+      { name: "알렉스 포아탄",     nickname: "스톤 핸드",       countryCode: "BR", nationality: "브라질",   flag: "🇧🇷", countryColor: "#facc15", style: "스톤 레프트 훅",     signatureLabel: "차마 레프트 훅",     quote: "차마. 말보다 왼손이 빠르다.",               archetypeCode: "SNIPER_SOUTHPAW",   stance: "ORT", specialtyPocket: "P4_MID_LONG",  subPocket: "P3_MID_SHORT",perkCode: "KILL_SHOT",      statBias: { POW: 7, STR: 6, CHN: 4 }, skinIdx: 2, hairStyle: "BUZZ",       beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "존 본즈",           nickname: "본즈",            countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "오블리크 킥·엘보우", signatureLabel: "스피닝 헬보우",     quote: "규칙 안에서 가능한 모든 걸 지배한다.",       archetypeCode: "LONG_SNIPER",       stance: "SWI", specialtyPocket: "P4_MID_LONG",  subPocket: "P1_CLINCH",   perkCode: "APEX_PREDATOR",  statBias: { STR: 6, WR: 5, BJJ: 5 },  skinIdx: 4, hairStyle: "BUZZ",       beardStyle: "STUBBLE",    shortsStyle: "CHAMP_GOLD" },
+      { name: "다니엘 블랙베어",   nickname: "블랙베어",        countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "하이 레슬링",       signatureLabel: "하이 크로치 슬램",   quote: "중력은 언제나 내 편이다.",                   archetypeCode: "CHAIN_WRESTLER",    stance: "ORT", specialtyPocket: "P1_CLINCH",    subPocket: "P2_CLOSE",    perkCode: "ZOMBIE_CHIN",    statBias: { WR: 7, CHN: 5, CRD: 4 },  skinIdx: 4, hairStyle: "BUZZ",       beardStyle: "GOATEE",     shortsStyle: "CHAMP_GOLD" },
+      { name: "앤더슨 스파이더",   nickname: "더 스파이더",     countryCode: "BR", nationality: "브라질",   flag: "🇧🇷", countryColor: "#facc15", style: "카운터 니킥",       signatureLabel: "매트릭스 프론트킥", quote: "이즈 노멀. 옥타곤은 내 무대다.",             archetypeCode: "LONG_SNIPER",       stance: "SOU", specialtyPocket: "P4_MID_LONG",  subPocket: "P3_MID_SHORT",perkCode: "MATRIX_REFLEX",  statBias: { STR: 7, SPD: 6, CRD: 3 }, skinIdx: 4, hairStyle: "BALD",       beardStyle: "STUBBLE",    shortsStyle: "CHAMP_GOLD" },
+      { name: "이스라엘 스타일러", nickname: "라스트 스타일러", countryCode: "NZ", nationality: "뉴질랜드", flag: "🇳🇿", countryColor: "#38bdf8", style: "퀘스천마크 킥",     signatureLabel: "퀘스천마크 헤드킥", quote: "애니메이션처럼 움직이고 현실처럼 쓰러뜨린다.", archetypeCode: "LONG_SNIPER",     stance: "SWI", specialtyPocket: "P4_MID_LONG",  subPocket: "P3_MID_SHORT",perkCode: "MATRIX_REFLEX",  statBias: { STR: 6, SPD: 6, CRD: 4 }, skinIdx: 4, hairStyle: "AFRO_FADE",  beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "조르주 러쉬",       nickname: "러쉬",            countryCode: "CA", nationality: "캐나다",   flag: "🇨🇦", countryColor: "#ef4444", style: "타이밍 더블렉",     signatureLabel: "슈퍼맨 잽-더블렉",  quote: "너의 퍼포먼스에 전혀 감명받지 못했다.",     archetypeCode: "CHAIN_WRESTLER",    stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P1_CLINCH",   perkCode: "IRON_WILL",      statBias: { WR: 6, CRD: 6, STR: 5 },  skinIdx: 0, hairStyle: "BUZZ",       beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "스티페 파이어맨",   nickname: "파이어파이터",    countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "헤비급 복싱",       signatureLabel: "클린치 쇼트 어퍼컷", quote: "말은 줄이고, 벨트는 내가 챙긴다.",         archetypeCode: "PRESSURE_BRAWLER",  stance: "ORT", specialtyPocket: "P2_CLOSE",     subPocket: "P3_MID_SHORT",perkCode: "IRON_WILL",      statBias: { STR: 6, WR: 5, CHN: 6 },  skinIdx: 0, hairStyle: "SHORT_CROP", beardStyle: "NONE",       shortsStyle: "CHAMP_GOLD" },
+      { name: "케인 하이팩터",     nickname: "하이팩터",        countryCode: "US", nationality: "미국",     flag: "🇺🇸", countryColor: "#60a5fa", style: "무한 카디오 레슬링", signatureLabel: "무한 체인 테이크다운", quote: "고산지대에서도 내 숨은 절대 안 찬다.",     archetypeCode: "CHAIN_WRESTLER",    stance: "ORT", specialtyPocket: "P1_CLINCH",    subPocket: "P2_CLOSE",    perkCode: "IRON_WILL",      statBias: { WR: 7, CRD: 7, POW: 4 },  skinIdx: 2, hairStyle: "BUZZ",       beardStyle: "GOATEE",     shortsStyle: "CHAMP_GOLD" },
+      { name: "프란시스 프레데터", nickname: "더 프레데터",     countryCode: "FR", nationality: "프랑스/카메룬", flag: "🇫🇷", countryColor: "#a855f7", style: "핵어퍼컷",         signatureLabel: "포드 트럭 어퍼컷",   quote: "스치기만 해도 불이 꺼진다.",                 archetypeCode: "FLASH_POCKET",      stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P4_MID_LONG", perkCode: "KILL_SHOT",      statBias: { POW: 9, CHN: 5, STR: 4 }, skinIdx: 4, hairStyle: "BUZZ",       beardStyle: "STUBBLE",    shortsStyle: "CHAMP_GOLD" },
+      { name: "톰 애스파인",       nickname: "애스파인",        countryCode: "GB", nationality: "영국",     flag: "🇬🇧", countryColor: "#38bdf8", style: "초고속 헤비 스트라이커", signatureLabel: "1라운드 번개 스트레이트", quote: "1라운드 안에 끝내면 다들 집에 빨리 간다.", archetypeCode: "FLASH_POCKET",  stance: "ORT", specialtyPocket: "P3_MID_SHORT", subPocket: "P2_CLOSE",    perkCode: "APEX_PREDATOR",  statBias: { SPD: 7, POW: 6, BJJ: 5 }, skinIdx: 0, hairStyle: "SHORT_CROP", beardStyle: "FULL_BEARD", shortsStyle: "CHAMP_GOLD" }
+    ]
   };
 
   function getTierMetaV110(code) {
@@ -99,7 +129,7 @@
     return GRADES[k] || GRADES.LOCAL;
   }
 
-  const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
+  const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK", "LEGEND"];
 
   // v112: 20개국 글로벌 국적 가중치 테이블 (합계 정확히 100.0%) & 국적 DNA
   // US 18.0 | BR 13.0 | RU 10.5 | KR 9.5 | GB 6.0 | MX 5.5 | AU 4.5 | GE 4.0 | JP 4.0 | FR 3.5
@@ -634,7 +664,8 @@
       pendingTray: [],
       hallOfFame: [],
       retiredHistory: [],
-      claimedRewards: {}
+      claimedRewards: {},
+      legendBlackClaimedCount: 0
     };
   }
 
@@ -660,6 +691,7 @@
     if (!Array.isArray(account.hallOfFame)) account.hallOfFame = [];
     if (!Array.isArray(account.retiredHistory)) account.retiredHistory = [];
     if (!account.claimedRewards) account.claimedRewards = {};
+    if (typeof account.legendBlackClaimedCount !== "number" || Number.isNaN(account.legendBlackClaimedCount) || account.legendBlackClaimedCount < 0) account.legendBlackClaimedCount = 0;
     if (!account.roster) account.roster = { LIGHT: [], HEAVY: [] };
     if (!Array.isArray(account.roster.LIGHT)) account.roster.LIGHT = [];
     if (!Array.isArray(account.roster.HEAVY)) account.roster.HEAVY = [];
@@ -951,6 +983,7 @@
     const jitter = (idx, amp) => (((hBase >>> (idx % 20)) + idx * 31) % (amp * 2 + 1)) - amp;
 
     const gradeShift =
+      grade === "LEGEND" ? 10 :
       grade === "BLACK" ? 8 :
       grade === "TITLE" ? 5 :
       grade === "MAINCARD" ? 2 :
@@ -1145,7 +1178,7 @@
       scarType: rng() < 0.42 ? pick(rng, V112_SCAR_TYPES.slice(1)) : "NONE",
       tattooType: rng() < 0.55 ? pick(rng, V112_TATTOO_TYPES.slice(1)) : "NONE",
       accessory: rng() < 0.28 ? pick(rng, V112_ACCESSORIES.slice(1)) : "NONE",
-      shortsStyle: fighter.grade === "TITLE" || fighter.grade === "BLACK" ? (rng() < 0.5 ? "CHAMP_GOLD" : pick(rng, V112_SHORTS_STYLES)) : pick(rng, V112_SHORTS_STYLES)
+      shortsStyle: fighter.grade === "TITLE" || fighter.grade === "BLACK" || fighter.grade === "LEGEND" ? (rng() < 0.5 ? "CHAMP_GOLD" : pick(rng, V112_SHORTS_STYLES)) : pick(rng, V112_SHORTS_STYLES)
     };
 
     if (!fighter.appearance || typeof fighter.appearance !== "object") {
@@ -1397,14 +1430,31 @@
     };
   }
 
-  function generateFighter({ weightClass, gradeCode, pityTriggered = null, movesDb = null, rng = Math.random, countryCode = null, isAiSparring = false }) {
+  function generateFighter({ weightClass, gradeCode, pityTriggered = null, movesDb = null, rng = Math.random, countryCode = null, isAiSparring = false, excludeNames = null }) {
     const wc = WEIGHT_BASE[weightClass] ? weightClass : "LIGHT";
     const grade = GRADES[gradeCode] || GRADES.STREET;
     const baseBody = WEIGHT_BASE[wc];
-    const identity = generateGlobalName(rng, countryCode);
+    let legendTemplate = null;
+    if (gradeCode === "LEGEND") {
+      const pool = LEGEND_ROSTER_V135[wc] || LEGEND_ROSTER_V135.LIGHT;
+      const excl = Array.isArray(excludeNames) ? new Set(excludeNames) : new Set();
+      const filtered = pool.filter(x => !excl.has(x.name));
+      legendTemplate = pick(rng, filtered.length > 0 ? filtered : pool);
+    }
+    const identity = legendTemplate
+      ? {
+          name: legendTemplate.name,
+          countryCode: legendTemplate.countryCode,
+          nationality: legendTemplate.nationality,
+          flag: legendTemplate.flag,
+          countryColor: legendTemplate.countryColor
+        }
+      : generateGlobalName(rng, countryCode);
     const cMeta = COUNTRY_MAP[identity.countryCode] || null;
     let archetype;
-    if (cMeta && cMeta.dna && Array.isArray(cMeta.dna.archBoost) && rng() < 0.28) {
+    if (legendTemplate) {
+      archetype = ARCHETYPES.find(a => a.code === legendTemplate.archetypeCode) || pick(rng, ARCHETYPES);
+    } else if (cMeta && cMeta.dna && Array.isArray(cMeta.dna.archBoost) && rng() < 0.28) {
       const boosted = ARCHETYPES.filter(a => cMeta.dna.archBoost.includes(a.code));
       archetype = boosted.length > 0 ? pick(rng, boosted) : pick(rng, ARCHETYPES);
     } else {
@@ -1422,7 +1472,8 @@
       const baseVal = randInt(rng, grade.statRange[0], grade.statRange[1]);
       const bias = (archetype.statBias && archetype.statBias[k]) || 0;
       const countryBias = (cMeta && cMeta.dna && cMeta.dna.statBias && cMeta.dna.statBias[k]) || 0;
-      stats[k] = clamp(baseVal + bias + countryBias, 25, 85);
+      const legendBias = (legendTemplate && legendTemplate.statBias && legendTemplate.statBias[k]) || 0;
+      stats[k] = clamp(baseVal + bias + countryBias + legendBias, 25, gradeCode === "LEGEND" ? 90 : 85);
     }
 
     let pa = grade.basePA;
@@ -1443,6 +1494,9 @@
     if (gradeCode === "BLACK") {
       const perkCode = pick(rng, Object.keys(BLACK_PERKS));
       blackPerk = BLACK_PERKS[perkCode];
+    } else if (gradeCode === "LEGEND") {
+      const preferred = legendTemplate && legendTemplate.perkCode && BLACK_PERKS[legendTemplate.perkCode];
+      blackPerk = preferred || BLACK_PERKS[pick(rng, Object.keys(BLACK_PERKS))];
     }
 
     const moveset = assignInitialMoves(rng, archetype, pockets, movesDb, grade.sigLv);
@@ -1507,9 +1561,29 @@
       careerStats: createEmptyCareerStatsV102(),
       createdAt: nowIso
     };
-    __created.stats.MNT = computeMentalV116(__created, rng);
-    __created.mental = __created.stats.MNT;
-    __created.nickname = generateNicknameV116(__created, rng);
+    if (legendTemplate) {
+      __created.isLegend = true;
+      __created.legendStyle = legendTemplate.style;
+      __created.legendSignatureLabel = legendTemplate.signatureLabel;
+      __created.legendQuote = legendTemplate.quote;
+      __created.body.stance = legendTemplate.stance || __created.body.stance;
+      __created.specialtyPocket = legendTemplate.specialtyPocket || __created.specialtyPocket;
+      __created.subPocket = legendTemplate.subPocket || __created.subPocket;
+      __created.subPocketMultiplier = 1.0;
+      __created.stats.MNT = randInt(rng, 82, 92);
+      __created.mental = __created.stats.MNT;
+      __created.nickname = legendTemplate.nickname;
+      __created.appearance = Object.assign({}, __created.appearance || {}, {
+        skinIdx: legendTemplate.skinIdx,
+        hairStyle: legendTemplate.hairStyle,
+        beardStyle: legendTemplate.beardStyle,
+        shortsStyle: legendTemplate.shortsStyle || "CHAMP_GOLD"
+      });
+    } else {
+      __created.stats.MNT = computeMentalV116(__created, rng);
+      __created.mental = __created.stats.MNT;
+      __created.nickname = generateNicknameV116(__created, rng);
+    }
     return ensureFighterV117Fields(__created);
   }
 
@@ -2193,6 +2267,69 @@
     return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
   }
 
+  // v135: 블랙(BLACK) 파이터 5명 명예의 전당(HOF) 헌액 -> 레전드(LEGEND) 1명 확정 영입
+  function getLegendClaimStatus(account) {
+    ensureAccountV95Fields(account);
+    const req = CONFIG.LEGEND_BLACK_HOF_REQ || 5;
+    const hof = Array.isArray(account.hallOfFame) ? account.hallOfFame : [];
+    const blackHofCount = hof.filter(hf => String((hf && (hf.effectiveGrade || hf.grade)) || "").toUpperCase() === "BLACK").length;
+    const spent = Math.max(0, Number(account.legendBlackClaimedCount || 0));
+    const availableBlack = Math.max(0, blackHofCount - spent);
+    const availableClaims = Math.floor(availableBlack / req);
+    return {
+      req,
+      blackHofCount,
+      spent,
+      availableBlack,
+      progress: availableClaims > 0 ? req : availableBlack,
+      availableClaims,
+      canClaim: availableClaims > 0
+    };
+  }
+
+  function claimLegendFromHof(account, weightClass = "LIGHT", opts = {}) {
+    ensureAccountV95Fields(account);
+    const st = getLegendClaimStatus(account);
+    if (!st.canClaim) {
+      return {
+        ok: false,
+        error: "INSUFFICIENT_BLACK_HOF",
+        status: st,
+        message: `블랙 티어 명예의 전당 헌액이 부족합니다. (${st.availableBlack} / ${st.req}명)`
+      };
+    }
+    const wc = WEIGHT_BASE[weightClass] ? weightClass : "LIGHT";
+    const existingNames = [];
+    for (const arr of [account.roster && account.roster.LIGHT, account.roster && account.roster.HEAVY, account.bench, account.pendingTray, account.hallOfFame]) {
+      if (Array.isArray(arr)) arr.forEach(x => { if (x && x.name) existingNames.push(x.name); });
+    }
+    const fighter = generateFighter({
+      weightClass: wc,
+      gradeCode: "LEGEND",
+      pityTriggered: "BLACK_5_HOF_EXCHANGE",
+      movesDb: opts.movesDb || null,
+      rng: opts.rng || Math.random,
+      excludeNames: existingNames
+    });
+    account.legendBlackClaimedCount = st.spent + st.req;
+
+    let placement = "PENDING_TRAY";
+    if (Array.isArray(account.roster[wc]) && account.roster[wc].length < 2) {
+      account.roster[wc].push(fighter);
+      placement = "ROSTER";
+    } else {
+      account.pendingTray.unshift(fighter);
+      placement = "PENDING_TRAY";
+    }
+    return {
+      ok: true,
+      fighter,
+      placement,
+      status: getLegendClaimStatus(account),
+      message: `👑 레전드 [${fighter.name}] 영입 완료! "${fighter.legendQuote || "전설이 옥타곤에 도착했습니다."}" (${placement === "ROSTER" ? "로스터 즉시 합류" : "대기함 안전 보관"})`
+    };
+  }
+
   return {
     CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER, getTierMetaV110,
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
@@ -2207,6 +2344,6 @@
     retireFighterCeremony, getHofClaimStatus, claimHofTickets,
     assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray,
     applyPotentialDecay, checkPotentialAwakening,
-    settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey, getKstSeasonWeekKey
+    settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey, getKstSeasonWeekKey, LEGEND_ROSTER_V135, getLegendClaimStatus, claimLegendFromHof
   };
 });
