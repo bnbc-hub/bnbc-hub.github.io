@@ -1110,3 +1110,69 @@
 }
 .mma-spar-result-v103 .deltas { display: flex; flex-wrap: wrap; gap: 6px; color: #cbd5e1; }
 .mma-spar-result-v103 .deltas strong { color: #6ee7b7; }
+
+/* === v105: 9탭 반응형 내비, 스파링 분리 카드, 통합 랭킹 === */
+#tab-mma-gym .mma-nav-9-v105 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+#tab-mma-gym .mma-nav-9-v105 .mma-nav-btn {
+  padding: 8px 11px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  #tab-mma-gym .mma-nav-9-v105 {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  #tab-mma-gym .mma-nav-9-v105 .mma-nav-btn {
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+  }
+}
+.mma-spar-grid-v105 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.mma-spar-grid-v105.single { grid-template-columns: 1fr; }
+@media (max-width: 780px) {
+  .mma-spar-grid-v105 { grid-template-columns: 1fr; }
+}
+.mma-spar-card-v105 {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mma-spar-card-v105.official.open { border-color: rgba(251, 191, 36, 0.6); background: rgba(120, 53, 15, 0.16); }
+.mma-spar-card-v105.casual.open { border-color: rgba(16, 185, 129, 0.55); background: rgba(6, 78, 59, 0.2); }
+.mma-spar-card-v105.wed, .mma-spar-card-v105.locked { border-color: rgba(239, 68, 68, 0.5); background: rgba(127, 29, 29, 0.18); }
+.mma-spar-card-v105 .hd-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mma-spar-card-v105 .sub { font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; }
+.mma-spar-card-v105 .act-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.mma-spar-card-v105 .msg { font-size: 0.74rem; color: #fcd34d; }
+.mma-spar-pill-v105 {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+.mma-spar-pill-v105.gold { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; background: rgba(251, 191, 36, 0.12); }
+.mma-spar-pill-v105.mint { border-color: rgba(16, 185, 129, 0.55); color: #a7f3d0; background: rgba(16, 185, 129, 0.12); }
+.mma-rank-filters-v105 { display: flex; gap: 5px; flex-wrap: wrap; }
+.mma-rank-expand-v105 { display: flex; justify-content: center; padding-top: 10px; }
+.mma-unified-rank-v105 .is-champ-row { background: rgba(251, 191, 36, 0.08); }

@@ -78,17 +78,45 @@
   /**
    * 현재 BNBC 상단 인증 바(PIN 인증) 기준 로그인 멤버 반환
    */
-  function getCurrentUser() {
-    const live = getLive();
-    const auth = (live && typeof live.getAuthenticatedMember === "function")
-      ? live.getAuthenticatedMember()
-      : null;
+  function readUnifiedStoredSession() {
+    try {
+      const raw = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("bnbc_v78_auth_session"))
+        || (typeof localStorage !== "undefined" && localStorage.getItem("bnbc_v78_auth_session"))
+        || (typeof sessionStorage !== "undefined" && sessionStorage.getItem("bnbc_v72_auth_session"))
+        || (typeof localStorage !== "undefined" && localStorage.getItem("bnbc_v72_auth_session"))
+        || null;
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      if (!p || !p.pin || !(p.id || p.nickname || p.name)) return null;
+      if (Number(p.expiresAt || 0) <= Date.now()) return null;
+      return p;
+    } catch (e) {
+      return null;
+    }
+  }
 
-    if (auth && auth.id && auth.pin) {
+  function getCurrentUser() {
+    let auth = null;
+    if (root.BNBC_AUTH && typeof root.BNBC_AUTH.getSession === "function") {
+      try { auth = root.BNBC_AUTH.getSession(); } catch (e) {}
+    }
+    if (!auth) {
+      const live = getLive();
+      if (live && typeof live.getAuthenticatedMember === "function") {
+        try { auth = live.getAuthenticatedMember(); } catch (e) {}
+      }
+    }
+    if (!auth) {
+      auth = readUnifiedStoredSession();
+    }
+
+    if (auth && (auth.id || auth.userId) && auth.pin) {
+      const uid = auth.id || auth.userId;
+      const nick = auth.nickname || auth.name || uid;
       return {
-        userId: auth.id,
-        displayName: (auth.name || auth.nickname) + " 짐",
-        nickname: auth.nickname || auth.name,
+        userId: uid,
+        displayName: (auth.name || nick) + " 짐",
+        nickname: nick,
         pin: auth.pin,
         isAuthenticated: true
       };

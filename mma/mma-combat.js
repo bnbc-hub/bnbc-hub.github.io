@@ -144,10 +144,11 @@
     return items[items.length - 1].value;
   }
 
-  function formatTurnTime(turnIdx, turnsPerRound, rng) {
-    const seg = Math.floor(300 / turnsPerRound);
+  function formatTurnTime(turnIdx, turnsPerRound, rng, roundSec = 300) {
+    const rSec = Math.max(60, Number(roundSec) || 300);
+    const seg = Math.floor(rSec / turnsPerRound);
     const baseSec = (turnIdx - 1) * seg;
-    const secTotal = clamp(baseSec + randInt(rng, 8, Math.max(12, seg - 4)), 12, 298);
+    const secTotal = clamp(baseSec + randInt(rng, 8, Math.max(12, seg - 4)), 12, rSec - 2);
     return `${Math.floor(secTotal / 60)}:${String(secTotal % 60).padStart(2, "0")}`;
   }
 
@@ -877,6 +878,7 @@
     const weightClass = WEIGHT_RULES[options.weightClass] ? options.weightClass : (rawA.weightClass || "LIGHT");
     const wcRule = WEIGHT_RULES[weightClass];
     const totalRounds = options.totalRounds || 3;
+    const roundSec = Math.max(60, Number(options.roundSec) || 300);
     const __archPaceV102 = (raw) => {
       const ac = String((raw && raw.archetypeCode) || "");
       const st = (raw && raw.stats) || {};
@@ -907,7 +909,7 @@
     const logs = [];
     const rounds = [];
     let scoreA = 0, scoreB = 0;
-    let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = "5:00", finishMove = null, finishSubType = null;
+    let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = `${Math.floor(roundSec / 60)}:${String(roundSec % 60).padStart(2, "0")}`, finishMove = null, finishSubType = null;
 
     logs.push(`=== [${wcRule.label} ${totalRounds}R] ${A.name} (${A.archetypeCode} / ${POCKET_LABEL[A.specialtyPocket]}) vs ${B.name} (${B.archetypeCode} / ${POCKET_LABEL[B.specialtyPocket]}) ===`);
     logs.push(`신체: ${A.name}[팔 ${A.body.armReach}cm·다리 ${A.body.legReach}cm·${A.body.stance}] vs ${B.name}[팔 ${B.body.armReach}cm·다리 ${B.body.legReach}cm·${B.body.stance}]`);
@@ -932,7 +934,7 @@
 
       let roundFinished = false;
       for (let t = 1; t <= turnsPerRound; t++) {
-        const turnTime = formatTurnTime(t, turnsPerRound, rng);
+        const turnTime = formatTurnTime(t, turnsPerRound, rng, roundSec);
 
         if (combat.state === "STANDING") {
           const pRes = resolvePocketControl(rng, A, B, combat, r, logs);
@@ -1023,7 +1025,7 @@
     }
 
     return {
-      weightClass, totalRounds, winner,
+      weightClass, totalRounds, roundSec, winner,
       winnerName: winner === "A" ? A.name : winner === "B" ? B.name : null,
       method, finishRound, finishTime, finishMove,
       score: { A: scoreA, B: scoreB }, rounds, logs,

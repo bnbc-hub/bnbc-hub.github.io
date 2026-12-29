@@ -39,6 +39,9 @@
   let bridge = null;
   let store = null;
   let activeSubTab = "roster";
+  let unifiedRankFilterV105 = "ALL"; // ALL | LIGHT | HEAVY
+  let unifiedRankExpandedV105 = false;
+  const isViewerTabV105 = (tab) => tab === "fight" || tab === "bbsparring" || tab === "casualsparring";
   let gachaBannerWeight = "LIGHT";
   let skillLabFighterId = null;
   let skillLabCategory = "ALL";
@@ -427,6 +430,11 @@
       playedAtMs: match.startedAtMs || Date.now(),
       weightClass: match.weightClass || "LIGHT",
       totalRounds: match.totalRounds || 3,
+      roundSec: getActiveRoundSecV105(match),
+      durationSec: getActiveDurationSecV105(match),
+      sparType: match.sparType || (match.mode === "casual_sparring" ? "casual_ai" : (match.mode === "sparring" ? "official_pvp" : "")),
+      aiTier: match.aiTier || "",
+      isAiSparring: Boolean(match.isAiSparring),
       isTitle: Boolean(match.isTitle),
       outcome,
       winner: winSide,
@@ -466,7 +474,10 @@
       mode: match.mode || (match.isAiSparring ? "sparring" : (match.isTitle ? "numbered_title" : "fight_night")),
       seed: match.seed || hashStrV96(`${match.sideA.fighter.name}|${match.sideB.fighter.name}|${match.startedAtMs || 0}`),
       startedAtMs: Number(match.startedAtMs) || Date.now(),
-      durationSec: Number(viewerState.durationSec) || 900,
+      roundSec: getActiveRoundSecV105(match),
+      durationSec: Number(viewerState.durationSec) || getActiveDurationSecV105(match),
+      sparType: match.sparType || (match.mode === "casual_sparring" ? "casual_ai" : (match.mode === "sparring" ? "official_pvp" : "")),
+      aiTier: match.aiTier || "",
       weightClass: match.weightClass || "LIGHT",
       totalRounds: match.totalRounds || 3,
       isTitle: Boolean(match.isTitle),
@@ -504,6 +515,10 @@
       startedAtMs: snap.startedAtMs,
       weightClass: snap.weightClass || "LIGHT",
       totalRounds: snap.totalRounds || 3,
+      roundSec: Number(snap.roundSec) || (snap.mode === "casual_sparring" ? 180 : 300),
+      durationSec: Number(snap.durationSec) || ((Number(snap.totalRounds) || 3) * (Number(snap.roundSec) || (snap.mode === "casual_sparring" ? 180 : 300))),
+      sparType: snap.sparType || (snap.mode === "casual_sparring" ? "casual_ai" : (snap.mode === "sparring" ? "official_pvp" : "")),
+      aiTier: snap.aiTier || "",
       isTitle: Boolean(snap.isTitle),
       isAiSparring: Boolean(snap.isAiSparring),
       isOfficial: Boolean(snap.isOfficial),
@@ -529,7 +544,7 @@
     if (saved) {
       const m = hydrateMatchFromSnapshotV98(saved);
       const speed = saved.isOfficial ? 1 : (Number(saved.lastSpeed) || 1);
-      const dur = Number(saved.durationSec) || 900;
+      const dur = Number(saved.durationSec) || getActiveDurationSecV105(m);
       const elapsed = saved.isCompleted ? dur : Math.min(dur, Math.max(0, ((nowMs - saved.startedAtMs) / 1000) * speed));
       viewerState.match = m;
       viewerState.timeline = buildViewerTimeline(m);
@@ -727,13 +742,39 @@
     };
   }
 
-  function mapElapsedToRound(elapsedSec) {
-    const e = Math.max(0, Math.min(900, Math.floor(elapsedSec)));
-    if (e < 290) return { round: 1, isBreak: false, clockSec: e, label: "R1", clockText: fmtMMSS(e) + " / 04:50" };
-    if (e < 300) return { round: 1, isBreak: true,  clockSec: e - 290, label: "R1 휴식", clockText: "00:" + String(300 - e).padStart(2, "0") };
-    if (e < 590) return { round: 2, isBreak: false, clockSec: e - 300, label: "R2", clockText: fmtMMSS(e - 300) + " / 04:50" };
-    if (e < 600) return { round: 2, isBreak: true,  clockSec: e - 590, label: "R2 휴식", clockText: "00:" + String(600 - e).padStart(2, "0") };
-    return { round: 3, isBreak: false, clockSec: e - 600, label: "R3", clockText: fmtMMSS(Math.min(300, e - 600)) + " / 05:00" };
+  function getActiveRoundSecV105(match) {
+    if (match && Number(match.roundSec) >= 60) return Number(match.roundSec);
+    if (match && (match.mode === "casual_sparring" || match.sparType === "casual_ai")) return 180;
+    return 300;
+  }
+
+  function getActiveTotalRoundsV105(match) {
+    return (match && Number(match.totalRounds) >= 1) ? Number(match.totalRounds) : 3;
+  }
+
+  function getActiveDurationSecV105(match) {
+    return getActiveTotalRoundsV105(match) * getActiveRoundSecV105(match);
+  }
+
+  function mapElapsedToRound(elapsedSec, roundSec = 300, totalRounds = 3) {
+    const rSec = Math.max(60, Number(roundSec) || 300);
+    const tR = Math.max(1, Number(totalRounds) || 3);
+    const total = rSec * tR;
+    const breakSec = 10;
+    const activeSec = Math.max(30, rSec - breakSec);
+    const e = Math.max(0, Math.min(total, Math.floor(elapsedSec)));
+    for (let r = 1; r <= tR; r++) {
+      const rStart = (r - 1) * rSec;
+      const rActiveEnd = rStart + activeSec;
+      const rEnd = r * rSec;
+      if (r < tR) {
+        if (e < rActiveEnd) return { round: r, isBreak: false, clockSec: e - rStart, label: `R${r}`, clockText: fmtMMSS(e - rStart) + " / " + fmtMMSS(activeSec) };
+        if (e < rEnd) return { round: r, isBreak: true, clockSec: e - rActiveEnd, label: `R${r} 휴식`, clockText: "00:" + String(rEnd - e).padStart(2, "0") };
+      } else {
+        return { round: r, isBreak: false, clockSec: Math.min(rSec, e - rStart), label: `R${r}`, clockText: fmtMMSS(Math.min(rSec, e - rStart)) + " / " + fmtMMSS(rSec) };
+      }
+    }
+    return { round: tR, isBreak: false, clockSec: rSec, label: `R${tR}`, clockText: fmtMMSS(rSec) + " / " + fmtMMSS(rSec) };
   }
 
   function fmtMMSS(sec) {
@@ -1227,8 +1268,9 @@
     if (!matchId) return false;
     const tl = Array.isArray(timeline) && timeline.length ? timeline : buildViewerTimeline(match);
     const lastEv = tl.length ? tl[tl.length - 1] : null;
-    const snap = lastEv && lastEv.statsSnap;
-    if (!snap || !snap.all) return false;
+    const snap = (lastEv && lastEv.statsSnap && lastEv.statsSnap.all)
+      ? lastEv.statsSnap
+      : { all: { A: {}, B: {} }, comm: { A: { trash: 0, respect: 0, corner: 0 }, B: { trash: 0, respect: 0, corner: 0 } } };
 
     const gacha = (typeof window !== "undefined" && window.MMAGachaEngine) || null;
     const res = match.result;
@@ -1426,7 +1468,8 @@
     const roundExchanges = Math.max(18, Math.min(40, Math.round(baseExV102 * avgPaceV102 + (rng() * 8 - 3))));
 
     let clockCursor = 0;
-    const totalDuration = 900; // 항상 15분 타임라인 기준(1x = 실시간 15분)
+    const roundSec = getActiveRoundSecV105(match);
+    const totalDuration = totalRounds * roundSec; // 공식 5분×3R=900초, 평소 스파링 3분×3R=540초
     const activeRounds = isFinish ? finishRound : totalRounds;
 
     const feintLines = [
@@ -1458,8 +1501,8 @@
     ];
 
     for (let r = 1; r <= activeRounds; r++) {
-      const rStartSec = (r - 1) * 300;
-      const rEndSec = r === activeRounds && isFinish ? Math.min(r * 300 - 10, (r - 1) * 300 + 270) : (r * 300);
+      const rStartSec = (r - 1) * roundSec;
+      const rEndSec = r === activeRounds && isFinish ? Math.min(r * roundSec - 10, (r - 1) * roundSec + Math.max(60, roundSec - 30)) : (r * roundSec);
 
       let prevRClock = 0;
       if (roundBuckets[r]) roundBuckets[r].started = true;
@@ -1670,7 +1713,7 @@
           else commBuckets[actor].corner += 1;
           const cT = Math.min(totalDuration - 16, tSec + 1);
           events.push({
-            tSec: cT, round: r, clockSec: Math.min(299, rClock + 1),
+            tSec: cT, round: r, clockSec: Math.min(roundSec - 1, rClock + 1),
             actor, target,
             actionType: cTag === "TRASH" ? "TAUNT" : "STEP",
             moveName: built.label, zone: "중앙", damage: 0, staminaCost: 0,
@@ -1691,8 +1734,9 @@
       const loseTarget = winActor === "A" ? "B" : "A";
       const winName = winActor === "A" ? nameA : nameB;
       const loseName = winActor === "A" ? nameB : nameA;
-      const finishBaseT = Math.min(totalDuration - 24, activeRounds * 300 - 24);
-      const finClock = Math.max(20, Math.min(285, finishBaseT % 300));
+      const finPad = Math.min(24, Math.floor(roundSec * 0.12));
+      const finishBaseT = Math.min(totalDuration - finPad, activeRounds * roundSec - finPad);
+      const finClock = Math.max(20, Math.min(roundSec - 15, finishBaseT % roundSec));
       const finClockTxt = `${String(Math.floor(finClock / 60)).padStart(2, "0")}:${String(finClock % 60).padStart(2, "0")}`;
 
       if (winActor === "A") hpB = 0; else hpA = 0;
@@ -1764,18 +1808,20 @@
     } else {
       const winActor = winner === "B" ? "B" : "A";
       const winName = winner === "DRAW" ? "무승부" : (winActor === "A" ? nameA : nameB);
+      const final10Clock = Math.max(10, roundSec - 5);
+      const final10Txt = fmtMMSS(final10Clock);
       events.push({
-        tSec: totalDuration - 10, round: totalRounds, clockSec: 295,
+        tSec: totalDuration - 10, round: totalRounds, clockSec: final10Clock,
         actor: "A", target: "B",
         actionType: "CROSS", moveName: "종료 직전 난타전", zone: "안면",
         damage: 3, staminaCost: 4, hpA, hpB, stA, stB,
         position: "standing", cageZone: "center", isCritical: false, statsSnap: snapStats(),
         pos: "종료 10초 전 난타전", callout: "10 SECONDS!",
         kind: "hit",
-        text: `[${totalRounds}R 04:55] 10초 박자가 울립니다! ${nameA} 선수와 ${nameB} 선수 모두 마지막 힘을 쥐어짜 내며 화끈한 펀치 교환으로 관중들을 기립시킵니다! 공이 울리며 모든 라운드가 종료됩니다!`
+        text: `[${totalRounds}R ${final10Txt}] 10초 박자가 울립니다! ${nameA} 선수와 ${nameB} 선수 모두 마지막 힘을 쥐어짜 내며 화끈한 펀치 교환으로 관중들을 기립시킵니다! 공이 울리며 모든 라운드가 종료됩니다!`
       });
       events.push({
-        tSec: totalDuration, round: totalRounds, clockSec: 300,
+        tSec: totalDuration, round: totalRounds, clockSec: roundSec,
         actor: winActor, target: winActor === "A" ? "B" : "A",
         actionType: "WIN_CELEBRATE", moveName: "공식 채점 발표", zone: "중앙",
         damage: 0, staminaCost: 0, hpA, hpB, stA, stB,
@@ -2483,7 +2529,7 @@
   }
 
   function syncLogToElapsed(elapsedSec) {
-    if (!containerEl || activeSubTab !== "fight") return;
+    if (!containerEl || !isViewerTabV105(activeSubTab)) return;
     const box = containerEl.querySelector("#mma-live-log");
     const metaEl = containerEl.querySelector("#mma-log-meta");
     if (!box) return;
@@ -2527,7 +2573,7 @@
   }
 
   function updateViewerDom() {
-    if (!containerEl || activeSubTab !== "fight") return;
+    if (!containerEl || !isViewerTabV105(activeSubTab)) return;
     const canvas = containerEl.querySelector("#mma-octagon-canvas");
     const roundEl = containerEl.querySelector("#mma-oct-round");
     const clockEl = containerEl.querySelector("#mma-oct-clock-txt");
@@ -2546,7 +2592,7 @@
       viewerState.elapsedSec = wed.elapsedSec;
     }
 
-    const rInfo = mapElapsedToRound(viewerState.elapsedSec);
+    const rInfo = mapElapsedToRound(viewerState.elapsedSec, getActiveRoundSecV105(viewerState.match), getActiveTotalRoundsV105(viewerState.match));
     const frame = getActiveViewerFrame(viewerState.elapsedSec);
     const complete = isPlaybackComplete();
 
@@ -2717,7 +2763,7 @@
       const now = Date.now();
       const dt = Math.max(0, (now - viewerState.lastTickMs) / 1000);
       viewerState.lastTickMs = now;
-      if (activeSubTab !== "fight") return;
+      if (!isViewerTabV105(activeSubTab)) return;
       if (typeof document !== "undefined" && document.hidden) return;
       if (viewerState.mode === "REPLAY" && !viewerState.paused && viewerState.timeline.length) {
         viewerState.elapsedSec = Math.min(viewerState.durationSec, viewerState.elapsedSec + dt * viewerState.speed);
@@ -2747,8 +2793,22 @@
     }
 
     const accounts = {};
-    accounts[userId] = makeGymAccount(displayName, "LOCAL", "LOCAL");
-    accounts[userId].tickets = 10;
+    if (userInfo && userInfo.isAuthenticated === false) {
+      const guestAcc = gacha.createAccountState();
+      pvp.ensureAccountPvpFields(guestAcc);
+      guestAcc.gymName = displayName;
+      guestAcc.sponsor = { name: "동네 정육점 후원", baseWeekly: 70, type: "safe" };
+      guestAcc.roster = { LIGHT: [], HEAVY: [] };
+      guestAcc.bench = [];
+      guestAcc.pendingTray = [];
+      guestAcc.weeklyPullUsed = 0;
+      guestAcc.pityBlack = 0;
+      guestAcc.tickets = 10;
+      accounts[userId] = guestAcc;
+    } else {
+      accounts[userId] = makeGymAccount(displayName, "LOCAL", "LOCAL");
+      accounts[userId].tickets = 10;
+    }
     accounts["rival_tiger"] = makeGymAccount("호랑이 탑팀", "UNDERCARD", "LOCAL");
     accounts["rival_viper"] = makeGymAccount("바이퍼 MMA", "LOCAL", "UNDERCARD");
     accounts["rival_iron"]  = makeGymAccount("아이언 케이지", "UNDERCARD", "UNDERCARD");
@@ -2790,7 +2850,40 @@
     } catch (e) {}
   }
 
+  function runOneTimeGuestResetV106() {
+    const MARKER = "bnbc_mma_v106_guest_reset_done";
+    try {
+      if (localStorage.getItem(MARKER) === "1") return false;
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (
+          k === LOCAL_STORE_KEY ||
+          k === "bnbc_mma_v95_store_guest_preview" ||
+          k === "bnbc_mma_v95_store_guest" ||
+          k === "bnbc_mma_v95_cache_guest_preview" ||
+          k === "bnbc_mma_v93_cache_guest_preview" ||
+          k === "bnbc_mma_v98_pulls_guest_preview" ||
+          k === "bnbc_mma_v98_active_guest_preview" ||
+          k === "bnbc_mma_v98_history_guest_preview" ||
+          k === "bnbc_mma_v100_bblive_reg_guest_preview" ||
+          /^bnbc_bb_sparring_v103_guest/i.test(k) ||
+          /guest_preview/i.test(k)
+        ) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+      localStorage.setItem(MARKER, "1");
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function loadInitialStore() {
+    runOneTimeGuestResetV106();
     const userInfo = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
     const expectedUid = (userInfo && userInfo.userId) || "guest_preview";
     const ok = sanitizeOwnerKeyV104(expectedUid);
@@ -2837,8 +2930,8 @@
       me.checkedInThisWeek = true;
       saveWeeklyPullLedgerV98(me);
       persist(); render();
-      const top = res.pulled.some(f => f.grade === "BLACK") ? "★ BLACK(0.3%) 등장!!" :
-                  res.pulled.some(f => f.potentialTag === "BLACK_POTENTIAL") ? "★ 메인카드 [블랙급 잠재력] 등장!" :
+      const top = res.pulled.some(f => f.grade === "BLACK") ? "★ BLACK(0.2%) 등장!!" :
+                  res.pulled.some(f => f.potentialTag === "BLACK_POTENTIAL") ? "★ 메인카드 [블랙급 잠재력(1.0%)] 등장!" :
                   `${res.pulled.length}명 스카우트 완료!`;
       showToast(top);
     },
@@ -3091,10 +3184,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         showToast(sparStatus.reason || `${sparStatus.label} 도전이 현재 제한되어 있습니다.`);
         return;
       }
-      const { moves, gacha, combat, pvp } = getEngines();
+      const { moves, combat, pvp } = getEngines();
       const myF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
       if (!myF) { showToast("출전 선수를 먼저 영입하세요."); return; }
 
+      // v105: BB 스파링은 PIN 유저 전용 공식 PVP — AI 폴백 완전 차단
       const realOpps = listRealSparringOpponentsV103(myF.weightClass);
       let opp = null;
       if (sparringSelectedOppKeyV103 && sparringSelectedOppKeyV103 !== "AUTO") {
@@ -3103,15 +3197,14 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (!opp && realOpps.length > 0) {
         opp = realOpps[Math.floor(Math.random() * realOpps.length)];
       }
-      if (!opp && bridge && typeof bridge.pickRandomOpponent === "function") {
-        opp = bridge.pickRandomOpponent(myF.weightClass, store.currentUserId, gacha, moves);
-      }
       if (!opp) {
-        const aiF = gacha.generateFighter({ weightClass: myF.weightClass, gradeCode: "UNDERCARD", movesDb: moves, isAiSparring: true });
-        opp = { userId: "ai_sparring_npc", gymName: "AI 스파링", fighter: aiF, isAiSparring: true };
+        showToast("같은 체급에 매칭 가능한 PIN 유저가 없습니다. 평소 스파링(vs AI)을 이용해 주세요.");
+        return;
       }
 
-      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds: 3 }) : null;
+      const roundSec = 300;
+      const totalRounds = 3;
+      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec }) : null;
       const isWinA = simRes ? simRes.winner === "A" : true;
       const isFinish = simRes ? /KO|TKO|SUB/i.test(String(simRes.method || "")) : false;
       const perfLog = (simRes && simRes.fighters && simRes.fighters.A && simRes.fighters.A.statsLog) || (simRes && simRes.report && simRes.report.statsA) || (simRes && simRes.statsA) || {};
@@ -3136,15 +3229,19 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         myName: myF.name,
         oppName: opp.fighter.name,
         oppGym: opp.gymName,
-        isRealUser: !opp.isAiSparring,
+        isRealUser: true,
+        isCasual: false,
         method: (simRes && simRes.method) || "DEC",
         growth
       };
       persist();
       const mockMatch = {
         weightClass: myF.weightClass,
-        totalRounds: 3,
-        isAiSparring: opp.isAiSparring,
+        totalRounds,
+        roundSec,
+        durationSec: totalRounds * roundSec,
+        sparType: "official_pvp",
+        isAiSparring: false,
         sideA: { userId: store.currentUserId, gymName: getMe().gymName, fighter: myF },
         sideB: { userId: opp.userId, gymName: opp.gymName, fighter: opp.fighter },
         result: simRes || {
@@ -3152,13 +3249,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           winnerName: myF.name,
           method: "DEC",
           logs: [
-            `=== 랜덤 매칭: ${myF.name} vs ${opp.fighter.name} (${opp.isAiSparring ? "AI 스파링" : opp.gymName}) ===`,
+            `=== BB 스파링 (5분 × 3R): ${myF.name} vs ${opp.fighter.name} (${opp.gymName}) ===`,
             `1R: ${myF.flag || ""} ${myF.name} 선수가 활발한 스텝과 잽으로 거리를 장악합니다.`,
-            `1R: ${opp.fighter.flag || ""} ${opp.fighter.name} 선수가 로우킥으로 반격합니다.`,
             `2R: 강력한 테이크다운 시도 후 케이지 클린치 공방이 이어집니다.`,
-            `2R: 바디 킥 적중 후 펀치 콤비네이션 교환!`,
             `3R: 양 선수 모두 체력을 쏟아붓는 치열한 마지막 라운드!`,
-            `=== 경기 종료: 스파링 시뮬레이션 완료 ===`
+            `=== 경기 종료: BB 스파링 완료 ===`
           ]
         }
       };
@@ -3168,10 +3263,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       mockMatch.seed = hashStrV96(`${mockMatch.matchId}|${myF.name}|${opp.fighter.name}`);
       mockMatch.startedAtMs = Date.now();
       mockMatch.isOfficial = false;
+      activeSubTab = "bbsparring";
       lastBellKey = "";
       viewerState.match = mockMatch;
       viewerState.timeline = buildViewerTimeline(mockMatch);
-      viewerState.durationSec = 900;
+      viewerState.durationSec = totalRounds * roundSec;
       viewerState.mode = "REPLAY";
       viewerState.elapsedSec = 0;
       viewerState.speed = 1;
@@ -3185,7 +3281,93 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       render();
       ensureViewerLoop();
       startLogPlayback();
-      showToast(opp.isAiSparring ? `AI 스파링(${opp.fighter.flag} ${opp.fighter.name}) 매칭 완료!` : `${opp.gymName}(${opp.fighter.name}) 랜덤 매칭 완료!`);
+      showToast(`BB 스파링(5분 × 3R) · ${opp.gymName}(${opp.fighter.name}) 매칭 완료!`);
+    },
+
+    runCasualSparring() {
+      const casualStatus = getCasualSparringStatusUiV105();
+      if (!casualStatus.canChallenge) {
+        showToast(casualStatus.reason || "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다.");
+        return;
+      }
+      const { moves, gacha, combat } = getEngines();
+      const myF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
+      if (!myF) { showToast("출전 선수를 먼저 영입하세요."); return; }
+
+      const tier = casualSelectedAiTierV105 || "UNDERCARD";
+      const aiF = gacha.generateFighter({ weightClass: myF.weightClass, gradeCode: tier, movesDb: moves, isAiSparring: true });
+      const tierLabel = ((casualStatus.aiTiers || []).find(t => t.code === tier) || {}).label || tier;
+      const opp = { userId: "ai_sparring_npc", gymName: `AI · ${tierLabel}`, fighter: aiF, isAiSparring: true };
+
+      const roundSec = 180;
+      const totalRounds = 3;
+      const durationSec = totalRounds * roundSec; // 540초 (9분)
+      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec }) : null;
+      const isWinA = simRes ? simRes.winner === "A" : true;
+      const expGain = isWinA ? 14 : 6;
+      myF.sparringExp = (Number(myF.sparringExp) || 0) + expGain;
+      lastSparringGrowthV103 = {
+        label: "평소 스파링 (vs AI · 3분 × 3R)",
+        dateKey: casualStatus.dateKey,
+        used: 0,
+        dailyLimit: 0,
+        myName: myF.name,
+        oppName: opp.fighter.name,
+        oppGym: opp.gymName,
+        isRealUser: false,
+        isCasual: true,
+        method: (simRes && simRes.method) || "DEC",
+        growth: { expGain, totalExp: myF.sparringExp, coreDeltas: {}, extDeltas: {}, isWin: isWinA }
+      };
+      persist();
+      const mockMatch = {
+        weightClass: myF.weightClass,
+        totalRounds,
+        roundSec,
+        durationSec,
+        sparType: "casual_ai",
+        aiTier: tier,
+        isAiSparring: true,
+        sideA: { userId: store.currentUserId, gymName: getMe().gymName, fighter: myF },
+        sideB: { userId: opp.userId, gymName: opp.gymName, fighter: opp.fighter },
+        result: simRes || {
+          winner: "A",
+          winnerName: myF.name,
+          method: "DEC",
+          logs: [
+            `=== 평소 스파링 (3분 × 3R · vs AI): ${myF.name} vs ${opp.fighter.name} ===`,
+            `1R: ${myF.flag || ""} ${myF.name} 선수가 활발한 스텝과 잽으로 거리를 장악합니다.`,
+            `2R: ${opp.fighter.flag || ""} ${opp.fighter.name} 선수가 바디킥으로 반격합니다.`,
+            `3R: 3분 마지막 라운드 치열한 난타전이 이어집니다!`,
+            `=== 경기 종료: 평소 스파링 시뮬레이션 완료 ===`
+          ]
+        }
+      };
+
+      mockMatch.matchId = `CSPAR_${Date.now()}`;
+      mockMatch.mode = "casual_sparring";
+      mockMatch.seed = hashStrV96(`${mockMatch.matchId}|${myF.name}|${opp.fighter.name}`);
+      mockMatch.startedAtMs = Date.now();
+      mockMatch.isOfficial = false;
+      activeSubTab = "casualsparring";
+      lastBellKey = "";
+      viewerState.match = mockMatch;
+      viewerState.timeline = buildViewerTimeline(mockMatch);
+      viewerState.durationSec = durationSec;
+      viewerState.mode = "REPLAY";
+      viewerState.elapsedSec = 0;
+      viewerState.speed = 1;
+      viewerState.paused = false;
+      viewerState.revealed = false;
+      lastSpoilerRevealed = false;
+      renderedLogCount = -1;
+      playbackLogs = mockMatch.result.logs || [];
+      playbackIdx = 0;
+      saveActiveMatchStateV98(mockMatch, { isCompleted: false, lastSpeed: 1 });
+      render();
+      ensureViewerLoop();
+      startLogPlayback();
+      showToast(`평소 스파링(3분 × 3R) · AI ${opp.fighter.name} 매칭 완료!`);
     },
 
     learnMove(moveId, payMode, replaceMoveId) {
@@ -3477,6 +3659,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-hud-top">
           <div class="mma-row">
             <h1 class="mma-title"><span>${esc(me.gymName)}</span> · MMA MANAGER</h1>
+            <span class="mma-badge gold">${esc((window.BNBC_VERSION || "v107") + " · " + (window.BNBC_BUILD_DATE || "2026.12.29"))}</span>
             <span class="mma-badge purple">관장 유산 Lv.${me.legacyLevel} (+${me.legacyLevel * 5}%)</span>
             <span class="mma-badge ${me.alignment >= 20 ? "mint" : me.alignment <= -20 ? "red" : ""}">${alignText}</span>
           </div>
@@ -3489,7 +3672,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <div class="mma-kpi"><div class="k">시즌 / 주차 (KST)</div><div class="v c-blue">시즌 ${getKstScheduleV98().season} · ${getKstScheduleV98().weekNumber}주차</div></div>
           <div class="mma-kpi"><div class="k">체육관 잔고 (한도 ${gym.debtLimit}만)</div><div class="v ${me.cash < 0 ? "c-red" : "c-mint"}">${me.cash.toLocaleString()}만 원</div></div>
           <div class="mma-kpi"><div class="k">뽑기권 / 주간 한도</div><div class="v c-gold">${me.tickets}장 (${me.weeklyPullUsed}/${gacha.CONFIG.WEEKLY_PULL_LIMIT})</div></div>
-          <div class="mma-kpi"><div class="k">블랙 천장 (0.3% · 200회)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_BLACK_LIMIT}</div></div>
+          <div class="mma-kpi"><div class="k">메인카드 천장 (200회 확정)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">명예의 전당(HOF)</div><div class="v c-gold">${(me.hallOfFame || []).length} / ${gacha.CONFIG.HOF_MAX_SLOTS}명</div></div>
           <div class="mma-kpi"><div class="k">단련 교재</div><div class="v c-mint">${me.trainingManualExp || 0} EXP</div></div>
         </div>
@@ -3501,11 +3684,39 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   // === v103: BB SPARRING 일일 도전 제한(KST 기준, PIN 사용자별 localStorage 영구 저장) & 성장 결과 ===
   let lastSparringGrowthV103 = null;
   let sparringSelectedOppKeyV103 = "AUTO";
+  let casualSelectedAiTierV105 = "UNDERCARD";
+
+  function getCasualSparringStatusUiV105() {
+    const { pvp } = getEngines();
+    if (pvp && typeof pvp.getCasualSparringStatus === "function") return pvp.getCasualSparringStatus();
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const dow = kst.getUTCDay();
+    const isWed = dow === 3;
+    const dateKey = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
+    return {
+      canChallenge: !isWed,
+      isWednesday: isWed,
+      dateKey,
+      label: "평소 스파링",
+      subLabel: "일상 연습 · vs AI · 3분 × 3R (총 9분)",
+      roundSec: 180,
+      totalRounds: 3,
+      durationSec: 540,
+      aiTiers: [
+        { code: "STREET", label: "스트리트 (입문)" },
+        { code: "LOCAL", label: "로컬 (초급)" },
+        { code: "UNDERCARD", label: "언더카드 (중급)" },
+        { code: "MAINCARD", label: "메인카드 (상급)" },
+        { code: "TITLE", label: "타이틀급 (고수)" }
+      ],
+      reason: isWed ? "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다." : ""
+    };
+  }
 
   function getBbSparringCfgV103() {
     const { pvp } = getEngines();
     return (pvp && pvp.BB_SPARRING_CONFIG) || {
-      LABEL: "BB SPARRING",
+      LABEL: "BB 스파링",
       SUB_LABEL: "공식 스파링데이",
       OPEN_DAYS_KST: [5, 6, 0],
       DAILY_LIMIT: 3,
@@ -3685,9 +3896,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               <span class="mma-badge pers-${esc(resolvePersonalityV102(f).badgeCls)}" title="${esc(resolvePersonalityV102(f).desc)}">${esc(resolvePersonalityV102(f).name)}</span>
             </div>
           </div>
-          <div style="text-align:right; font-size:0.8rem;">
+          <div style="text-align:right; font-size:0.8rem; white-space:nowrap; flex-shrink:0;">
             <strong class="c-mint">ELO ${f.elo || 1000}</strong>
-            <div class="c-muted">${f.wins || 0}승 ${f.losses || 0}패 (PA ${f.pa})</div>
+            <div class="c-muted" style="white-space:nowrap;">${f.wins || 0}승 ${f.losses || 0}패 (PA ${f.pa})</div>
           </div>
         </div>
         <div class="c-muted" style="font-size:0.76rem;">
@@ -3805,7 +4016,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-card-head">
           <div>
             <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 16개국 인명 풀)</h2>
-            <div class="c-muted">확률 합계 100.0%: 스트리트 36.7% · 로컬 30.0% · 언더카드 21.0% · 메인카드 8.0%(중 4% 블랙잠재력) · 타이틀 4.0% · <strong>블랙 0.3%</strong>(200회 천장)</div>
+            <div class="c-muted">확률 합계 100.0%: 스트리트 47.8% · 로컬 40.0% · 언더카드 8.0% · 메인카드 3.0%(중 1.0% 블랙잠재력) · 타이틀 1.0% · <strong>블랙 0.2%</strong>(200회 메인카드 천장)</div>
           </div>
           <div class="mma-row">
             <button class="mma-btn ${gachaBannerWeight === "LIGHT" ? "primary" : ""}" data-act="bannerWc" data-wc="LIGHT">경량급 배너</button>
@@ -3814,7 +4025,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         </div>
         <div class="mma-grid-4" style="margin-bottom:12px;">
           <div class="mma-kpi"><div class="k">이번 주 잔여 한도</div><div class="v c-mint">${remQuota} / 20회</div></div>
-          <div class="mma-kpi"><div class="k">블랙 확정 천장 (0.3%)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_BLACK_LIMIT}</div></div>
+          <div class="mma-kpi"><div class="k">메인카드 천장</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">10회 메인카드+ 보장</div><div class="v c-gold">${me.pityMaincard} / 10</div></div>
           <div class="mma-kpi"><div class="k">보유 뽑기권 / 현금</div><div class="v">${me.tickets}장 / ${me.cash.toLocaleString()}만</div></div>
         </div>
@@ -4002,7 +4213,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const dtTxt = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
           const outCls = h.outcome === "WIN" ? "win" : (h.outcome === "LOSS" ? "loss" : "draw");
           const outLbl = h.outcome === "WIN" ? "승" : (h.outcome === "LOSS" ? "패" : "무");
-          const modeLbl = h.isTitle ? "BB 타이틀전" : (h.mode === "sparring" ? "스파링" : "파이트 나이트");
+          const modeLbl = h.isTitle ? "BB 타이틀전" : (h.mode === "casual_sparring" ? "평소 스파링 (3분×3R)" : (h.mode === "sparring" ? "BB 스파링 (5분×3R)" : "파이트 나이트"));
           return `<div class="mma-hist-row">
             <div><span class="${outCls}">[${outLbl}]</span> <strong>${esc(h.redFighterSnapshot.name)}</strong> vs <strong>${esc(h.blueFighterSnapshot.name)}</strong> <span class="mma-badge ${h.isTitle ? "gold" : ""}">${modeLbl}</span></div>
             <div class="mma-row"><span class="c-muted" style="font-size:0.74rem;">${esc(h.method)} · ${dtTxt}</span><button class="mma-btn sm" data-act="replayHist" data-hid="${esc(h.matchId)}">다시보기</button></div>
@@ -4079,10 +4290,74 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       </div>
 
       <div class="mma-oct-wrap">
-        <div class="mma-card-head" style="margin-bottom:8px;">
+        ${(() => {
+          const curMatch = viewerState.match;
+          const isCasualNow = Boolean(curMatch && (curMatch.mode === "casual_sparring" || curMatch.sparType === "casual_ai"));
+          const isBbSparNow = Boolean(curMatch && curMatch.mode === "sparring" && !isCasualNow);
+          const curRSec = getActiveRoundSecV105(curMatch);
+          const curTR = getActiveTotalRoundsV105(curMatch);
+          const curDurMin = Math.round((curRSec * curTR) / 60);
+          const curInitClock = "00:00 / " + fmtMMSS(Math.max(30, curRSec - 10));
+          const headerTitle = isCasualNow
+            ? `평소 스파링 · vs AI · 3분 × ${curTR}R (총 ${curDurMin}분)`
+            : (isBbSparNow ? `BB 스파링 · PIN 유저 전용 · 5분 × ${curTR}R (총 ${curDurMin}분)` : "BB LIVE · 매주 수 20:00 KST (실시간 15분)");
+          const headerBadge = isCasualNow
+            ? "평소 스파링"
+            : (isBbSparNow ? "BB 스파링" : (sched.isLiveNow && viewerState.mode === "LIVE" ? "● BB LIVE" : "2D 옥타곤 뷰어"));
+          const headerBadgeCls = isCasualNow ? "mint" : (isBbSparNow ? "gold" : (sched.isLiveNow && viewerState.mode === "LIVE" ? "live" : "mint"));
+          const sp = getBbSparringStatusUiV103();
+          const cs = getCasualSparringStatusUiV105();
+          const selF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
+          const oppPool = selF ? listRealSparringOpponentsV103(selF.weightClass) : [];
+          const showBbCard = activeSubTab !== "casualsparring";
+          const showCasualCard = activeSubTab !== "bbsparring";
+          const growthHtml = lastSparringGrowthV103 ? (() => {
+            const lg = lastSparringGrowthV103;
+            const g = lg.growth || {};
+            const coreTxt = Object.entries(g.coreDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
+            const extTxt = Object.entries(g.extDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
+            const cntTxt = lg.isCasual ? "일상 연습 (공식 횟수 미차감)" : `오늘 도전 ${lg.used}/${lg.dailyLimit}`;
+            return `<div class="mma-spar-result-v103">
+              <div class="hd"><strong>${esc(lg.label)} 결과</strong> · ${esc(lg.myName)} vs ${esc(lg.oppName)} (${esc(lg.oppGym)}) · <span class="${g.isWin ? "c-mint" : "c-gold"}">${g.isWin ? "승리" : "패배"} (${esc(lg.method)})</span></div>
+              <div class="exp">획득 경험치: <strong class="c-gold">+${g.expGain || 0} EXP</strong> (누적 ${g.totalExp || 0} EXP) · ${cntTxt}</div>
+              ${(coreTxt || extTxt) ? `<div class="deltas">${coreTxt} ${extTxt}</div>` : ""}
+            </div>`;
+          })() : "";
+          const bbCardHtml = `<div class="mma-spar-card-v105 official ${sp.canChallenge ? "open" : (sp.isWednesday ? "wed" : "closed")}">
+            <div class="hd-row">
+              <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWednesday ? "red" : "gold")}">${sp.canChallenge ? "● OPEN" : (sp.isWednesday ? "BB LIVE DAY" : "금·토·일 오픈")}</span>
+              <strong>BB 스파링</strong>
+              <span class="mma-spar-pill-v105 gold">PIN 유저 전용 · 금·토·일 · 하루 3회 · 5분 × 3R</span>
+            </div>
+            <div class="sub">실제 PIN 유저 보유 로스터끼리만 매칭 (AI 혼합 차단) · 오늘 잔여 <strong>${sp.remaining}/${sp.dailyLimit}회</strong> (${esc(sp.dateKey)} KST)</div>
+            <div class="act-row">
+              ${oppPool.length ? `<select data-act="selectSparOpp" class="mma-spar-sel">
+                <option value="AUTO" ${sparringSelectedOppKeyV103 === "AUTO" ? "selected" : ""}>자동 매칭 (PIN 유저 ${oppPool.length}명)</option>
+                ${oppPool.map(o => `<option value="${esc(o.key)}" ${sparringSelectedOppKeyV103 === o.key ? "selected" : ""}>${esc(o.gymName)} · ${esc(o.fighter.name)}</option>`).join("")}
+              </select>` : `<span class="c-muted" style="font-size:0.74rem;">같은 체급 PIN 유저 없음</span>`}
+              <button class="mma-btn sm ${sp.canChallenge && oppPool.length ? "gold" : ""}" data-act="randomSparring" ${sp.canChallenge && oppPool.length ? "" : "disabled"}>BB 스파링 도전 (${sp.remaining}/${sp.dailyLimit})</button>
+            </div>
+            ${!sp.canChallenge ? `<div class="msg">${esc(sp.reason)}</div>` : ""}
+          </div>`;
+          const casualCardHtml = `<div class="mma-spar-card-v105 casual ${cs.canChallenge ? "open" : "locked"}">
+            <div class="hd-row">
+              <span class="mma-badge ${cs.canChallenge ? "mint" : "red"}">${cs.canChallenge ? "● 상시 연습" : "수요일 잠금"}</span>
+              <strong>평소 스파링</strong>
+              <span class="mma-spar-pill-v105 mint">vs AI · 3분 × 3R (총 9분)</span>
+            </div>
+            <div class="sub">체급별 AI 스파링 상대와 3분 3라운드(총 9분) 실전 연습 · 수요일 BB LIVE 진행일은 잠금</div>
+            <div class="act-row">
+              <select data-act="selectCasualAiTier" class="mma-spar-sel" ${cs.canChallenge ? "" : "disabled"}>
+                ${(cs.aiTiers || []).map(t => `<option value="${esc(t.code)}" ${casualSelectedAiTierV105 === t.code ? "selected" : ""}>AI 등급: ${esc(t.label)}</option>`).join("")}
+              </select>
+              <button class="mma-btn sm ${cs.canChallenge ? "primary" : ""}" data-act="casualSparring" ${cs.canChallenge ? "" : "disabled"}>평소 스파링 시작 (3분×3R)</button>
+            </div>
+            ${!cs.canChallenge ? `<div class="msg">${esc(cs.reason)}</div>` : ""}
+          </div>`;
+          return `<div class="mma-card-head" style="margin-bottom:8px;">
           <div class="mma-row">
-            <span class="mma-badge ${sched.isLiveNow && viewerState.mode === "LIVE" ? "live" : "mint"}">${sched.isLiveNow && viewerState.mode === "LIVE" ? "● BB LIVE" : "2D 옥타곤 뷰어"}</span>
-            <strong>BB LIVE · 매주 수 20:00 KST (실시간 15분)</strong>
+            <span class="mma-badge ${headerBadgeCls}">${headerBadge}</span>
+            <strong>${esc(headerTitle)}</strong>
           </div>
           <div class="mma-row">
             <button class="mma-btn sm ${soundEnabled ? "sound-on" : ""}" data-act="toggleSound">${soundEnabled ? "🔔 소리 ON" : "🔕 무음"}</button>
@@ -4090,43 +4365,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 5 ? "primary" : ""}" data-act="viewerSpeed" data-spd="5">5x</button>
             <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 15 ? "primary" : ""}" data-act="viewerSpeed" data-spd="15">15x</button>
             <button class="mma-btn sm" data-act="viewerPause">${viewerState.paused ? "재생" : "정지"}</button>
-            <button class="mma-btn sm gold" data-act="randomSparring" ${getBbSparringStatusUiV103().canChallenge ? "" : "disabled"}>${esc(getBbSparringCfgV103().LABEL)} 매칭</button>
           </div>
         </div>
-        ${(() => {
-          const sp = getBbSparringStatusUiV103();
-          const selF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
-          const oppPool = selF ? listRealSparringOpponentsV103(selF.weightClass) : [];
-          const growthHtml = lastSparringGrowthV103 ? (() => {
-            const lg = lastSparringGrowthV103;
-            const g = lg.growth || {};
-            const coreTxt = Object.entries(g.coreDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
-            const extTxt = Object.entries(g.extDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
-            return `<div class="mma-spar-result-v103">
-              <div class="hd"><strong>${esc(lg.label)} 성장 결과</strong> · ${esc(lg.myName)} vs ${esc(lg.oppName)} (${esc(lg.oppGym)}) · <span class="${g.isWin ? "c-mint" : "c-gold"}">${g.isWin ? "승리" : "패배"} (${esc(lg.method)})</span></div>
-              <div class="exp">획득 경험치: <strong class="c-gold">+${g.expGain || 0} EXP</strong> (누적 ${g.totalExp || 0} EXP) · 오늘 도전 ${lg.used}/${lg.dailyLimit}</div>
-              <div class="deltas">${coreTxt} ${extTxt}</div>
-            </div>`;
-          })() : "";
-          return `<div class="mma-spar-banner-v103 ${sp.canChallenge ? "open" : (sp.isWednesday ? "wed" : "closed")}">
-            <div class="row">
-              <div>
-                <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWednesday ? "red" : "gold")}">${sp.canChallenge ? "● OPEN" : (sp.isWednesday ? "BB LIVE DAY" : "금·토·일 오픈")}</span>
-                <strong>${esc(sp.label)} · ${esc(sp.subLabel || "공식 스파링데이")}</strong>
-                <span class="c-muted" style="font-size:0.75rem; margin-left:6px;">오늘 잔여 <strong>${sp.remaining}/${sp.dailyLimit}회</strong> (실제 유저 로스터 매칭 · ${esc(sp.dateKey)} KST)</span>
-              </div>
-              <div class="mma-row">
-                ${oppPool.length ? `<select data-act="selectSparOpp" class="mma-spar-sel">
-                  <option value="AUTO" ${sparringSelectedOppKeyV103 === "AUTO" ? "selected" : ""}>자동 매칭 (실제 유저 ${oppPool.length}명)</option>
-                  ${oppPool.map(o => `<option value="${esc(o.key)}" ${sparringSelectedOppKeyV103 === o.key ? "selected" : ""}>${esc(o.gymName)} · ${esc(o.fighter.name)}</option>`).join("")}
-                </select>` : ""}
-                <button class="mma-btn sm ${sp.canChallenge ? "gold" : ""}" data-act="randomSparring" ${sp.canChallenge ? "" : "disabled"}>${esc(sp.label)} 도전 (${sp.remaining}/${sp.dailyLimit})</button>
-              </div>
-            </div>
-            ${!sp.canChallenge ? `<div class="msg">${esc(sp.reason)}</div>` : ""}
-            ${growthHtml}
-          </div>`;
-        })()}
+        <div class="mma-spar-grid-v105 ${(showBbCard && showCasualCard) ? "both" : "single"}">
+          ${showBbCard ? bbCardHtml : ""}
+          ${showCasualCard ? casualCardHtml : ""}
+        </div>
+        ${growthHtml}
         <div class="mma-oct-hud" style="margin-top:8px;">
           <div class="mma-oct-side red-corner">
             <div class="mma-oct-name"><span class="mma-corner-chip red">RED</span> ${esc(sideAName)}</div>
@@ -4134,8 +4379,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="mma-oct-bar st"><i id="mma-st-a" style="width:100%;"></i></div>
           </div>
           <div class="mma-oct-clock">
-            <div class="r" id="mma-oct-round">${sched.isLiveNow ? "● LIVE · R1" : "미리보기 · R1"}</div>
-            <div class="t" id="mma-oct-clock-txt">00:00 / 04:50</div>
+            <div class="r" id="mma-oct-round">${sched.isLiveNow && !isCasualNow && !isBbSparNow ? "● LIVE · R1" : "미리보기 · R1"}</div>
+            <div class="t" id="mma-oct-clock-txt">${curInitClock}</div>`;
+        })()}
             <div class="p" id="mma-oct-pos">스탠딩 거리전</div>
           </div>
           <div class="mma-oct-side right blue-corner">
@@ -4219,7 +4465,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-grid-2">
         <div>
           <div class="mma-card">
-            <div class="mma-card-head"><h3><i class="mma-live-dot"></i>실시간 문자 중계 (15분 · 1,200자+)</h3><span class="mma-badge mint">실시간 동기화</span></div>
+            <div class="mma-card-head"><h3><i class="mma-live-dot"></i>실시간 문자 중계 (${Math.round(getActiveDurationSecV105(viewerState.match) / 60)}분 · ${Math.round(getActiveRoundSecV105(viewerState.match) / 60)}분 × ${getActiveTotalRoundsV105(viewerState.match)}R)</h3><span class="mma-badge mint">실시간 동기화</span></div>
             <div class="mma-log-meta" id="mma-log-meta">재생 대기 중</div>
             <div class="mma-logbox" id="mma-live-log">${existingLogs}</div>
           </div>
@@ -4245,17 +4491,125 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       </div>`;
   }
 
+  function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
+    const { pvp } = getEngines();
+    const champLight = store.league && store.league.divisions && store.league.divisions.LIGHT && store.league.divisions.LIGHT.champion ? store.league.divisions.LIGHT.champion.fighterId : null;
+    const champHeavy = store.league && store.league.divisions && store.league.divisions.HEAVY && store.league.divisions.HEAVY.champion ? store.league.divisions.HEAVY.champion.fighterId : null;
+    const mergedAccounts = {};
+    if (store.accounts && typeof store.accounts === "object") {
+      Object.entries(store.accounts).forEach(([uid, acc]) => { mergedAccounts[uid] = acc; });
+    }
+    if (bridge && typeof bridge.getHubAccounts === "function") {
+      const hubAccs = bridge.getHubAccounts() || {};
+      Object.entries(hubAccs).forEach(([uid, acc]) => { if (acc) mergedAccounts[uid] = acc; });
+    }
+    const rows = [];
+    const seen = new Set();
+    Object.entries(mergedAccounts).forEach(([uid, acc]) => {
+      if (!acc || acc.status === "DORMANT" || !acc.roster) return;
+      if (uid === "ai_sparring_npc" || uid === "AI_ROOKIE" || uid === "NPC") return;
+      const ownerNick = acc.nickname || acc.gymName || uid;
+      const wcs = filterWc === "ALL" ? ["LIGHT", "HEAVY"] : [filterWc];
+      wcs.forEach(wc => {
+        const list = acc.roster[wc] || [];
+        list.forEach(f => {
+          if (!f || f.isRetired || f.isAiSparring) return;
+          const uniq = `${uid}::${f.id}`;
+          if (seen.has(uniq)) return;
+          seen.add(uniq);
+          if (pvp && typeof pvp.ensureFighterPvpFields === "function") pvp.ensureFighterPvpFields(f);
+          const wins = Number(f.wins || 0);
+          const losses = Number(f.losses || 0);
+          const draws = Number(f.draws || 0);
+          const streak = Number(f.winStreak || f.streak || 0);
+          const koWins = Number(f.koWins || f.ko || 0);
+          const subWins = Number(f.subWins || f.sub || 0);
+          const finishes = Number(f.finishes != null ? f.finishes : (koWins + subWins));
+          const elo = Number(f.elo || (pvp && pvp.PVP_CONFIG ? pvp.PVP_CONFIG.INITIAL_ELO : 1000));
+          const isChampion = (wc === "LIGHT" && f.id === champLight) || (wc === "HEAVY" && f.id === champHeavy);
+          const titleCount = Number(f.titleDefenses || f.titles || (isChampion ? 1 : 0));
+          const score = (isChampion ? 1000 : 0) + elo + wins * 28 - losses * 12 + streak * 35 + finishes * 25;
+          rows.push({
+            userId: uid,
+            ownerNick,
+            gymName: acc.gymName || ownerNick,
+            fighterId: f.id,
+            name: f.name || "무명",
+            flag: f.flag || "",
+            wc,
+            wcLabel: wc === "HEAVY" ? "중량급" : "경량급",
+            grade: f.effectiveGrade || f.grade || "LOCAL",
+            wins, losses, draws, streak, finishes, elo,
+            isChampion, titleCount,
+            suspensionWeeks: Number(f.suspensionWeeks || 0),
+            score
+          });
+        });
+      });
+    });
+    rows.sort((a, b) => (b.score - a.score) || (b.isChampion ? 1 : 0) - (a.isChampion ? 1 : 0) || (b.elo - a.elo) || (b.wins - a.wins));
+    return rows.map((r, i) => Object.assign(r, { rank: i + 1 }));
+  }
+
   function renderLeagueTab() {
     const { pvp } = getEngines();
+    const unifiedAll = computeUnifiedPinFighterRankingsV105(unifiedRankFilterV105);
+    const totalPinFighters = unifiedAll.length;
+    const shownUnified = unifiedRankExpandedV105 ? unifiedAll : unifiedAll.slice(0, 10);
+    const hiddenCount = Math.max(0, totalPinFighters - 10);
     const lightRanks = pvp.computeWeightClassRankings(store.accounts, store.league, "LIGHT");
     const heavyRanks = pvp.computeWeightClassRankings(store.accounts, store.league, "HEAVY");
     const gymRanks = pvp.computeGymRankings(store.accounts, store.league);
     const myGrudges = (store.league.grudges || []).filter(g => g.fromUserId === store.currentUserId && g.status === "ISSUED");
     const incomingGrudges = (store.league.grudges || []).filter(g => g.targetUserId === store.currentUserId && g.status === "DECLARED");
 
+    const unifiedRankCard = `<div class="mma-card mma-unified-rank-v105">
+        <div class="mma-card-head">
+          <div>
+            <h3>PIN 유저 파이터 통합 랭킹 (Top 10 + 더 보기)</h3>
+            <div class="c-muted" style="font-size:0.74rem; margin-top:2px;">전체 PIN 유저 보유 선수 ${totalPinFighters}명 대상 · 챔피언·ELO·승패·연승·피니쉬 종합 산정</div>
+          </div>
+          <div class="mma-rank-filters-v105">
+            <button class="mma-btn sm ${unifiedRankFilterV105 === "ALL" ? "primary" : ""}" data-act="rankFilter" data-wc="ALL">전체</button>
+            <button class="mma-btn sm ${unifiedRankFilterV105 === "LIGHT" ? "primary" : ""}" data-act="rankFilter" data-wc="LIGHT">경량급</button>
+            <button class="mma-btn sm ${unifiedRankFilterV105 === "HEAVY" ? "primary" : ""}" data-act="rankFilter" data-wc="HEAVY">중량급</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="mma-table">
+            <thead>
+              <tr>
+                <th>순위</th>
+                <th>파이터 (국적 · 체급 · 등급)</th>
+                <th>소속 관장 (PIN)</th>
+                <th class="num">전적 · 연승 · 피니쉬</th>
+                <th class="num">레이팅</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${shownUnified.length ? shownUnified.map(r => `<tr class="${r.isChampion ? "is-champ-row" : ""}">
+                <td>${r.rank <= 3 ? `<span class="mma-badge ${r.rank === 1 ? "gold" : "mint"}">#${r.rank}</span>` : `<strong>#${r.rank}</strong>`}</td>
+                <td>
+                  <strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong>
+                  <span class="mma-badge" style="margin-left:4px;">${esc(r.wcLabel)}</span>
+                  <span class="mma-badge" style="margin-left:2px;">${esc(r.grade)}</span>
+                  ${r.isChampion ? `<span class="mma-badge gold" style="margin-left:2px;">👑 챔피언</span>` : ""}
+                  ${r.suspensionWeeks > 0 ? `<span class="mma-badge red" style="margin-left:2px;">결장 ${r.suspensionWeeks}주</span>` : ""}
+                </td>
+                <td class="c-muted">${esc(r.ownerNick)}</td>
+                <td class="num">${r.wins}승 ${r.losses}패${r.draws ? ` ${r.draws}무` : ""} · ${r.streak > 0 ? `${r.streak}연승` : "0연승"} · 피니쉬 ${r.finishes}</td>
+                <td class="num c-mint"><strong>${r.elo}</strong></td>
+              </tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">표시할 PIN 유저 선수가 없습니다.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        ${hiddenCount > 0 ? `<div class="mma-rank-expand-v105"><button class="mma-btn sm ${unifiedRankExpandedV105 ? "" : "gold"}" data-act="toggleRankExpand">${unifiedRankExpandedV105 ? "상위 10위만 보기 (접기)" : `더 보기 (11위~${totalPinFighters}위 · +${hiddenCount}명)`}</button></div>` : ""}
+      </div>`;
+
     const rankTable = (title, rows) => `<div class="mma-card"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num">전적</th><th class="num">ELO</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td><strong>${esc(r.name)}</strong> ${r.suspensionWeeks > 0 ? `<span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}</td><td class="c-muted">${esc(r.gymName)}</td><td class="num">${r.wins}승 ${r.losses}패</td><td class="num c-mint"><strong>${r.elo}</strong></td></tr>`).join("")}</tbody></table></div>`;
 
     return `
+      ${unifiedRankCard}
       <div class="mma-card">
         <div class="mma-card-head"><h3>도장 복수전 (수락 시 파이트머니 1.5배 + 승자 뽑기권 +1장)</h3></div>
         ${myGrudges.length ? myGrudges.map(g => `<div class="mma-move-item"><div><strong>${esc((store.accounts[g.targetUserId] || {}).gymName || g.targetUserId)}</strong> 대상 복수권 보유 (유효 ${g.expiresWeek}주차까지)</div><div class="mma-row"><button class="mma-btn primary sm" data-act="declareGrudge" data-gid="${g.id}" data-wc="LIGHT">경량급 복수전 선포</button><button class="mma-btn gold sm" data-act="declareGrudge" data-gid="${g.id}" data-wc="HEAVY">중량급 복수전 선포</button></div></div>`).join("") : `<div class="c-muted">보유 중인 복수권이 없습니다.</div>`}
@@ -4327,7 +4681,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <span class="mma-badge gold">7일마다 선수당 뽑기권 +5장 (중복 수령 방지)</span>
         </div>
         <div class="mma-banner info" style="margin-bottom:12px;">
-          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 블랙 등급 기본 확률 <strong>0.3%</strong> (200회 천장)</span>
+          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 블랙 등급 기본 확률 <strong>0.2%</strong> · <strong>메인카드 천장 200회</strong></span>
         </div>
         ${hofCards}
       </div>
@@ -4344,7 +4698,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       activeSubTab === "roster" ? renderRosterTab() :
       activeSubTab === "gacha" ? renderGachaTab() :
       activeSubTab === "skills" ? renderSkillsTab() :
-      activeSubTab === "fight" ? renderFightTab() :
+      isViewerTabV105(activeSubTab) ? renderFightTab() :
       activeSubTab === "league" ? renderLeagueTab() :
       activeSubTab === "hof" ? renderHofTab() :
       renderFinanceTab();
@@ -4421,9 +4775,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     `;
   }
 
-containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">2. 뽑기 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소(150)</button><button class="mma-nav-btn ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight">4. 2D 라이브 & 매치</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">5. 랭킹 & 복수전</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">6. 시설 & 장부</button><button class="mma-nav-btn ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">7. 명예의 전당 (${(me.hallOfFame || []).length})</button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
+containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring">4. BB 스파링</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">5. 평소 스파링</button><button class="mma-nav-btn ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight">6. BB LIVE</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">9. 명예의 전당 (${(me.hallOfFame || []).length})</button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
 
-    if (activeSubTab === "fight") updateViewerDom();
+    if (isViewerTabV105(activeSubTab)) updateViewerDom();
   }
 
   function bindEvents() {
@@ -4457,6 +4811,9 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
       else if (act === "claimHof") actions.claimHofTicket(btn.dataset.hid);
       else if (act === "release") actions.releaseFighter(btn.dataset.id);
       else if (act === "randomSparring") actions.runRandomSparring();
+      else if (act === "casualSparring") actions.runCasualSparring();
+      else if (act === "rankFilter") { unifiedRankFilterV105 = btn.dataset.wc || "ALL"; unifiedRankExpandedV105 = false; render(); }
+      else if (act === "toggleRankExpand") { unifiedRankExpandedV105 = !unifiedRankExpandedV105; render(); }
       else if (act === "viewerSpeed") {
         viewerState.mode = "REPLAY";
         viewerState.speed = Number(btn.dataset.spd) || 1;
@@ -4495,7 +4852,7 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
           lastBellKey = "";
           viewerState.match = m;
           viewerState.timeline = buildViewerTimeline(m);
-          viewerState.durationSec = 900;
+          viewerState.durationSec = getActiveDurationSecV105(m);
           viewerState.mode = "REPLAY";
           viewerState.speed = 5;
           viewerState.elapsedSec = 0;
@@ -4524,7 +4881,9 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
       else if (el.dataset.tacticField) {
         const f = findMyFighter(store.uiWeekly.selectedFighterId);
         if (f) { f.tactic = f.tactic || {}; f.tactic[el.dataset.tacticField] = el.value; persist(); }
-      } else if (el.id === "mma-lab-fighter") { skillLabFighterId = el.value; render(); }
+      } else if (el.dataset && el.dataset.act === "selectSparOpp") { sparringSelectedOppKeyV103 = el.value; }
+      else if (el.dataset && el.dataset.act === "selectCasualAiTier") { casualSelectedAiTierV105 = el.value; }
+      else if (el.id === "mma-lab-fighter") { skillLabFighterId = el.value; render(); }
     });
 
     containerEl.addEventListener("input", e => {

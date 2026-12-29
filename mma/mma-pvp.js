@@ -1025,6 +1025,49 @@
           acc.consecutiveLosses = (acc.consecutiveLosses || 0) + 1;
         }
 
+        // v106: W-L 기록 시 개인 누적 통계(careerStats)도 반드시 1:1 동기화 (중복 방지)
+        if (!f.careerStats || typeof f.careerStats !== "object") {
+          f.careerStats = {
+            fights: 0, wins: 0, losses: 0, draws: 0,
+            koWins: 0, subWins: 0, decWins: 0,
+            sigLanded: 0, sigAtt: 0, totalLanded: 0, totalAtt: 0,
+            head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0,
+            ctrlSec: 0, subAtt: 0, kd: 0,
+            trashCount: 0, respectCount: 0, cornerCount: 0,
+            recent: [], processedMatchIds: []
+          };
+        }
+        const csRef = f.careerStats;
+        if (!Array.isArray(csRef.processedMatchIds)) csRef.processedMatchIds = [];
+        const matchKey = match.matchId || `PVP_${match.weekKey || ""}_${f.id || ""}_${f.wins || 0}_${f.losses || 0}`;
+        if (!csRef.processedMatchIds.includes(matchKey)) {
+          csRef.fights = (Number(csRef.fights) || 0) + 1;
+          const mMethod = String(res.method || "DEC").toUpperCase();
+          if (isWin) {
+            csRef.wins = (Number(csRef.wins) || 0) + 1;
+            if (/KO|TKO/.test(mMethod)) csRef.koWins = (Number(csRef.koWins) || 0) + 1;
+            else if (/SUB/.test(mMethod)) csRef.subWins = (Number(csRef.subWins) || 0) + 1;
+            else csRef.decWins = (Number(csRef.decWins) || 0) + 1;
+          } else if (isLoss) {
+            csRef.losses = (Number(csRef.losses) || 0) + 1;
+          } else {
+            csRef.draws = (Number(csRef.draws) || 0) + 1;
+          }
+          if (!Array.isArray(csRef.recent)) csRef.recent = [];
+          csRef.recent.unshift({
+            matchId: matchKey,
+            date: new Date().toISOString().slice(0, 10),
+            oppName: (match.sideA && match.sideB && ((match.sideA.fighter && match.sideA.fighter.id === f.id) ? (match.sideB.fighter && match.sideB.fighter.name) : (match.sideA.fighter && match.sideA.fighter.name))) || "상대",
+            mode: match.isAiSparring ? "스파링" : (match.isTitle ? "타이틀" : "BB LIVE"),
+            outcome: isWin ? "WIN" : (isLoss ? "LOSS" : "DRAW"),
+            method: mMethod,
+            sig: "0/0", td: "0/0", ctrlSec: 0, kd: 0
+          });
+          if (csRef.recent.length > 8) csRef.recent.length = 8;
+          csRef.processedMatchIds.push(matchKey);
+          if (csRef.processedMatchIds.length > 200) csRef.processedMatchIds.splice(0, csRef.processedMatchIds.length - 200);
+        }
+
         if (match.isTitle && isLoss) f.titleLossCooldown = 1;
 
         f.koLosses = rep.koLossesAfter;
@@ -1403,15 +1446,59 @@
 
   // v103: 금·토·일 공식 스파링데이 PVP 단일 설정 상수 (이름/요일/제한 변경 용이)
   const BB_SPARRING_CONFIG = {
-    LABEL: "BB SPARRING",
-    SUB_LABEL: "공식 스파링데이",
+    LABEL: "BB 스파링",
+    SUB_LABEL: "PIN 유저 전용 · 공식 PVP · 5분 × 3R",
     OPEN_DAYS_KST: [5, 6, 0], // 5=금, 6=토, 0=일 (KST 기준)
     DAILY_LIMIT: 3,
+    ROUND_SEC: 300,
+    TOTAL_ROUNDS: 3,
+    DURATION_SEC: 900,
+    PIN_ONLY: true,
     EXP_WIN: 32,
     EXP_LOSS: 14,
     MAX_STAT_CAP: 99,
     STORAGE_PREFIX: "bnbc_bb_sparring_v103_"
   };
+
+  const CASUAL_SPARRING_CONFIG = {
+    LABEL: "평소 스파링",
+    SUB_LABEL: "일상 연습 · vs AI · 3분 × 3R (총 9분)",
+    ROUND_SEC: 180,
+    TOTAL_ROUNDS: 3,
+    DURATION_SEC: 540,
+    LOCK_WEDNESDAY: true,
+    EXP_WIN: 14,
+    EXP_LOSS: 6,
+    AI_TIERS: [
+      { code: "STREET", label: "스트리트 (입문)" },
+      { code: "LOCAL", label: "로컬 (초급)" },
+      { code: "UNDERCARD", label: "언더카드 (중급)" },
+      { code: "MAINCARD", label: "메인카드 (상급)" },
+      { code: "TITLE", label: "타이틀급 (고수)" }
+    ]
+  };
+
+  function getCasualSparringStatus(nowMs = Date.now()) {
+    const dateKey = getKstDateKey(nowMs);
+    const dow = getKstDayOfWeek(nowMs);
+    const isWednesday = dow === 3;
+    const canChallenge = !isWednesday;
+    return {
+      canChallenge,
+      isWednesday,
+      dayOfWeek: dow,
+      dateKey,
+      label: CASUAL_SPARRING_CONFIG.LABEL,
+      subLabel: CASUAL_SPARRING_CONFIG.SUB_LABEL,
+      roundSec: CASUAL_SPARRING_CONFIG.ROUND_SEC,
+      totalRounds: CASUAL_SPARRING_CONFIG.TOTAL_ROUNDS,
+      durationSec: CASUAL_SPARRING_CONFIG.DURATION_SEC,
+      aiTiers: CASUAL_SPARRING_CONFIG.AI_TIERS,
+      reason: isWednesday
+        ? "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다."
+        : ""
+    };
+  }
 
   function getKstDateKey(nowMs = Date.now()) {
     const KST_OFFSET = 9 * 60 * 60 * 1000;
@@ -1558,7 +1645,7 @@
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
     computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
     findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
-    BB_SPARRING_CONFIG, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, computeBbSparringGrowth,
+    BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, computeBbSparringGrowth,
     validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,
     buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy, getKstSeasonSchedule
   };

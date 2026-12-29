@@ -5,8 +5,8 @@
  * [밸런스 요약 (v95)]
  * - 주간 뽑기 한도: 20회 / 주 (10+1 일괄 뽑기 시 한도 10 차감, 11명 획득)
  * - 등급 확률 (합계 정확히 100.0%):
- *     STREET 36.7% | LOCAL 30.0% | UNDERCARD 21.0% | MAINCARD 8.0% | TITLE 4.0% | BLACK 0.3%
- *     -> 블랙 기본 확률 0.3% (단순 기댓값 약 333회 뽑기) + 하드 천장 200회
+ *     STREET 47.8% | LOCAL 40.0% | UNDERCARD 8.0% | MAINCARD 3.0%(중 1.0% 블랙잠재력) | TITLE 1.0% | BLACK 0.2%
+ *     -> 블랙 기본 확률 0.2% (단순 기댓값 약 500회 뽑기) · 200회 천장: 메인카드 1장 100% 확정 지급 (블랙 천장 폐지)
  * - 티켓 수급 vs 소비 비교:
  *     * BNBC 승부예측 1위: +10장 / 2위: +5장 (대회 마감 기준)
  *     * BNBC 주간 격투퀴즈 1위: +5장 / 주
@@ -38,9 +38,9 @@
     WEEKLY_PULL_LIMIT: 20,
     CASH_COST_SINGLE: 800,
     CASH_COST_TEN_PLUS_ONE: 8000,
-    PITY_BLACK_LIMIT: 200,
+    PITY_MAINCARD_200_LIMIT: 200,
     PITY_MAINCARD_LIMIT: 10,
-    MAINCARD_BLACK_POTENTIAL_RATE: 0.04,
+    MAINCARD_BLACK_POTENTIAL_RATE: 0.01,
     AWAKENING_TRAINING_REQ: 60,
     AWAKENING_PA_MIN: 92,
     ROSTER_PER_WEIGHT: 2,
@@ -81,14 +81,14 @@
 
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
 
-  // 합계: 0.367 + 0.300 + 0.210 + 0.080 + 0.040 + 0.003 = 1.000 (100.0%)
+  // 합계: 0.478 + 0.400 + 0.080 + 0.030 + 0.010 + 0.002 = 1.000 (100.0%)
   const GRADES = {
-    STREET:    { code: "STREET",    name: "스트리트", color: "#8b9bb4", rate: 0.367, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
-    LOCAL:     { code: "LOCAL",     name: "로컬",     color: "#cd7f32", rate: 0.300, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
-    UNDERCARD: { code: "UNDERCARD", name: "언더카드", color: "#c0cbd8", rate: 0.210, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
-    MAINCARD:  { code: "MAINCARD",  name: "메인카드", color: "#f5b942", rate: 0.080, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
-    TITLE:     { code: "TITLE",     name: "타이틀급", color: "#b388ff", rate: 0.040, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
-    BLACK:     { code: "BLACK",     name: "블랙",     color: "#2ee5b5", rate: 0.003, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
+    STREET:    { code: "STREET",    name: "스트리트", color: "#8b9bb4", rate: 0.478, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
+    LOCAL:     { code: "LOCAL",     name: "로컬",     color: "#cd7f32", rate: 0.400, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
+    UNDERCARD: { code: "UNDERCARD", name: "언더카드", color: "#c0cbd8", rate: 0.080, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
+    MAINCARD:  { code: "MAINCARD",  name: "메인카드", color: "#f5b942", rate: 0.030, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
+    TITLE:     { code: "TITLE",     name: "타이틀급", color: "#b388ff", rate: 0.010, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
+    BLACK:     { code: "BLACK",     name: "블랙",     color: "#2ee5b5", rate: 0.002, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
   };
 
   const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
@@ -602,12 +602,12 @@
     let gradeCode;
     let pityTriggered = null;
 
-    if (account.pityBlack >= CONFIG.PITY_BLACK_LIMIT) {
-      gradeCode = "BLACK";
-      pityTriggered = "BLACK_200_PITY";
+    if (account.pityBlack >= CONFIG.PITY_MAINCARD_200_LIMIT) {
+      gradeCode = "MAINCARD";
+      pityTriggered = "MAINCARD_200_PITY";
     } else if (account.pityMaincard >= CONFIG.PITY_MAINCARD_LIMIT) {
-      // 10회 보장 시에도 블랙 0.3% 희소성 유지 (메인카드 80% / 타이틀 19.7% / 블랙 0.3%)
-      gradeCode = pickWeighted(rng, { MAINCARD: 0.800, TITLE: 0.197, BLACK: 0.003 });
+      // 10회 보장 시에도 블랙 0.2% 희소성 유지 (메인카드 80% / 타이틀 19.8% / 블랙 0.2%)
+      gradeCode = pickWeighted(rng, { MAINCARD: 0.800, TITLE: 0.198, BLACK: 0.002 });
       pityTriggered = "MAINCARD_10_PITY";
     } else {
       const weights = {};
@@ -616,7 +616,7 @@
     }
 
     if (GRADE_ORDER.indexOf(gradeCode) >= GRADE_ORDER.indexOf("MAINCARD")) account.pityMaincard = 0;
-    if (gradeCode === "BLACK") account.pityBlack = 0;
+    if (pityTriggered === "MAINCARD_200_PITY") account.pityBlack = 0;
     return { gradeCode, pityTriggered };
   }
 
