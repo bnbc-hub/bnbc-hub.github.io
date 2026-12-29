@@ -3367,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v128",
+      VERSION: "v129",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v128",
+      VERSION: "v129",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -6327,7 +6327,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
   const lightRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "LIGHT").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
   const heavyRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "HEAVY").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
   const gymRanks = pvp.computeGymRankings(rankAccountsV128, store.league).map(g => {
-    const srcAcc = Object.values(rankAccountsV128).find(a => a && (a.id === g.gymId || a.gymName === g.gymName));
+    const srcAcc = Object.values(rankAccountsV128).find(a => a && (a.userId === g.userId || a.memberId === g.userId || a.id === g.userId || a.gymName === g.gymName));
     return Object.assign({}, g, { isPendingJoin: !!(srcAcc && srcAcc.isPendingJoin) });
   });
     const myGrudges = (store.league.grudges || []).filter(g => g.fromUserId === store.currentUserId && g.status === "ISSUED");
@@ -6343,8 +6343,11 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
             ? `Supabase 연동됨 · 타 유저 포함 ${st.realUserCount}개 짐 · 파이터 ${st.fighterCount}명`
             : `Supabase 동기화 대기 · ${esc(st.errorMsg || "연결 확인 필요")}`;
           const badgeCls = st.ok ? "mint" : "gold";
+          const saveErrBadge = (st.saveOk === false && st.saveErrorMsg)
+            ? ` <span class="mma-badge red">⚠️ ${esc(st.saveErrorMsg)}</span>`
+            : "";
           return `<div class="mma-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
-            <span class="mma-badge ${badgeCls}">${realBadgeTxt}</span>
+            <div class="mma-row" style="gap:6px;flex-wrap:wrap;align-items:center;"><span class="mma-badge ${badgeCls}">${realBadgeTxt}</span>${saveErrBadge}</div>
             <div class="mma-row" style="gap:6px;flex-wrap:wrap;">
               <button class="mma-btn sm ${showDummyInRankV122 ? "gold" : ""}" data-act="toggleDummyRank">${showDummyInRankV122 ? "AI/더미 포함 ON" : "AI/더미 숨김"}</button>
               <button class="mma-btn sm primary" data-act="syncRankCloud" ${isSyncingRankV122 ? "disabled" : ""}>${isSyncingRankV122 ? "동기화 중…" : "🔄 동기화 새로고침"}</button>

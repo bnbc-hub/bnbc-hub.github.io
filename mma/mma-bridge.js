@@ -28,7 +28,8 @@
   let cachedPredictionResult = null;
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
-  let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중" };
+  let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
+  let lastSaveStatusV129 = { ok: null, msg: "", at: 0 };
   const entryRegisteredV125 = Object.create(null);
   let syncInflightPromiseV127 = null;
   function countActiveFightersV125(acc) {
@@ -45,16 +46,16 @@
       if (!acc || /^rival_|^ai_|^npc_|^guest_/i.test(uid)) return;
       if (isGuestGymName(acc.gymName || uid)) return;
       uCnt += 1;
-      const l = (acc.roster && Array.isArray(acc.roster.LIGHT)) ? acc.roster.LIGHT.filter(f => f && !f.isRetired && !f.isAiSparring).length : 0;
-      const h = (acc.roster && Array.isArray(acc.roster.HEAVY)) ? acc.roster.HEAVY.filter(f => f && !f.isRetired && !f.isAiSparring).length : 0;
-      fCnt += (l + h);
+      fCnt += countActiveFightersV125(acc);
     });
     syncStatusV122 = {
       ok: Boolean(ok),
       lastSyncAt: ok ? Date.now() : syncStatusV122.lastSyncAt,
       realUserCount: uCnt,
       fighterCount: fCnt,
-      errorMsg: errMsg || ""
+      errorMsg: errMsg || "",
+      saveOk: lastSaveStatusV129.ok,
+      saveErrorMsg: lastSaveStatusV129.msg
     };
   }
   let mountedHandle = null;
@@ -430,12 +431,25 @@
               p_week_key: storeObj.weekKey || ""
             }).then(function (res) {
               if (res && res.ok === false) {
-                const msg = "저장 거부: " + (res.error || res.message || "AUTH_REQUIRED");
-                updateSyncStatusFromCacheV122(false, msg);
+                const msg = "저장 거부: " + (res.error || res.detail || res.message || "AUTH_REQUIRED");
+                lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
+                updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
                 console.warn("[BNBCMmaBridge]", msg);
+                if (mountedHandle && typeof mountedHandle.render === "function") {
+                  try { mountedHandle.render(); } catch (eR) {}
+                }
+              } else {
+                lastSaveStatusV129 = { ok: true, msg: "", at: Date.now() };
+                updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
               }
             }).catch(function (err) {
-              if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] 클라우드 저장 오류:", err);
+              const msg = isMissingDbError(err) ? "SQL 미적용 (bnbc_mma_multiplayer_sync_v129.sql 실행 필요)" : ("클라우드 저장 오류: " + ((err && err.message) || String(err)));
+              lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
+              updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
+              if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge]", msg);
+              if (mountedHandle && typeof mountedHandle.render === "function") {
+                try { mountedHandle.render(); } catch (eR) {}
+              }
             });
           }
         }
@@ -593,11 +607,16 @@
                 p_week_key: ""
               }).then(function (res) {
                 if (res && res.ok === false) {
-                  const msg = "자동 등록 거부: " + (res.error || res.message || "AUTH_REQUIRED");
+                  const msg = "자동 등록 거부: " + (res.error || res.detail || res.message || "AUTH_REQUIRED");
+                  lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
                   updateSyncStatusFromCacheV122(false, msg);
                   console.warn("[BNBCMmaBridge]", msg);
+                  if (mountedHandle && typeof mountedHandle.render === "function") {
+                    try { mountedHandle.render(); } catch (eR) {}
+                  }
                   return { ok: false, error: msg };
                 }
+                lastSaveStatusV129 = { ok: true, msg: "", at: Date.now() };
                 entryRegisteredV125[uid] = true;
                 cachedHubAccounts[uid] = myAcc;
                 updateSyncStatusFromCacheV122(true, "");
@@ -606,9 +625,13 @@
                 }
                 return { ok: true, registered: !serverAcc, synced: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
               }).catch(function (err) {
-                const msg = isMissingDbError(err) ? "자동 등록 SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v122_fixed.sql 실행 필요)" : ("자동 등록 실패: " + ((err && err.message) || String(err)));
+                const msg = isMissingDbError(err) ? "자동 등록 SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v129.sql 실행 필요)" : ("자동 등록 실패: " + ((err && err.message) || String(err)));
+                lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
                 updateSyncStatusFromCacheV122(false, msg);
                 console.warn("[BNBCMmaBridge] 자동 등록 실패:", msg);
+                if (mountedHandle && typeof mountedHandle.render === "function") {
+                  try { mountedHandle.render(); } catch (eR) {}
+                }
                 return { ok: false, error: msg, missingSql: isMissingDbError(err) };
               });
             }
