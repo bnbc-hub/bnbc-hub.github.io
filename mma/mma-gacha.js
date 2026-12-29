@@ -50,6 +50,8 @@
     AGE_PEAK_START: 27,
     AGE_DECLINE_START: 35,
     AGE_MAX: 45,
+    EARLY_RETIRE_MIN_AGE: 30,
+    CEREMONY_RETIRE_MIN_AGE: 45,
     AGE_DAYS_PER_YEAR: 7,
     INHERIT_RATE: 0.01,
     INHERIT_MAX_BONUS_PER_STAT: 8,
@@ -1649,6 +1651,10 @@
 
     const src = srcLoc.fighter;
     const tgt = tgtLoc.fighter;
+    const srcAge = computeFighterAge(src, nowMs);
+    if (srcAge < (CONFIG.EARLY_RETIRE_MIN_AGE || 30)) {
+      return { ok: false, message: `조기 은퇴는 만 30세 이상부터 가능합니다. (현재 ${srcAge}세)` };
+    }
     if ((tgt.inheritCount || 0) >= CONFIG.INHERIT_MAX_COUNT) {
       return { ok: false, message: `${tgt.name} 선수는 최대 전승 횟수(${CONFIG.INHERIT_MAX_COUNT}회)에 도달했습니다.` };
     }
@@ -1699,22 +1705,59 @@
     };
   }
 
-  function retireFighterCeremony(account, fighterId, nowMs = Date.now()) {
+  function retireFighterCeremony(account, fighterId, nowMs = Date.now(), opts = {}) {
     ensureAccountV95Fields(account);
-    if (account.hallOfFame.length >= CONFIG.HOF_MAX_SLOTS) {
-      return { ok: false, message: `명예의 전당 슬롯(${CONFIG.HOF_MAX_SLOTS}명)이 가득 찼습니다.` };
-    }
+    if (!Array.isArray(account.retiredFighters)) account.retiredFighters = [];
     const loc = findFighterLocation(account, fighterId);
     if (!loc) return { ok: false, message: "은퇴식을 진행할 선수를 찾을 수 없습니다." };
 
     const f = loc.fighter;
+    const fAge = computeFighterAge(f, nowMs);
+    const isAuto = Boolean(opts && opts.auto);
+    const minAge = CONFIG.CEREMONY_RETIRE_MIN_AGE || 45;
+    if (!isAuto && fAge < minAge) {
+      return { ok: false, message: `은퇴식은 ${minAge}세 이상부터 가능합니다. (현재 ${fAge}세)` };
+    }
+
+    const hofFull = account.hallOfFame.length >= CONFIG.HOF_MAX_SLOTS;
+    if (hofFull && !isAuto) {
+      return { ok: false, message: `명예의 전당 슬롯(${CONFIG.HOF_MAX_SLOTS}/${CONFIG.HOF_MAX_SLOTS})이 가득 찼습니다.` };
+    }
+
     if (loc.area === "roster") account.roster[loc.wc].splice(loc.idx, 1);
     else account.bench.splice(loc.idx, 1);
 
     const iso = new Date(nowMs).toISOString();
     f.isRetired = true;
-    f.retireType = "CEREMONY";
-    f.ageAtRetire = computeFighterAge(f, nowMs);
+    f.ageAtRetire = fAge;
+    f.retiredAt = iso;
+
+    if (hofFull) {
+      f.retireType = "AUTO_ARCHIVE";
+      account.retiredFighters.unshift(f);
+      account.retiredHistory.unshift({
+        fighterId: f.id,
+        name: f.name,
+        flag: f.flag,
+        countryCode: f.countryCode,
+        nationality: f.nationality,
+        weightClass: f.weightClass,
+        grade: f.grade,
+        ageAtRetire: fAge,
+        wins: f.wins || 0,
+        losses: f.losses || 0,
+        retireType: "AUTO_ARCHIVE",
+        retiredAt: iso
+      });
+      return {
+        ok: true,
+        overflowed: true,
+        fighter: f,
+        message: `명예의 전당 슬롯(${CONFIG.HOF_MAX_SLOTS}/${CONFIG.HOF_MAX_SLOTS})이 가득 차 ${f.name} 선수가 은퇴 목록에 보관되었습니다.`
+      };
+    }
+
+    f.retireType = isAuto ? "AUTO_CEREMONY" : "CEREMONY";
     f.hofEnteredAt = iso;
     f.lastHofClaimAt = iso; // 최초 7일 경과 후 +5장 수령 가능 (즉시 어뷰징 방지)
     f.hofClaimCount = 0;
@@ -1728,7 +1771,7 @@
       nationality: f.nationality,
       weightClass: f.weightClass,
       grade: f.grade,
-      ageAtRetire: f.ageAtRetire,
+      ageAtRetire: fAge,
       wins: f.wins || 0,
       losses: f.losses || 0,
       retireType: "CEREMONY",
@@ -1737,9 +1780,41 @@
 
     return {
       ok: true,
+      overflowed: false,
       fighter: f,
-      message: `${f.name} 은퇴식 완료! 명예의 전당에 영구 헌액되었습니다. (7일마다 뽑기권 +${CONFIG.HOF_WEEKLY_TICKETS}장)`
+      message: isAuto
+        ? `🏆 ${f.name} 선수가 45세 은퇴식을 마치고 명예의 전당에 헌액되었습니다.`
+        : `${f.name} 은퇴식 완료! 명예의 전당에 영구 헌액되었습니다. (7일마다 뽑기권 +${CONFIG.HOF_WEEKLY_TICKETS}장)`
     };
+  }
+
+  function processAutoRetirements(account, nowMs = Date.now()) {
+    ensureAccountV95Fields(account);
+    if (!Array.isArray(account.retiredFighters)) account.retiredFighters = [];
+    const minAge = CONFIG.CEREMONY_RETIRE_MIN_AGE || 45;
+    const dueIds = [];
+    const scan = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const f of arr) {
+        if (f && !f.isRetired && f.id && computeFighterAge(f, nowMs) >= minAge) {
+          dueIds.push(f.id);
+        }
+      }
+    };
+    scan(account.roster && account.roster.LIGHT);
+    scan(account.roster && account.roster.HEAVY);
+    scan(account.bench);
+
+    const retired = [];
+    const messages = [];
+    for (const fid of dueIds) {
+      const r = retireFighterCeremony(account, fid, nowMs, { auto: true });
+      if (r && r.ok) {
+        retired.push(r.fighter);
+        messages.push(r.message);
+      }
+    }
+    return { count: retired.length, retired, messages };
   }
 
   function getHofClaimStatus(hofFighter, nowMs = Date.now()) {
@@ -2112,7 +2187,7 @@
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,
-    previewEarlyRetirement, retireFighterEarly,
+    previewEarlyRetirement, retireFighterEarly, processAutoRetirements,
     retireFighterCeremony, getHofClaimStatus, claimHofTickets,
     assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray,
     applyPotentialDecay, checkPotentialAwakening,

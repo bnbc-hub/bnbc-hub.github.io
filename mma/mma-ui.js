@@ -3367,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v129",
+      VERSION: "v131",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v129",
+      VERSION: "v131",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4533,6 +4533,15 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
     openRetirePreview(id) {
       if (!checkAuthForMutation()) return;
+      const _prevF = findMyFighter(id);
+      const { gacha: _prevGacha } = getEngines();
+      if (_prevF && _prevGacha && typeof _prevGacha.computeFighterAge === "function") {
+        const _ageP = _prevGacha.computeFighterAge(_prevF);
+        if (_ageP < 30) {
+          showToast(`조기 은퇴는 만 30세 이상부터 가능합니다. (현재 ${_ageP}세)`);
+          return;
+        }
+      }
       retiringPreviewFighterId = (retiringPreviewFighterId === id) ? null : id;
       const others = getMyFighters().filter(x => x.id !== id);
       retiringTargetFighterId = others[0] ? others[0].id : null;
@@ -4562,6 +4571,14 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (!checkAuthForMutation()) return;
       const f = findMyFighter(id);
       if (!f) return;
+      const { gacha: _cerGacha } = getEngines();
+      if (_cerGacha && typeof _cerGacha.computeFighterAge === "function") {
+        const _ageC = _cerGacha.computeFighterAge(f);
+        if (_ageC < 45) {
+          showToast(`은퇴식은 45세 이상부터 가능합니다. (현재 ${_ageC}세)`);
+          return;
+        }
+      }
       if (!confirm(`${f.name} 선수의 은퇴식을 진행하고 명예의 전당(HOF)에 영구 헌액할까요?\n(헌액 후 7일마다 뽑기권 +5장 수령 가능)`)) return;
       const { gacha } = getEngines();
       const me = getMe();
@@ -5432,8 +5449,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${isSel ? "이번 주 출전 지정됨" : "이번 주 출전 지정"}
             </button>
             <button class="mma-btn sm" data-act="openCareerStats" data-id="${f.id}">📊 개인 통계</button>
-            <button class="mma-btn gold sm" data-act="retirePreview" data-id="${f.id}">조기 은퇴(1%)</button>
-            <button class="mma-btn purple sm" data-act="ceremonyRetire" data-id="${f.id}">은퇴식→HOF</button>
+            ${(() => {
+              const _ageBtnV130 = (typeof gacha !== "undefined" && gacha.computeFighterAge) ? gacha.computeFighterAge(f) : (f.ageBase || 24);
+              const _canEarly = _ageBtnV130 >= 30;
+              const _canCer = _ageBtnV130 >= 45;
+              return `<button class="mma-btn gold sm" data-act="retirePreview" data-id="${f.id}" ${_canEarly ? "" : "disabled"} title="${_canEarly ? "능력치 1% 전승 조기 은퇴" : `만 30세 이상부터 가능 (현재 ${_ageBtnV130}세)`}">조기 은퇴(1%·30세+)</button>
+            <button class="mma-btn purple sm" data-act="ceremonyRetire" data-id="${f.id}" ${_canCer ? "" : "disabled"} title="${_canCer ? "45세 은퇴식 및 명예의 전당 헌액" : `45세 이상부터 가능 (현재 ${_ageBtnV130}세)`}">은퇴식→HOF(45세+)</button>`;
+            })()}
             <button class="mma-btn danger sm" data-act="release" data-id="${f.id}">방출</button>
           </div>
           ${retirePreviewHtml}
@@ -6093,7 +6115,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 }
 
 function getMergedPinAccountsV128() {
-  const showDummy = typeof showDummyInRankV122 !== "undefined" ? !!showDummyInRankV122 : false;
+  const showDummy = false; // v131: 랭킹은 항상 100% 실제 PIN 유저 전용 (AI/더미 원천 제외)
   const merged = {};
   const keyMap = {};
   const putAcc = (rawKey, rawAcc, fromHub) => {
@@ -6349,7 +6371,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
           return `<div class="mma-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
             <div class="mma-row" style="gap:6px;flex-wrap:wrap;align-items:center;"><span class="mma-badge ${badgeCls}">${realBadgeTxt}</span>${saveErrBadge}</div>
             <div class="mma-row" style="gap:6px;flex-wrap:wrap;">
-              <button class="mma-btn sm ${showDummyInRankV122 ? "gold" : ""}" data-act="toggleDummyRank">${showDummyInRankV122 ? "AI/더미 포함 ON" : "AI/더미 숨김"}</button>
+              
               <button class="mma-btn sm primary" data-act="syncRankCloud" ${isSyncingRankV122 ? "disabled" : ""}>${isSyncingRankV122 ? "동기화 중…" : "🔄 동기화 새로고침"}</button>
             </div>
           </div>`;
@@ -6357,7 +6379,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         <div class="mma-card-head">
           <div>
             <h3>PIN 유저 파이터 통합 랭킹 (Top 10 + 더 보기)</h3>
-            <div class="c-muted" style="font-size:0.74rem; margin-top:2px;">전체 PIN 유저 보유 선수 ${totalPinFighters}명 대상 · 챔피언·ELO·승패·연승·피니쉬 종합 산정${showDummyInRankV122 ? " (AI/더미 포함)" : " (실제 PIN 유저 전용)"}</div>
+            <div class="c-muted" style="font-size:0.74rem; margin-top:2px;">전체 PIN 유저 보유 선수 ${totalPinFighters}명 대상 · 챔피언·ELO·승패·연승·피니쉬 종합 산정 (실제 PIN 유저 전용 · 전원 동일 화면)</div>
           </div>
           <div class="mma-rank-filters-v105">
             <button class="mma-btn sm ${unifiedRankFilterV105 === "ALL" ? "primary" : ""}" data-act="rankFilter" data-wc="ALL">전체</button>
@@ -6402,7 +6424,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         </div>` : ""}
       </div>`;
 
-    const rankTable = (title, rows) => `<div class="mma-card"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num">전적</th><th class="num">ELO</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td><strong>${esc(r.name)}</strong> ${r.suspensionWeeks > 0 ? `<span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}</td><td class="c-muted">${esc(r.gymName)}</td><td class="num">${r.wins}승 ${r.losses}패</td><td class="num c-mint"><strong>${r.elo}</strong></td></tr>`).join("")}</tbody></table></div>`;
+    const rankTable = (title, rows) => `<div class="mma-card" style="min-width:0;overflow-x:auto;"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table" style="width:100%;table-layout:fixed;"><colgroup><col style="width:44px;"><col><col style="width:110px;"><col style="width:92px;"><col style="width:58px;"></colgroup><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num" style="text-align:right;white-space:nowrap;">전적</th><th class="num" style="text-align:right;white-space:nowrap;">ELO</th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr><td style="white-space:nowrap;">${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.name)}"><strong>${esc(r.name)}</strong>${r.suspensionWeeks > 0 ? ` <span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}</td><td class="c-muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.gymName)}">${esc(r.gymName)}</td><td class="num" style="text-align:right;white-space:nowrap;">${r.wins}승 ${r.losses}패</td><td class="num c-mint" style="text-align:right;white-space:nowrap;"><strong>${r.elo}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">등록된 PIN 유저 선수가 없습니다.</td></tr>`}</tbody></table></div>`;
 
     return `
       ${unifiedRankCard}
@@ -6411,7 +6433,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         ${myGrudges.length ? myGrudges.map(g => `<div class="mma-move-item"><div><strong>${esc((store.accounts[g.targetUserId] || {}).gymName || g.targetUserId)}</strong> 대상 복수권 보유 (유효 ${g.expiresWeek}주차까지)</div><div class="mma-row"><button class="mma-btn primary sm" data-act="declareGrudge" data-gid="${g.id}" data-wc="LIGHT">경량급 복수전 선포</button><button class="mma-btn gold sm" data-act="declareGrudge" data-gid="${g.id}" data-wc="HEAVY">중량급 복수전 선포</button></div></div>`).join("") : `<div class="c-muted">보유 중인 복수권이 없습니다.</div>`}
         ${incomingGrudges.map(g => `<div class="mma-banner warn" style="margin-top:8px;"><span>${esc((store.accounts[g.fromUserId] || {}).gymName)}에서 [${g.weightClass === "LIGHT" ? "경량급" : "중량급"}] 도장 복수전을 선포했습니다!</span><div class="mma-row"><button class="mma-btn primary sm" data-act="respGrudge" data-gid="${g.id}" data-acc="1">수락 (1.5배)</button><button class="mma-btn danger sm" data-act="respGrudge" data-gid="${g.id}" data-acc="0">거절</button></div></div>`).join("")}
       </div>
-      <div class="mma-grid-2">${rankTable("경량급 ELO 랭킹 & 챔피언", lightRanks)}${rankTable("중량급 ELO 랭킹 & 챔피언", heavyRanks)}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;min-width:0;">${rankTable("경량급 ELO 랭킹 & 챔피언", lightRanks)}${rankTable("중량급 ELO 랭킹 & 챔피언", heavyRanks)}</div>
       <div class="mma-card"><div class="mma-card-head"><h3>체육관 종합 랭킹 (4인 ELO 합계 + 벨트당 +150점)</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>체육관</th><th class="num">보유 선수</th><th class="num">벨트</th><th class="num">종합 점수</th></tr></thead><tbody>${gymRanks.map(g => `<tr><td>${g.rank}</td><td><strong>${esc(g.gymName)}</strong>${g.isPendingJoin ? ` <span class="badge" style="font-size:10px;padding:1px 6px;margin-left:6px;background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);">접속 대기 중</span>` : ""}</td><td class="num">${g.rosterCount}명</td><td class="num">${g.belts}개</td><td class="num c-gold"><strong>${g.totalScore}</strong></td></tr>`).join("")}</tbody></table></div>`;
   }
 
@@ -6631,7 +6653,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       }
       else if (act === "rankFilter") { unifiedRankFilterV105 = btn.dataset.wc || "ALL"; unifiedRankExpandedV105 = false; render(); }
       else if (act === "toggleDummyRank") {
-        showDummyInRankV122 = !showDummyInRankV122;
+        showDummyInRankV122 = false;
         render();
       }
       else if (act === "syncRankCloud") {
@@ -6759,6 +6781,29 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     });
   }
 
+  function runAutoRetireCheckV130() {
+    try {
+      const { gacha } = getEngines();
+      if (!gacha || typeof gacha.processAutoRetirements !== "function") return 0;
+      const me = getMe();
+      if (!me) return 0;
+      const res = gacha.processAutoRetirements(me);
+      if (res && res.count > 0) {
+        if (store.uiWeekly && !findMyFighter(store.uiWeekly.selectedFighterId)) {
+          const rest = getMyFighters(me);
+          store.uiWeekly.selectedFighterId = rest[0] ? rest[0].id : null;
+        }
+        persist();
+        if (res.messages && res.messages.length) {
+          showToast(res.messages[0]);
+        }
+      }
+      return (res && res.count) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   function mount(target, customBridge) {
     containerEl = typeof target === "string" ? document.querySelector(target) : target;
     if (!containerEl) throw new Error("[MMAGymUI] 마운트 대상 요소를 찾을 수 없습니다.");
@@ -6805,6 +6850,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       meAcc.matchHistory = [];
     }
     bindEvents();
+    runAutoRetireCheckV130();
     render();
     ensureViewerLoop();
     emitBbLiveStatusEventV100();
