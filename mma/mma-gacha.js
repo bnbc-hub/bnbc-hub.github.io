@@ -79,7 +79,7 @@
     HEAVY: { label: "중량급", height: 190, armReach: 198, legReach: 112 }
   };
 
-  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
+  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
 
   // 합계: 0.478 + 0.400 + 0.080 + 0.030 + 0.010 + 0.002 = 1.000 (100.0%)
   // v110: 전 화면 공통 고대비 티어 색상 시스템 (단일 진실 공급원)
@@ -104,164 +104,288 @@
   // CN 3.0  | CA 3.0  | IE 2.5  | PL 2.5 | NZ 2.5 | NG 2.0 | ZA 2.0 | KZ 1.5 | PT 1.5 | MN 1.0
   const COUNTRIES = [
     {
-      code: "US", name: "미국", flag: "🇺🇸", color: "#2563eb", weight: 18.0,
-      order: "FL",
-      dna: { statBias: { WR: 2, STR: 1 }, archBoost: ["HEX_ATHLETE", "BLUE_COLLAR", "CARDIO_MACHINE"] },
-      skinWeights: [0.22, 0.20, 0.16, 0.14, 0.10, 0.08, 0.06, 0.04],
-      first: ["저스틴", "더스틴", "콜비", "션", "맥스", "라이언", "마이크", "크리스", "케빈", "데릭", "브라이언", "토니"],
-      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", "샌드하겐", "힐", "번즈", "커티스"]
+      code: "US", name: "미국", flag: "🇺🇸", weight: 18.0, color: "#2563eb", order: "FL",
+      dna: { archBoost: ["WRESTLE_PRESSURE", "HEX_ATHLETE"], statBias: { WR: 2, POW: 1 } },
+      middleInitials: ["J.", "M.", "D.", "R.", "T.", "C.", "A.", "L."],
+      first: [
+        "칼레브", "트레버", "메이슨", "개릿", "콜튼", "달튼", "브라이스", "놀란", "웨스턴", "로건",
+        "개빈", "오스틴", "블레이크", "타일러", "헌터", "랜든", "조슈아", "이선", "조던", "딜런",
+        "카터", "와이어트", "데빈", "트리스탄", "스펜서", "브로디", "코디", "제이콥"
+      ],
+      last: [
+        "콜린스", "브룩스", "헤이스", "마이어스", "레이놀즈", "포터", "그리핀", "베넷", "프라이스", "샌더스",
+        "로저스", "리드", "쿡", "모건", "벨", "머피", "베일리", "리베라", "쿠퍼", "리처드슨",
+        "콕스", "하워드", "워드", "토레스", "피터슨", "그레이", "라미레즈", "제임스"
+      ]
     },
     {
-      code: "BR", name: "브라질", flag: "🇧🇷", color: "#22c55e", weight: 13.0,
-      order: "FL",
-      dna: { statBias: { BJJ: 2, POW: 1 }, archBoost: ["STONE_KICKBOXER", "WILD_CHAOS", "PRIMAL_GRAPPLER"] },
-      skinWeights: [0.08, 0.14, 0.20, 0.24, 0.16, 0.10, 0.05, 0.03],
-      first: ["찰스", "알렉스", "알레샨드리", "데이비슨", "카를로스", "제앙", "루카스", "마테우스", "페드루", "브루누"],
-      last:  ["올리베이라", "페레이라", "판토자", "피게이레두", "프라치스", "실바", "보할류", "모이카노", "번즈", "코스타"]
+      code: "BR", name: "브라질", flag: "🇧🇷", weight: 13.0, color: "#16a34a", order: "FL",
+      dna: { archBoost: ["BACKPACK_SPECIALIST", "LONG_RANGER"], statBias: { BJJ: 3, STR: 1 } },
+      first: [
+        "가브리엘", "마테우스", "루카스", "펠리페", "기예르미", "비토르", "티아고", "엔리케", "카이오", "브루노",
+        "디에고", "에두아르두", "구스타부", "이아구", "주앙", "레안드루", "마르셀루", "무릴루", "오타비우", "페드루",
+        "레난", "로드리구", "사무엘", "비니시우스", "단테", "카를로스", "아르투르", "다니엘"
+      ],
+      last: [
+        "멘데스", "테이셰이라", "바르보자", "리베이루", "마르틴스", "아라우주", "멜루", "소우자", "고메스", "로페스",
+        "디아스", "페르난데스", "카르발류", "로차", "모레이라", "카스트루", "아제베두", "캄포스", "카르도주", "두아르테",
+        "피게이레두", "프레이타스", "마샤두", "몬테이루", "모우라", "누네스", "파이바", "핀투"
+      ]
     },
     {
-      code: "RU", name: "러시아", flag: "🇷🇺", color: "#0ea5e9", weight: 10.5,
-      order: "FL",
-      dna: { statBias: { WR: 2, CRD: 1 }, archBoost: ["CARDIO_MACHINE", "PRIMAL_GRAPPLER", "HEX_ATHLETE"] },
-      skinWeights: [0.28, 0.30, 0.22, 0.12, 0.05, 0.02, 0.01, 0.00],
-      first: ["이슬람", "마고메드", "샤밀", "표트르", "알렉산더", "드미트리", "니키타", "세르게이", "우마르", "아르만", "무슬림", "이브라힘"],
-      last:  ["마카체프", "안칼라예프", "얀", "볼코프", "파블로비치", "누르마고메도프", "차루키안", "치마예프", "모블로예프", "크릴로프", "아스카로프", "살리호프"]
+      code: "RU", name: "러시아", flag: "🇷🇺", weight: 10.5, color: "#0ea5e9", order: "FL",
+      dna: { archBoost: ["APE_TANK", "BLUE_COLLAR"], statBias: { WR: 3, CRD: 1 } },
+      patronymics: ["비탈리예비치", "세르게예비치", "알렉산드로비치", "이고레비치", "드미트리예비치", "니콜라예비치", "올레고비치"],
+      first: [
+        "아르툠", "막심", "데니스", "알렉세이", "안톤", "일랴", "키릴", "니키타", "파벨", "로만",
+        "타라스", "바딤", "예고르", "티무르", "마라트", "루슬란", "아슬란", "자우르", "무라드", "사이드",
+        "샤밀", "술탄", "아담", "안바르", "바시르", "가산", "이브라힘", "유수프"
+      ],
+      last: [
+        "모로조프", "볼코프", "소콜로프", "레베데프", "코즐로프", "노비코프", "고르부노프", "포포프", "오를로프", "자하로프",
+        "스미르노프", "이바노프", "페트로프", "쿠즈네초프", "미하일로프", "표도로프", "알리예프", "가사노프", "마고메도프", "이사예프",
+        "아흐메도프", "무사예프", "카리모프", "라술로프", "솔로비요프", "바실리예프", "니콜라예프", "예고로프"
+      ]
     },
     {
-      code: "KR", name: "대한민국", flag: "🇰🇷", color: "#3b82f6", weight: 9.5,
-      order: "FL",
-      dna: { statBias: { CRD: 2, CHN: 1 }, archBoost: ["VOLUME_STRIKER", "FLASH_POCKET", "BLUE_COLLAR"] },
-      skinWeights: [0.24, 0.36, 0.26, 0.11, 0.03, 0.00, 0.00, 0.00],
-      first: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황"],
-      last:  ["태산", "도현", "준호", "민수", "진우", "혁준", "승우", "건우", "재원", "지훈", "성민", "호진", "우석", "현우", "대호", "찬혁"]
+      code: "KR", name: "한국", flag: "🇰🇷", weight: 9.5, color: "#ef4444", order: "FL", noSpace: true,
+      dna: { archBoost: ["LANKY_ZOMBIE", "BLUE_COLLAR"], statBias: { CRD: 2, CHN: 2 } },
+      first: [
+        "김", "이", "박", "최", "정", "강", "조", "윤", "장", "임",
+        "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍",
+        "고", "문"
+      ],
+      last: [
+        "서준", "민재", "하준", "시현", "지성", "태윤", "현진", "규민", "동혁", "성훈",
+        "윤재", "건호", "재민", "진혁", "도윤", "승현", "우진", "준서", "지후", "예준",
+        "수호", "시우", "주원", "건우", "선우", "연우", "민성", "태민", "진우", "현우",
+        "승우", "지훈", "동현", "성민", "재윤", "도현", "준혁", "승민"
+      ]
     },
     {
-      code: "GB", name: "영국", flag: "🇬🇧", color: "#1d4ed8", weight: 6.0,
-      order: "FL",
-      dna: { statBias: { STR: 2, SPD: 1 }, archBoost: ["SNIPER_SOUTHPAW", "NEO_FOOTWORK", "HEX_ATHLETE"] },
-      skinWeights: [0.30, 0.28, 0.18, 0.10, 0.06, 0.04, 0.03, 0.01],
-      first: ["톰", "리온", "패디", "아놀드", "마이클", "대런", "폴", "루크", "해리", "조지"],
-      last:  ["아스피날", "에드워즈", "핌블렛", "앨런", "페이지", "틸", "크레이그", "모카예프", "우드", "쇼어"]
+      code: "GB", name: "영국", flag: "🇬🇧", weight: 6.0, color: "#1d4ed8", order: "FL",
+      dna: { archBoost: ["SNIPER_SOUTHPAW", "HEX_ATHLETE"], statBias: { STR: 2, SPD: 1 } },
+      first: [
+        "올리버", "조지", "해리", "아치", "찰리", "잭", "리오", "오스카", "알피", "테오",
+        "아서", "헨리", "샘", "베니", "루이", "칼럼", "딜런", "프레디", "조셉", "맥스",
+        "토비", "루크", "리스", "키어런", "제이미", "스코티", "크레이그", "개레스"
+      ],
+      last: [
+        "테일러", "데이비스", "에반스", "토마스", "로버츠", "워커", "라이트", "로빈슨", "톰슨", "화이트",
+        "휴즈", "그린", "홀", "우드", "클락", "루이스", "해리스", "마틴", "잭슨", "쇼",
+        "터너", "힐", "베일", "베이커", "모리스", "워렌", "파커", "팔머"
+      ]
     },
     {
-      code: "MX", name: "멕시코", flag: "🇲🇽", color: "#10b981", weight: 5.5,
-      order: "FL",
-      dna: { statBias: { CHN: 2, CRD: 1 }, archBoost: ["VOLUME_STRIKER", "COMPACT_BOMBER", "LANKY_ZOMBIE"] },
-      skinWeights: [0.06, 0.14, 0.26, 0.30, 0.16, 0.06, 0.02, 0.00],
-      first: ["브랜든", "야이르", "라울", "디에고", "에드가", "마누엘", "카를로스", "오스카", "페르난도", "마리오"],
-      last:  ["모레노", "로드리게스", "로사스", "로페스", "차이레스", "토레스", "에르난데스", "가르시아", "라미레스", "셀라야"]
+      code: "MX", name: "멕시코", flag: "🇲🇽", weight: 5.5, color: "#059669", order: "FL",
+      dna: { archBoost: ["VOLUME_STRIKER", "LANKY_ZOMBIE"], statBias: { CHN: 2, CRD: 2 } },
+      hyphenLast: true,
+      first: [
+        "마테오", "산티아고", "세바스티안", "레오나르도", "마티아스", "에밀리아노", "디에고", "다니엘", "미겔", "알레한드로",
+        "앙헬", "아드리안", "헤수스", "가엘", "아르투로", "페르난도", "하비에르", "오스카", "라울", "세르히오",
+        "빅토르", "엔리케", "헤라르도", "마우리시오", "오마르", "르네", "사울", "크리스티안"
+      ],
+      last: [
+        "에르난데스", "가르시아", "마르티네스", "로페스", "곤살레스", "페레스", "로드리게스", "산체스", "라미레스", "크루스",
+        "플로레스", "고메스", "모랄레스", "바스케스", "레예스", "히메네스", "토레스", "디아스", "구티에레스", "루이스",
+        "멘도사", "아길라르", "오르티스", "실바", "카스티요", "바르가스", "구스만", "메디나"
+      ]
     },
     {
-      code: "AU", name: "호주", flag: "🇦🇺", color: "#eab308", weight: 4.5,
-      order: "FL",
-      dna: { statBias: { CRD: 1, STR: 1, WR: 1 }, archBoost: ["APE_TANK", "BLUE_COLLAR", "VOLUME_STRIKER"] },
-      skinWeights: [0.30, 0.30, 0.20, 0.10, 0.05, 0.03, 0.01, 0.01],
-      first: ["잭", "리암", "라클란", "타이슨", "딜런", "알렉스", "댄", "조쉬", "벤", "샘", "코너", "네이선"],
-      last:  ["볼카노프스키", "휘태커", "델라 마달레나", "후커", "튜이바사", "머피", "크레이그", "매디슨", "켈리", "브라운", "밀러", "스미스"]
+      code: "AU", name: "호주", flag: "🇦🇺", weight: 4.5, color: "#f59e0b", order: "FL",
+      dna: { archBoost: ["COMPACT_KICKER", "HEX_ATHLETE"], statBias: { SPD: 2, STR: 1 } },
+      first: [
+        "라클란", "코디", "베일리", "리암", "브로디", "제이든", "쿠퍼", "다렌", "미첼", "플린",
+        "하비", "휴고", "제시", "카이", "로건", "노아", "라이더", "타일러", "윌", "자크",
+        "애덤", "벤", "칼럽", "데클란", "에이든", "핀", "해미시", "아이작"
+      ],
+      last: [
+        "켈리", "월시", "라이언", "오코너", "매카시", "머레이", "케네디", "도일", "번", "매키",
+        "캠벨", "존스턴", "스튜어트", "로버트슨", "워트슨", "맥도널드", "프레이저", "해밀턴", "그레이엄", "스콧",
+        "영", "브라운", "밀러", "윌슨", "무어", "앤더슨", "웨스트", "킹"
+      ]
     },
     {
-      code: "GE", name: "조지아", flag: "🇬🇪", color: "#f43f5e", weight: 4.0,
-      order: "FL",
-      dna: { statBias: { CRD: 2, WR: 1 }, archBoost: ["CARDIO_MACHINE", "COMPACT_BOMBER", "APE_TANK"] },
-      skinWeights: [0.22, 0.32, 0.26, 0.14, 0.05, 0.01, 0.00, 0.00],
-      first: ["일리아", "메랍", "기가", "로만", "구람", "알렉산드레", "바노", "기오르기", "다비트", "레반"],
-      last:  ["토푸리아", "드발리쉬빌리", "치카제", "돌리제", "쿠타텔라제", "마카샤라", "벨라키아", "바라미제", "조지아니", "아브라미아"]
+      code: "GE", name: "조지아", flag: "🇬🇪", weight: 4.0, color: "#dc2626", order: "FL",
+      dna: { archBoost: ["APE_TANK", "BLUE_COLLAR"], statBias: { WR: 2, CRD: 2 } },
+      first: [
+        "기오르기", "다비트", "니콜로즈", "알렉산드레", "루카", "토르니케", "바흐탕", "이라클리", "즈라브", "레반",
+        "마무카", "산드로", "라샤", "코테", "베카", "템우리", "고차", "노다르", "안드리아", "샤타",
+        "바실", "테도", "오타르", "아르칠", "가브리엘", "사바"
+      ],
+      last: [
+        "베리제", "카파나제", "겔라슈빌리", "마이사라제", "츠키티슈빌리", "키키나제", "고글리제", "아부라제", "초콜라바", "기오르가제",
+        "롬타제", "마무라슈빌리", "나카니", "파파슈빌리", "쿠타텔라제", "시모니아", "타타라슈빌리", "우그렐리제", "바사제", "자파리제",
+        "메스히", "츠베라바", "도리제", "고자슈빌리", "카브타라제", "멜라제"
+      ]
     },
     {
-      code: "JP", name: "일본", flag: "🇯🇵", color: "#ef4444", weight: 4.0,
-      order: "LF",
-      dna: { statBias: { SPD: 2, BJJ: 1 }, archBoost: ["FLASH_POCKET", "NEO_FOOTWORK", "COMPACT_KICKER"] },
-      skinWeights: [0.26, 0.36, 0.24, 0.11, 0.03, 0.00, 0.00, 0.00],
-      first: ["켄타", "타쿠야", "유토", "렌", "하루토", "카즈마", "료", "신지", "다이스케", "히로키", "소타", "케이"],
-      last:  ["타카하시", "사토", "스즈키", "와타나베", "이토", "야마모토", "나카무라", "코바야시", "호리구치", "아사쿠라", "모리", "오카다"]
+      code: "JP", name: "일본", flag: "🇯🇵", weight: 4.0, color: "#be123c", order: "FL",
+      dna: { archBoost: ["COMPACT_KICKER", "BACKPACK_SPECIALIST"], statBias: { SPD: 2, BJJ: 1 } },
+      first: [
+        "소타", "유토", "하루토", "리쿠", "렌", "카즈키", "다이키", "쇼타", "유키", "타쿠야",
+        "켄타", "코헤이", "료타", "마사토", "나오키", "사토시", "타츠야", "히로토", "케이타", "아오이",
+        "히나타", "잇세이", "코타", "유이토", "토모야", "시온", "츠바사"
+      ],
+      last: [
+        "사토", "스즈키", "타카하시", "타나카", "와타나베", "이토", "야마모토", "나카무라", "코바야시", "카토",
+        "요시다", "야마다", "사사키", "야마구치", "마츠모토", "이노우에", "키무라", "하야시", "사이토", "시미즈",
+        "야마자키", "모리", "아베", "이케다", "하시모토", "야마시타", "이시카와"
+      ]
     },
     {
-      code: "FR", name: "프랑스", flag: "🇫🇷", color: "#6366f1", weight: 3.5,
-      order: "FL",
-      dna: { statBias: { STR: 1, SPD: 2 }, archBoost: ["TOWER_SNIPER", "STONE_KICKBOXER", "NEO_FOOTWORK"] },
-      skinWeights: [0.20, 0.22, 0.16, 0.12, 0.10, 0.10, 0.06, 0.04],
-      first: ["시릴", "브누아", "나수르딘", "앙투안", "루카", "마티유", "플로리안", "쥘리앙", "케빈", "테오"],
-      last:  ["간", "생드니", "이마보프", "라파", "르클레르", "로랑", "디알로", "모렐", "뒤부아", "베르나르"]
+      code: "FR", name: "프랑스", flag: "🇫🇷", weight: 3.5, color: "#2563eb", order: "FL",
+      dna: { archBoost: ["LONG_RANGER", "HEX_ATHLETE"], statBias: { STR: 2, SPD: 1 } },
+      first: [
+        "뤼카", "위고", "테오", "나탄", "톰", "엔조", "마티스", "클레망", "바티스트", "폴",
+        "앙투안", "쥘", "로맹", "쥘리앙", "막심", "알렉상드르", "플로리앙", "니콜라", "세바스티앙", "케뱅",
+        "아드리앙", "티보", "뱅상", "다미앙", "레오", "라파엘"
+      ],
+      last: [
+        "마르탱", "베르나르", "뒤부아", "로베르", "리샤르", "프티", "뒤랑", "르루아", "모로", "시몽",
+        "로랑", "르페브르", "미셸", "가르시아", "다비드", "베르트랑", "루", "뱅상", "푸르니에", "지라르",
+        "보네", "뒤퐁", "랑베르", "퐁텐", "루소", "블랑"
+      ]
     },
     {
-      code: "CN", name: "중국", flag: "🇨🇳", color: "#dc2626", weight: 3.0,
-      order: "LF",
-      dna: { statBias: { SPD: 1, POW: 1, CRD: 1 }, archBoost: ["COMPACT_BOMBER", "COMPACT_KICKER", "FLASH_POCKET"] },
-      skinWeights: [0.22, 0.34, 0.28, 0.12, 0.04, 0.00, 0.00, 0.00],
-      first: ["웨일", "하오", "진", "리", "펑", "준", "밍", "웨이", "타오", "카이", "보", "샤오"],
-      last:  ["장", "왕", "리", "류", "천", "양", "자오", "황", "송", "저우", "우", "쉬"]
+      code: "CN", name: "중국", flag: "🇨🇳", weight: 3.0, color: "#dc2626", order: "FL",
+      dna: { archBoost: ["COMPACT_BOMBER", "BLUE_COLLAR"], statBias: { POW: 2, CRD: 1 } },
+      first: [
+        "웨이", "하오", "밍", "제", "준", "양", "치앙", "레이", "빈", "위",
+        "펑", "타오", "카이", "보", "룽", "천", "신", "위안", "하오란", "쯔하오",
+        "위항", "민제", "쯔위", "젠위", "진보", "샹"
+      ],
+      last: [
+        "왕", "리", "장", "류", "천", "양", "자오", "황", "저우", "우",
+        "쉬", "쑨", "후", "주", "가오", "린", "허", "궈", "마", "뤄",
+        "량", "송", "정", "셰", "한", "탕"
+      ]
     },
     {
-      code: "CA", name: "캐나다", flag: "🇨🇦", color: "#ef4444", weight: 3.0,
-      order: "FL",
-      dna: { statBias: { WR: 1, STR: 1, BJJ: 1 }, archBoost: ["HEX_ATHLETE", "BLUE_COLLAR", "STANDARD_ALLROUNDER"] },
-      skinWeights: [0.30, 0.30, 0.18, 0.10, 0.05, 0.04, 0.02, 0.01],
-      first: ["조르주", "마이크", "찰스", "카일", "에릭", "제이슨", "마크", "타일러", "브랜든", "노아"],
-      last:  ["생피에르", "맬롯", "주르댕", "넬슨", "로버트슨", "클라크", "트렘블레이", "가뇽", "부샤르", "고티에"]
+      code: "CA", name: "캐나다", flag: "🇨🇦", weight: 3.0, color: "#b91c1c", order: "FL",
+      dna: { archBoost: ["HEX_ATHLETE", "BLUE_COLLAR"], statBias: { WR: 1, CRD: 2 } },
+      first: [
+        "리암", "노아", "올리버", "윌리엄", "벤자민", "루카스", "시어도어", "헨리", "제임스", "잭슨",
+        "로건", "메이슨", "에이든", "엘리자", "다니엘", "카터", "오웬", "와이어트", "그레이슨", "코너",
+        "마크", "펠릭스", "에밀", "올리비에", "가브리엘", "토마"
+      ],
+      last: [
+        "트랑블레", "가뇽", "루아", "코테", "부샤르", "고티에", "모랭", "라부아", "포르탱", "펠티에",
+        "맥도널드", "캠벨", "스튜어트", "맥킨지", "맥레오드", "로스", "프레이저", "그랜트", "로버트슨", "영",
+        "벨", "리드", "밀러", "스미스", "브라운", "윌슨"
+      ]
     },
     {
-      code: "IE", name: "아일랜드", flag: "🇮🇪", color: "#16a34a", weight: 2.5,
-      order: "FL",
-      dna: { statBias: { STR: 2, POW: 1 }, archBoost: ["SNIPER_SOUTHPAW", "NEO_FOOTWORK", "VOLUME_STRIKER"] },
-      skinWeights: [0.42, 0.34, 0.16, 0.06, 0.02, 0.00, 0.00, 0.00],
-      first: ["코너", "이안", "리암", "셰인", "패트릭", "킬리언", "데클란", "에이든", "핀", "로리"],
-      last:  ["맥그리거", "개리", "오코너", "갤러거", "머피", "번", "월시", "케네디", "브레넌", "도일"]
+      code: "IE", name: "아일랜드", flag: "🇮🇪", weight: 2.5, color: "#15803d", order: "FL",
+      dna: { archBoost: ["SNIPER_SOUTHPAW", "WILD_CHAOS"], statBias: { STR: 2, POW: 1 } },
+      first: [
+        "킬리안", "오이신", "핀", "로난", "셰인", "디클란", "에이먼", "니알", "파드리그", "브렌단",
+        "콜럼", "키어런", "대러", "피온", "카할", "루아리", "세아무스", "타드", "이언", "가렛",
+        "로리", "토마스", "오웬", "데니스", "코름", "앤드류"
+      ],
+      last: [
+        "오설리번", "오브라이언", "오닐", "오하라", "오도넬", "오레이리", "오코넬", "맥그래스", "맥마흔", "맥나마라",
+        "맥도너", "갤러거", "케네디", "퀸", "버크", "콜린스", "플린", "하티", "힐리", "카바나",
+        "린치", "말로니", "놀란", "레이", "로슈", "시핸"
+      ]
     },
     {
-      code: "PL", name: "폴란드", flag: "🇵🇱", color: "#e11d48", weight: 2.5,
-      order: "FL",
-      dna: { statBias: { CHN: 1, WR: 2 }, archBoost: ["BLUE_COLLAR", "STONE_KICKBOXER", "BARREL_BRAWLER"] },
-      skinWeights: [0.36, 0.34, 0.20, 0.08, 0.02, 0.00, 0.00, 0.00],
-      first: ["얀", "마테우스", "마르친", "야쿠브", "바르토시", "토마시", "카밀", "피오트르", "미하우", "파벨"],
-      last:  ["블라코비츠", "감롯", "티부라", "렌보츠키", "파비안스키", "코발스키", "노박", "비엔코프스키", "카롤라크", "브조조프스키"]
+      code: "PL", name: "폴란드", flag: "🇵🇱", weight: 2.5, color: "#dc2626", order: "FL",
+      dna: { archBoost: ["STONE_KICKBOXER", "BLUE_COLLAR"], statBias: { POW: 2, CHN: 1 } },
+      first: [
+        "야쿠브", "카츠페르", "필리프", "시몬", "미하우", "아담", "바르토시", "마테우시", "피오트르", "다비드",
+        "마르친", "토마시", "우카시", "카밀", "파베우", "라파우", "그제고시", "야체크", "비톨트", "올라프",
+        "보이치에흐", "에밀", "마렉", "크시슈토프", "유리안", "안제이"
+      ],
+      last: [
+        "노박", "코발스키", "비시니에프스키", "부이치크", "코발치크", "카민스키", "레반도프스키", "지엘린스키", "시만스키", "보지니아크",
+        "돔브로프스키", "코즐로프스키", "얀코프스키", "마주르", "크비아트코프스키", "크라브치크", "피오트로프스키", "그라보프스키", "자욘츠", "크롤",
+        "비에초레크", "브로벨", "아담치크", "노바코프스키", "스테피엔", "두다"
+      ]
     },
     {
-      code: "NZ", name: "뉴질랜드", flag: "🇳🇿", color: "#06b6d4", weight: 2.5,
-      order: "FL",
-      dna: { statBias: { STR: 2, SPD: 1 }, archBoost: ["TOWER_SNIPER", "STONE_KICKBOXER", "NEO_FOOTWORK"] },
-      skinWeights: [0.18, 0.20, 0.18, 0.18, 0.12, 0.08, 0.04, 0.02],
-      first: ["이스라엘", "댄", "카이", "카를로스", "브래드", "저스틴", "셰인", "마크", "루크", "핀"],
-      last:  ["아데산야", "후커", "카라프랑스", "울버그", "리델", "타파", "영", "헌트", "네이선", "브룩스"]
+      code: "NZ", name: "뉴질랜드", flag: "🇳🇿", weight: 2.5, color: "#111827", order: "FL",
+      dna: { archBoost: ["LONG_RANGER", "HEX_ATHLETE"], statBias: { SPD: 2, STR: 1 } },
+      first: [
+        "니카우", "아리카", "마나", "타네", "카이", "로하", "와레", "리암", "올리버", "노아",
+        "잭", "조지", "루카스", "헌터", "테오", "마타", "코디", "타일러", "샘", "베니",
+        "플린", "하비", "로건", "리키", "데이먼", "조엘"
+      ],
+      last: [
+        "라파타", "테파", "헤미", "와이타", "포티", "투히", "타마", "레이너", "카터", "베넷",
+        "프레이저", "그랜트", "켈리", "마셜", "노리스", "오웬스", "리드", "소여", "테일러", "워커",
+        "영", "브룩스", "쿠퍼", "데이비스", "에반스", "그린"
+      ]
     },
     {
-      code: "NG", name: "나이지리아", flag: "🇳🇬", color: "#15803d", weight: 2.0,
-      order: "FL",
-      dna: { statBias: { POW: 2, SPD: 1 }, archBoost: ["EXPLOSIVE_FREAK", "TOWER_SNIPER", "HEX_ATHLETE"] },
-      skinWeights: [0.00, 0.00, 0.02, 0.06, 0.16, 0.28, 0.30, 0.18],
-      first: ["카마루", "이스라엘", "소디크", "치디", "케네디", "에제", "치부이케", "톨루", "올루와", "엠마누엘"],
-      last:  ["우스만", "아데산야", "유수프", "은조쿠아니", "은제추쿠", "오카포", "아데바요", "발로군", "오그부", "아킨"]
+      code: "NG", name: "나이지리아", flag: "🇳🇬", weight: 2.0, color: "#16a34a", order: "FL",
+      dna: { archBoost: ["EXPLOSIVE_FREAK", "HEX_ATHLETE"], statBias: { POW: 2, SPD: 2 } },
+      first: [
+        "치디", "오비나", "에메카", "우체", "이케나", "치네두", "오루와세운", "바바툰데", "아데바요", "올라미데",
+        "세군", "툰지", "아킨", "케힌데", "타이워", "대밀롤라", "오라토쿤보", "노나", "토비", "주드",
+        "고드윈", "샘슨", "에제", "온예카", "은남디", "치에메지에"
+      ],
+      last: [
+        "오카포르", "아데예미", "발로군", "은와디케", "오비", "에제", "우조르", "아킨데", "올루세군", "아비올라",
+        "바바지데", "이그웨", "오구치", "오모토쇼", "아데토군", "치코지", "오니에마", "아데도쿠", "은와추쿠", "오켈레",
+        "아지보예", "다다", "파시나", "올라지데", "오세이", "우조마"
+      ]
     },
     {
-      code: "ZA", name: "남아공", flag: "🇿🇦", color: "#ca8a04", weight: 2.0,
-      order: "FL",
-      dna: { statBias: { POW: 2, CHN: 1 }, archBoost: ["EXPLOSIVE_FREAK", "WILD_CHAOS", "BLUE_COLLAR"] },
-      skinWeights: [0.18, 0.18, 0.14, 0.10, 0.10, 0.12, 0.10, 0.08],
-      first: ["드리커스", "카메론", "테무", "마크", "데인", "시포", "졸라", "키건", "조안", "타보"],
-      last:  ["뒤 플레시", "사이만", "보타", "달비", "프레토리우스", "모코에나", "엔코시", "드 비어", "반 더 메르베", "음발루"]
+      code: "ZA", name: "남아공", flag: "🇿🇦", weight: 2.0, color: "#ca8a04", order: "FL",
+      dna: { archBoost: ["BARREL_BRAWLER", "HEX_ATHLETE"], statBias: { POW: 2, CHN: 1 } },
+      first: [
+        "피에르", "요한", "헨드릭", "비렘", "얀", "디르크", "크리스티안", "스테판", "프랑수아", "마리우스",
+        "시포", "타보", "카가소", "음폰", "루바발로", "레보", "은두미소", "봉가니", "시에보", "테보",
+        "다리오", "코부스", "리안", "루이", "네일", "루벤"
+      ],
+      last: [
+        "반데르메르베", "보타", "프레토리우스", "벤터", "스테인", "프리즐", "코체", "데빌리어스", "반지엘", "네르",
+        "주버트", "스완포엘", "들라미니", "음벨레", "은콜로", "쿠말로", "시톨레", "즐루", "은코시", "모코에나",
+        "말라", "엔고보", "피터스", "스미트", "비세르", "마이부르흐"
+      ]
     },
     {
-      code: "KZ", name: "카자흐스탄", flag: "🇰🇿", color: "#0284c7", weight: 1.5,
-      order: "FL",
-      dna: { statBias: { WR: 1, BJJ: 1, CHN: 1 }, archBoost: ["HEX_ATHLETE", "STONE_KICKBOXER", "COMPACT_BOMBER"] },
-      skinWeights: [0.14, 0.26, 0.30, 0.20, 0.08, 0.02, 0.00, 0.00],
-      first: ["샤브캇", "아수", "세르게이", "아자트", "누르란", "예르잔", "다리야르", "알마스", "다미르", "베크자트"],
-      last:  ["라흐모노프", "알마바예프", "모로조프", "막숨", "이스마굴로프", "아바카로프", "카세노프", "눌르갈리", "투르순", "아흐메토프"]
+      code: "KZ", name: "카자흐스탄", flag: "🇰🇿", weight: 1.5, color: "#0284c7", order: "FL",
+      dna: { archBoost: ["STONE_KICKBOXER", "BLUE_COLLAR"], statBias: { CHN: 2, STR: 1 } },
+      first: [
+        "누르술탄", "알리한", "아이도스", "다미르", "예르볼", "바우이르잔", "다우렌", "아르만", "베크자트", "디다르",
+        "예르메크", "자나트", "카이랏", "마디", "누르란", "올자스", "루스템", "사비르", "탈가트", "티무르",
+        "아스카르", "에르킨", "세릭", "아자마트", "누르베크"
+      ],
+      last: [
+        "누르마간베토프", "아흐메토프", "사티발디예프", "오마로프", "이브라예프", "카심베코프", "세릭바예프", "주마베코프", "타시모프", "예르갈리예프",
+        "아비셰프", "볼라토프", "가비덴", "다우레노프", "이슬라모프", "칼리예프", "마메토프", "누랄리예프", "오스파노프", "라히모프",
+        "사파로프", "툴레게노프", "우라조프", "자키포프", "베이세노프"
+      ]
     },
     {
-      code: "PT", name: "포르투갈", flag: "🇵🇹", color: "#16a34a", weight: 1.5,
-      order: "FL",
-      dna: { statBias: { SPD: 1, STR: 1, POW: 1 }, archBoost: ["FLASH_POCKET", "WILD_CHAOS", "SNIPER_SOUTHPAW"] },
-      skinWeights: [0.14, 0.24, 0.26, 0.20, 0.10, 0.04, 0.02, 0.00],
-      first: ["마넬", "주앙", "디에구", "티아구", "안드레", "페드루", "하파엘", "곤살루", "미겔", "루이스"],
-      last:  ["카페", "페레이라", "실바", "산투스", "올리베이라", "코스타", "멘데스", "알메이다", "로페스", "피레이"]
+      code: "PT", name: "포르투갈", flag: "🇵🇹", weight: 1.5, color: "#047857", order: "FL",
+      dna: { archBoost: ["VOLUME_STRIKER", "COMPACT_KICKER"], statBias: { SPD: 2, CRD: 1 } },
+      first: [
+        "아폰수", "베르나르두", "디니스", "두아르테", "곤살루", "기예르미", "구스타부", "엔리케", "주앙", "로렌수",
+        "마르팀", "미겔", "누누", "페드루", "라파엘", "로드리구", "살바도르", "산티아고", "시망", "티아구",
+        "토마스", "바스쿠", "디에구", "필리피", "리우"
+      ],
+      last: [
+        "페레이라", "올리베이라", "코스타", "로드리게스", "마르틴스", "제주스", "소우자", "페르난데스", "곤살베스", "고메스",
+        "로페스", "마르케스", "알메이다", "리베이루", "핀투", "카르발류", "테이셰이라", "모레이라", "코헤이아", "멘데스",
+        "누네스", "소아레스", "비에이라", "몽테이루", "카르도주"
+      ]
     },
     {
-      code: "MN", name: "몽골", flag: "🇲🇳", color: "#f59e0b", weight: 1.0,
-      order: "FL",
-      dna: { statBias: { POW: 1, CHN: 2 }, archBoost: ["COMPACT_BOMBER", "BARREL_BRAWLER", "APE_TANK"] },
-      skinWeights: [0.10, 0.22, 0.30, 0.26, 0.10, 0.02, 0.00, 0.00],
-      first: ["바트", "에르데네", "간볼드", "템울렌", "수흐", "바야르", "오치르", "뭉크", "나랑", "투무르"],
-      last:  ["바타르", "볼드", "도르지", "에르덴", "간투가", "하스바타르", "체렌", "자르갈", "오트곤", "수렌"]
+      code: "MN", name: "몽골", flag: "🇲🇳", weight: 1.0, color: "#7c3aed", order: "FL",
+      dna: { archBoost: ["BARREL_BRAWLER", "BLUE_COLLAR"], statBias: { WR: 2, CHN: 2 } },
+      first: [
+        "바트", "바야르", "간볼드", "템울렌", "에르데네", "알탄", "몽흐", "엔흐", "투브신", "나란",
+        "사란", "오윤", "둘군", "비리그", "체베그", "감바타르", "바트볼드", "간투르", "오치르", "수흐바트",
+        "체렌", "자야", "솔롱고", "간조릭", "테무진"
+      ],
+      last: [
+        "도르지", "바야르사이한", "에르데네바트", "간바트", "몽흐바트", "엔흐타이번", "바트후야그", "투브신바야르", "알탄후야그", "나란바타르",
+        "사란바트", "오윤바트", "둘군바트", "비리그바트", "체베그미드", "감바트", "바트조릭", "간투르", "오치르바트", "수흐바타르",
+        "체렌도르지", "자야바트", "간에르데네", "바트오치르", "몽흐에르데네"
+      ]
     }
   ];
 
@@ -389,16 +513,86 @@
   function generateGlobalName(rng, preferredCode = null) {
     const c = (preferredCode && COUNTRY_MAP[preferredCode]) ? COUNTRY_MAP[preferredCode] : pickWeightedCountry(rng, COUNTRIES);
     const fn = pick(rng, c.first);
-    const ln = pick(rng, c.last);
+    let ln = pick(rng, c.last);
     let name;
-    if (c.code === "KR") {
+    if (c.code === "KR" || c.noSpace) {
       name = fn + ln;
+    } else if (c.hyphenLast && rng() < 0.16) {
+      let ln2 = pick(rng, c.last);
+      if (ln2 === ln) ln2 = c.last[(c.last.indexOf(ln) + 1) % c.last.length];
+      name = `${fn} ${ln}-${ln2}`;
+    } else if (c.middleInitials && rng() < 0.18) {
+      const mi = pick(rng, c.middleInitials);
+      name = `${fn} ${mi} ${ln}`;
+    } else if (c.patronymics && rng() < 0.10) {
+      const pat = pick(rng, c.patronymics);
+      name = `${fn} ${pat} ${ln}`;
     } else if (c.order === "LF") {
       name = ln + " " + fn;
     } else {
       name = fn + " " + ln;
     }
     return { name, countryCode: c.code, nationality: c.name, flag: c.flag, countryColor: c.color };
+  }
+
+  // v116: 링네임/별명 생성기 (80+ 조합: 국적·아키타입·성격·전장 연동)
+  const NICK_PREFIX_BY_COUNTRY = {
+    US: ["아메리칸", "자유투사", "철갑", "빅타임"],
+    BR: ["상파울루", "아마존", "삼바", "파벨라"],
+    RU: ["시베리안", "코카서스", "설원", "철의"],
+    KR: ["서울", "백호", "화랑", "조선"],
+    GB: ["런던", "로열", "불독", "브리티시"],
+    MX: ["아즈텍", "마타도르", "멕시칸", "솔라"],
+    AU: ["오지", "아웃백", "남십자", "딩고"],
+    GE: ["트빌리시", "카프카스", "바위산", "고지대"],
+    JP: ["도쿄", "사무라이", "시노비", "붉은"],
+    FR: ["파리지앵", "트라이컬러", "리옹", "펜싱"],
+    CN: ["청룡", "철권", "화산", "북방"],
+    CA: ["노스랜드", "메이플", "툰드라", "그리즐리"],
+    IE: ["더블린", "켈틱", "에메랄드", "클로버"],
+    PL: ["바르샤바", "후사르", "백독수리", "폴리시"],
+    NZ: ["아오테아로아", "마오리", "키위", "서던"],
+    NG: ["라고스", "블랙팬서", "나이자", "썬더"],
+    ZA: ["케이프타운", "스프링복", "사바나", "다이아몬드"],
+    KZ: ["스텝", "알마티", "늑대", "카자흐"],
+    PT: ["리스본", "항해사", "루시타노", "이베리아"],
+    MN: ["초원", "칭기즈", "울란바토르", "황금"]
+  };
+  const NICK_CORE_BY_ARCH = {
+    HEX_ATHLETE: ["육각형", "올라운드", "교과서", "마스터"],
+    BLUE_COLLAR: ["머슴", "불도저", "탱크", "철벽"],
+    STONE_KICKBOXER: ["돌주먹", "파괴신", "스톤", "하이킥"],
+    LANKY_ZOMBIE: ["좀비", "무한엔진", "아이언", "끈질긴"],
+    WILD_CHAOS: ["광견", "와일드카드", "카오스", "폭주기관차"],
+    EXPLOSIVE_FREAK: ["다이너마이트", "화약고", "괴물", "번개"],
+    WRESTLE_PRESSURE: ["그라인더", "아나콘다", "중력", "락다운"],
+    BACKPACK_SPECIALIST: ["백팩", "타란툴라", "서브미션킹", "올가미"],
+    SNIPER_SOUTHPAW: ["스나이퍼", "저격수", "왼손잡이", "면도날"],
+    VOLUME_STRIKER: ["기관총", "폭풍연타", "메트로놈", "쇼크웨이브"],
+    COMPACT_KICKER: ["로켓킥", "레그헌터", "도끼발", "채찍"],
+    COMPACT_BOMBER: ["핵주먹", "다이너모", "바주카", "해머"],
+    LONG_RANGER: ["긴팔", "창기사", "타워", "스피어"],
+    APE_TANK: ["고릴라", "중전차", "장갑차", "크러셔"],
+    BARREL_BRAWLER: ["황소", "드럼통", "난타왕", "슬러거"]
+  };
+  const NICK_SUFFIX_BY_PERS = {
+    COLD_BLOOD: ["아이시맨", "사일런트", "콜드", "분석가"],
+    RESPECTFUL: ["젠틀맨", "기사", "명인", "장인"],
+    SHOWMAN: ["쇼타임", "슈퍼스타", "엔터테이너", "매직"],
+    TRASH_TALKER: ["악동", "트러블메이커", "독설가", "마피아"],
+    PASSIONATE: ["불꽃", "야수", "투사", "전사"]
+  };
+  function generateNicknameV116(fighter, rng = Math.random) {
+    const cc = fighter.countryCode || "KR";
+    const arch = fighter.archetypeCode || "HEX_ATHLETE";
+    const pers = fighter.personality || "COLD_BLOOD";
+    const pList = NICK_PREFIX_BY_COUNTRY[cc] || NICK_PREFIX_BY_COUNTRY.KR;
+    const cList = NICK_CORE_BY_ARCH[arch] || ["파이터", "에이스", "스트라이커", "그래플러"];
+    const sList = NICK_SUFFIX_BY_PERS[pers] || NICK_SUFFIX_BY_PERS.COLD_BLOOD;
+    const roll = rng();
+    if (roll < 0.45) return `${pick(rng, pList)} ${pick(rng, cList)}`;
+    if (roll < 0.80) return `${pick(rng, cList)} ${pick(rng, sList)}`;
+    return `${pick(rng, pList)} ${pick(rng, sList)}`;
   }
 
   function sampleUnique(rng, pool, count, excludeSet = new Set()) {
@@ -614,45 +808,58 @@
   // v109: 파이터 멘탈(MENTAL) 산출 & 트래쉬토크 반응 등급
   function getMentalLabelV109(val) {
     const v = Number(val);
-    if (Number.isFinite(v) && v >= 74) return { code: "STEEL", label: "강철 멘탈", cls: "steel" };
-    if (Number.isFinite(v) && v >= 50) return { code: "NORMAL", label: "보통", cls: "normal" };
-    return { code: "HOTHEAD", label: "다혈질", cls: "hothead" };
+    if (Number.isFinite(v) && v >= 80) return { code: "CLUTCH", label: "강철 심장(CLUTCH)", cls: "steel" };
+    if (Number.isFinite(v) && v >= 65) return { code: "COMPOSED", label: "냉철함(COMPOSED)", cls: "composed" };
+    if (Number.isFinite(v) && v >= 48) return { code: "STEADY", label: "평정심(STEADY)", cls: "normal" };
+    return { code: "VOLATILE", label: "다혈질·기복형(VOLATILE)", cls: "hothead" };
   }
 
+  const MNT_GRADE_RANGE_V116 = {
+    STREET: [32, 48],
+    LOCAL: [38, 56],
+    UNDERCARD: [46, 66],
+    MAINCARD: [56, 76],
+    TITLE: [66, 86],
+    BLACK: [76, 96]
+  };
+  function computeMentalV116(fighter, rng = null) {
+    if (!fighter) return 55;
+    const grade = String(fighter.effectiveGrade || fighter.grade || "LOCAL").toUpperCase();
+    const range = MNT_GRADE_RANGE_V116[grade] || MNT_GRADE_RANGE_V116.LOCAL;
+    const span = range[1] - range[0] + 1;
+    let base;
+    if (typeof rng === "function") {
+      base = range[0] + Math.floor(rng() * span);
+    } else {
+      const hSeed = hashFighterSeedV102(`v116m|${fighter.id || ""}|${fighter.name || ""}|${grade}`);
+      base = range[0] + (hSeed % span);
+    }
+    if (grade === "MAINCARD" && fighter.potentialTag === "BLACK_POTENTIAL") {
+      base += typeof rng === "function" ? (6 + Math.floor(rng() * 5)) : (6 + (hashFighterSeedV102(`v116bp|${fighter.id || ""}`) % 5));
+    }
+    const pers = String(fighter.personality || "COLD_BLOOD").toUpperCase();
+    const persBonusMap = {
+      COLD_BLOOD: 10, RESPECTFUL: 5, SHOWMAN: 0, TRASH_TALKER: -2, PASSIONATE: -6
+    };
+    const pBonus = persBonusMap[pers] !== undefined ? persBonusMap[pers] : 0;
+    const arch = String(fighter.archetypeCode || "").toUpperCase();
+    const archBonusMap = {
+      HEX_ATHLETE: 5, BLUE_COLLAR: 5, STONE_KICKBOXER: 4, LANKY_ZOMBIE: 6,
+      WILD_CHAOS: -4, EXPLOSIVE_FREAK: -4
+    };
+    const aBonus = archBonusMap[arch] || 0;
+    const traits = Array.isArray(fighter.traits) ? fighter.traits : [];
+    let tBonus = 0;
+    if (traits.includes("T_M08")) tBonus += 6;
+    if (traits.includes("T_C10")) tBonus += 5;
+    if (traits.includes("T_F03")) tBonus -= 10;
+    if (traits.includes("T_F07")) tBonus -= 4;
+    let mnt = Math.round(clamp(base + pBonus + aBonus + tBonus, 20, 99));
+    if (fighter.blackPerk === "APEX_FIGHT_IQ" && mnt < 85) mnt = 85;
+    return mnt;
+  }
   function computeMentalV109(fighter) {
-    const pers = String((fighter && fighter.personality) || "COLD_BLOOD").toUpperCase();
-    const arch = String((fighter && fighter.archetypeCode) || "STANDARD_ALLROUNDER").toUpperCase();
-    const country = String((fighter && fighter.countryCode) || "KOR").toUpperCase();
-    const grade = String((fighter && (fighter.effectiveGrade || fighter.grade)) || "LOCAL").toUpperCase();
-    const tier = String((fighter && fighter.tier) || "ROOKIE").toUpperCase();
-
-    const persBase =
-      pers === "COLD_BLOOD"   ? 76 :
-      pers === "RESPECTFUL"   ? 66 :
-      pers === "SHOWMAN"      ? 58 :
-      pers === "TRASH_TALKER" ? 55 :
-      pers === "PASSIONATE"   ? 44 : 58;
-
-    const archMod = /SNIPER|COUNTER|TECH|IQ|DAGESTAN/.test(arch) ? 4 :
-                    /CHAOS|WILD|BRAWL|PRESSURE/.test(arch) ? -3 : 0;
-
-    const gradeMod =
-      grade === "BLACK" ? 6 :
-      grade === "TITLE" ? 4 :
-      grade === "MAINCARD" ? 2 :
-      grade === "UNDERCARD" ? 0 : -2;
-    const tierMod =
-      tier === "CHAMP" || tier === "LEGEND" ? 3 :
-      tier === "CONTENDER" || tier === "ELITE" ? 2 : 0;
-
-    // 국적 기반 미세한 개성 분산 (±2 범위, 특정 국적 불공정 편향 없음)
-    const cHash = hashFighterSeedV102(`v109c|${country}`);
-    const countryFlavor = (cHash % 5) - 2;
-
-    const hSeed = hashFighterSeedV102(`v109m|${(fighter && fighter.id) || ""}|${(fighter && fighter.name) || ""}|${pers}|${arch}`);
-    const jitter = (hSeed % 17) - 8; // -8 ~ +8
-
-    return clamp(Math.round(persBase + archMod + gradeMod + tierMod + countryFlavor + jitter), 25, 99);
+    return computeMentalV116(fighter, null);
   }
 
   function computeExtendedStatsV103(fighter) {
@@ -733,16 +940,24 @@
       const a = Number(fighter.extStatsAccum[k]);
       fighter.extStatsAccum[k] = Number.isFinite(a) ? a : 0;
     }
-    // v109 비파괴 보충: 기존 저장된 fighter.mental이 있으면 절대 덮어쓰지 않음
+    // v116 비파괴 동기화: stats.MNT 단일 진실 공급원 (mental & extStats.MENTAL 자동 일치)
+    if (!fighter.stats || typeof fighter.stats !== "object") fighter.stats = {};
+    const existingStatsMnt = Number(fighter.stats.MNT);
     const existingMental = Number(fighter.mental);
-    if (Number.isFinite(existingMental)) {
-      fighter.mental = clamp(Math.round(existingMental), 25, 99);
-      fighter.extStats.MENTAL = fighter.mental;
+    let mVal;
+    if (Number.isFinite(existingStatsMnt)) {
+      mVal = clamp(Math.round(existingStatsMnt), 20, 99);
+    } else if (Number.isFinite(existingMental)) {
+      mVal = clamp(Math.round(existingMental), 20, 99);
+    } else if (Number.isFinite(Number(fighter.extStats.MENTAL))) {
+      mVal = clamp(Math.round(Number(fighter.extStats.MENTAL)), 20, 99);
     } else {
-      const mVal = clamp(Math.round(Number(fighter.extStats.MENTAL) || computeMentalV109(fighter)), 25, 99);
-      fighter.mental = mVal;
-      fighter.extStats.MENTAL = mVal;
+      mVal = computeMentalV116(fighter, null);
     }
+    if (fighter.blackPerk === "APEX_FIGHT_IQ" && mVal < 85) mVal = 85;
+    fighter.stats.MNT = mVal;
+    fighter.mental = mVal;
+    fighter.extStats.MENTAL = mVal;
     ensureFighterAppearanceV112(fighter);
     return fighter;
   }
@@ -756,7 +971,8 @@
     "BUZZ", "BALD", "CREW", "FADE_LOW", "FADE_HIGH", "UNDERCUT", "SLICK_BACK", "POMPADOUR",
     "QUIFF", "CURLY_SHORT", "AFRO", "CORNROWS", "DREADS", "BRAIDS", "MOHAWK", "MULLET",
     "TOP_KNOT", "MAN_BUN", "SHAGGY", "SIDE_PART", "SPIKY", "CAESAR", "TAPER", "LONG_FLOW",
-    "PONYTAIL", "BOX_CUT"
+    "PONYTAIL", "BOX_CUT", "PAPAKHA", "TWOBLOCK", "EMO_FRINGE", "WAVY_LONG", "NEON_CURLS",
+    "ANTENNA_TOPKNOT", "SAMURAI_BUN"
   ];
   const V112_BEARD_STYLES = [
     "NONE", "STUBBLE", "FULL_TRIM", "FULL_BUSHY", "DAGESTAN_CHINSTRAP", "GOATEE",
@@ -875,8 +1091,41 @@
     return fighter;
   }
 
+  function ensureFighterV116Fields(fighter) {
+    if (!fighter) return fighter;
+    ensureFighterV102Fields(fighter);
+    if (!fighter.stats || typeof fighter.stats !== "object") fighter.stats = {};
+    if (typeof fighter.stats.MNT !== "number" || !Number.isFinite(fighter.stats.MNT)) {
+      const m = (typeof fighter.mental === "number" && Number.isFinite(fighter.mental))
+        ? Math.round(clamp(fighter.mental, 20, 99))
+        : computeMentalV116(fighter, null);
+      fighter.stats.MNT = m;
+    }
+    if (fighter.blackPerk === "APEX_FIGHT_IQ" && fighter.stats.MNT < 85) {
+      fighter.stats.MNT = 85;
+    }
+    fighter.stats.MNT = Math.round(clamp(fighter.stats.MNT, 20, 99));
+    fighter.mental = fighter.stats.MNT;
+    if (!fighter.extStats || typeof fighter.extStats !== "object") fighter.extStats = {};
+    fighter.extStats.MENTAL = fighter.stats.MNT;
+    if (!fighter.nickname || typeof fighter.nickname !== "string") {
+      let h = hashFighterSeedV102(`v116nick|${fighter.id || ""}|${fighter.name || ""}`);
+      const detRng = () => {
+        h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+        return h / 4294967296;
+      };
+      fighter.nickname = generateNicknameV116(fighter, detRng);
+    }
+    if (!fighter.inheritedBonus || typeof fighter.inheritedBonus !== "object") fighter.inheritedBonus = {};
+    if (typeof fighter.inheritedBonus.MNT !== "number") fighter.inheritedBonus.MNT = 0;
+    if (!fighter.inheritedAccum || typeof fighter.inheritedAccum !== "object") fighter.inheritedAccum = {};
+    if (typeof fighter.inheritedAccum.MNT !== "number") fighter.inheritedAccum.MNT = 0;
+    fighter._v116Migrated = true;
+    return fighter;
+  }
+
   function ensureFighterV109Fields(fighter) {
-    return ensureFighterV102Fields(fighter);
+    return ensureFighterV116Fields(fighter);
   }
 
   function ensureFighterV95Fields(fighter) {
@@ -900,10 +1149,10 @@
     if (typeof fighter.ageBase !== "number") fighter.ageBase = CONFIG.AGE_START;
     if (typeof fighter.isRetired !== "boolean") fighter.isRetired = false;
     if (typeof fighter.retireType === "undefined") fighter.retireType = null;
-    if (!fighter.inheritedBonus) fighter.inheritedBonus = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
-    if (!fighter.inheritedAccum) fighter.inheritedAccum = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 };
+    if (!fighter.inheritedBonus) fighter.inheritedBonus = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0, MNT: 0 };
+    if (!fighter.inheritedAccum) fighter.inheritedAccum = { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0, MNT: 0 };
     if (typeof fighter.inheritCount !== "number") fighter.inheritCount = 0;
-    ensureFighterV102Fields(fighter);
+    ensureFighterV116Fields(fighter);
     return fighter;
   }
 
@@ -1032,6 +1281,7 @@
 
     const stats = {};
     for (const k of STAT_KEYS) {
+      if (k === "MNT") continue;
       const baseVal = randInt(rng, grade.statRange[0], grade.statRange[1]);
       const bias = (archetype.statBias && archetype.statBias[k]) || 0;
       const countryBias = (cMeta && cMeta.dna && cMeta.dna.statBias && cMeta.dna.statBias[k]) || 0;
@@ -1112,8 +1362,8 @@
       retireType: null,
       hofEnteredAt: null,
       lastHofClaimAt: null,
-      inheritedBonus: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 },
-      inheritedAccum: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0 },
+      inheritedBonus: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0, MNT: 0 },
+      inheritedAccum: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0, MNT: 0 },
       inheritCount: 0,
       isAiSparring: Boolean(isAiSparring),
       personality: (() => {
@@ -1123,7 +1373,10 @@
       careerStats: createEmptyCareerStatsV102(),
       createdAt: nowIso
     };
-    return ensureFighterV102Fields(__created);
+    __created.stats.MNT = computeMentalV116(__created, rng);
+    __created.mental = __created.stats.MNT;
+    __created.nickname = generateNicknameV116(__created, rng);
+    return ensureFighterV116Fields(__created);
   }
 
   // ==========================================================================
@@ -1722,7 +1975,7 @@
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
     PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
     EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
-    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields,
+    computeMentalV109, computeMentalV116, getMentalLabelV109, ensureFighterV109Fields, ensureFighterV116Fields, generateNicknameV116,
     ensureFighterModeRecords, ensureFighterAppearanceV112, pickWeightedCountry,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,

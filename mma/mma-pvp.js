@@ -58,7 +58,7 @@
     { tier: 4, name: "월드 클래스 랩", fixedWeekly: 1400, perFighter: 200, rehabPerInjured: 180, trainBonus: 0.35, debtLimit: -2500 }
   ];
 
-  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
+  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function round2(v) { return Math.round(v * 100) / 100; }
@@ -1395,11 +1395,15 @@
         const baseGain = (isHigh ? 3 : 2) + (f.traits.includes("T_F05") ? 1 : 0);
         const statGain = Math.max(1, Math.round(baseGain * trainMult));
         const expGain = Math.max(2, Math.round((isHigh ? 7 : 5) * trainMult));
-        const targetPool = f.weeklyPlan === "TRAIN_STR" ? ["STR", "SPD", "POW"] : f.weeklyPlan === "TRAIN_GRP" ? ["WR", "BJJ"] : ["CRD", "POW", "CHN"];
+        const targetPool = f.weeklyPlan === "TRAIN_STR" ? ["STR", "SPD", "POW"] : f.weeklyPlan === "TRAIN_GRP" ? ["WR", "BJJ"] : f.weeklyPlan === "TRAIN_MNT" ? ["MNT", "MNT", "CRD"] : ["CRD", "POW", "CHN", "MNT"];
         const chosenStat = targetPool[Math.floor(rng() * targetPool.length)];
         const paCap = f.pa || 99;
 
         f.stats[chosenStat] = Math.min(paCap, (f.stats[chosenStat] || 50) + statGain);
+        if (chosenStat === "MNT") {
+          f.mental = f.stats.MNT;
+          if (f.extStats && typeof f.extStats === "object") f.extStats.MENTAL = f.stats.MNT;
+        }
         f.training = Math.min(100, (f.training || 0) + expGain);
         f.condition = clamp(round2((f.condition || 1.0) + (isHigh ? -0.07 : 0.02)), 0.72, 1.05);
 

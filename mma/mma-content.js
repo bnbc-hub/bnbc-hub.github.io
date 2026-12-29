@@ -13,7 +13,7 @@
   "use strict";
 
   const POCKETS = ["P1_ULTRA_CLOSE", "P2_CLOSE", "P3_MID_SHORT", "P4_MID_LONG"];
-  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
+  const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
 
   const SKILL_LAB_CONFIG = {
     MAX_MOVES_PER_FIGHTER: 36,
@@ -112,6 +112,10 @@
     fighter.tier = req.next;
     const paCap = fighter.pa || 99;
     for (const k of STAT_KEYS) fighter.stats[k] = Math.min(paCap, (fighter.stats[k] || 50) + req.statBonus);
+    if (typeof fighter.stats.MNT === "number") {
+      fighter.mental = fighter.stats.MNT;
+      if (fighter.extStats && typeof fighter.extStats === "object") fighter.extStats.MENTAL = fighter.stats.MNT;
+    }
     account.tickets = (account.tickets || 0) + req.ticketReward;
     return {
       ok: true, newTier: req.next, statBonus: req.statBonus, ticketReward: req.ticketReward,

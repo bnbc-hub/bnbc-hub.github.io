@@ -230,11 +230,20 @@
     if (cond < 1.0 && traits.has("T_M07")) cond = 1.0 - (1.0 - cond) * 0.5;
     cond = Math.min(cond, forcedCfg.condCap);
 
+    const rawMnt = (raw.stats && typeof raw.stats.MNT === "number")
+      ? raw.stats.MNT
+      : (typeof raw.mental === "number")
+        ? raw.mental
+        : (raw.extStats && typeof raw.extStats.MENTAL === "number")
+          ? raw.extStats.MENTAL
+          : 55;
     const stats = {};
     for (const k of ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"]) {
       const base = (raw.stats && raw.stats[k]) || 50;
       stats[k] = clamp(base + (isBigMatch && traits.has("T_M08") ? 4 : 0), 1, 100);
     }
+    stats.MNT = clamp(Math.round(rawMnt), 20, 99);
+    if (raw.blackPerk === "APEX_FIGHT_IQ" && stats.MNT < 85) stats.MNT = 85;
 
     let moveList = [];
     if (Array.isArray(raw.moves) && raw.moves.length > 0) {
@@ -294,10 +303,16 @@
       nextTurnBonusAcc: 0,
       nextTurnBonusTd: 0,
       nextTurnBonusSub: 0,
+      personality: raw.personality || "COLD_BLOOD",
+      isBigMatch: Boolean(isBigMatch),
+      losingStreak: Number(raw.losingStreak || raw.lossStreak || 0),
+      returningFromInjury: Boolean(raw.returningFromInjury || (raw.injury && raw.injury.severity && raw.injury.severity !== "NONE")),
       mentalPenalty: 0,
+      mentalBuff: 0,
+      confidencePenalty: 0,
       shinCheckDamage: 0,
       lastMoveId: null,
-      statsLog: { strikesLanded: 0, strikesAttempted: 0, takedownsLanded: 0, takedownsAttempted: 0, subAttempts: 0, knockdowns: 0, sigUsed: 0, head: 0, body: 0, leg: 0, ctrlSec: 0, unorthodoxUsed: 0, visionSaves: 0, visionCounters: 0, tdDefended: 0, subDefended: 0 }
+      statsLog: { strikesLanded: 0, strikesAttempted: 0, takedownsLanded: 0, takedownsAttempted: 0, subAttempts: 0, knockdowns: 0, sigUsed: 0, head: 0, body: 0, leg: 0, ctrlSec: 0, unorthodoxUsed: 0, visionSaves: 0, visionCounters: 0, tdDefended: 0, subDefended: 0, clutchBonusHits: 0, panicErrors: 0, subMentalEscapes: 0, comebackCounters: 0, mentalHolds: 0, mentalShakes: 0 }
     };
   }
 
@@ -316,7 +331,17 @@
 
     if (round === 1 && f.traits.has("T_F02")) val -= 6;
     if (round >= 3 && f.traits.has("T_C03")) val += 6;
+    const mnt = (f.stats && typeof f.stats.MNT === "number") ? f.stats.MNT : 55;
+    if (f.isBigMatch || round >= 4) {
+      if (mnt >= 75) {
+        val += Math.round(2 + (mnt - 75) * 0.125);
+      } else if (mnt < 48 && (key === "STR" || key === "SPD" || key === "WR" || key === "BJJ")) {
+        val -= Math.round(2 + (48 - mnt) * 0.08);
+      }
+    }
+    if (f.mentalBuff > 0) val += f.mentalBuff;
     if (f.mentalPenalty > 0) val -= f.mentalPenalty;
+    if (f.confidencePenalty > 0) val -= f.confidencePenalty;
 
     return Math.max(10, val);
   }
@@ -546,14 +571,29 @@
         if (target.traits.has("T_C13") && move.category === "PUNCH") cRisk *= 1.15;
         const tVisionMiss = getEffectiveExtStat(target, "VISION", round);
         cRisk *= clamp(0.78 + (tVisionMiss - 55) * 0.011, 0.65, 1.55);
+        const actorMnt = (actor.stats && actor.stats.MNT) || 55;
+        const targetMnt = (target.stats && target.stats.MNT) || 55;
+        const actorHpEst = 100 - (actor.damage.HEAD * 0.8 + actor.damage.BODY * 0.45);
+        const targetHpEst = 100 - (target.damage.HEAD * 0.8 + target.damage.BODY * 0.45);
+        let mntCounterNote = "";
+        if (actorHpEst <= 40 && actorMnt < 48) {
+          cRisk += 0.12;
+          actor.statsLog.panicErrors = (actor.statsLog.panicErrors || 0) + 1;
+          mntCounterNote = ` [멘탈 동요! ${actor.name}의 패닉 스윙]`;
+        }
+        if (targetHpEst <= 40 && targetMnt >= 70) {
+          cRisk += clamp((targetMnt - 65) * 0.0033, 0.02, 0.10);
+          target.statsLog.comebackCounters = (target.statsLog.comebackCounters || 0) + 1;
+          mntCounterNote += ` [클러치 반격! ${target.name}의 침착한 카운터]`;
+        }
 
-        if (rng() < clamp(cRisk, 0.05, 0.55)) {
+        if (rng() < clamp(cRisk, 0.05, 0.62)) {
           const cDmg = round2(9 * (getEffectiveStat(target, "STR", round) / 65));
           actor.damage.HEAD += cDmg;
           target.statsLog.strikesLanded += 1;
           target.statsLog.visionCounters = (target.statsLog.visionCounters || 0) + 1;
           const visNote = getEffectiveExtStat(target, "VISION", round) >= 68 ? " (동체 시력 포착!)" : "";
-          logs.push(`[${round}R ${turnTime}] ${actor.name}의 ${move.name}이 빗나갔고, ${target.name}가 빈틈을 찔러 카운터를 맞힙니다!${visNote}`);
+          logs.push(`[${round}R ${turnTime}] ${actor.name}의 ${move.name}이 빗나갔고, ${target.name}가 빈틈을 찔러 카운터를 맞힙니다!${visNote}${mntCounterNote}`);
           return { pointsA: target.side === "A" ? cDmg * 0.9 : 0, pointsB: target.side === "B" ? cDmg * 0.9 : 0 };
         }
 
@@ -680,9 +720,21 @@
       }
 
       if (part === "HEAD" && dmg >= 19 && rng() < 0.24) {
-        target.stunTurns = 1;
+        const tMntKd = (target.stats && target.stats.MNT) || 55;
+        let kdNote = "";
+        if (tMntKd >= 80 && rng() < 0.45) {
+          target.stunTurns = 0;
+          target.statsLog.mentalHolds = (target.statsLog.mentalHolds || 0) + 1;
+          kdNote = ` [${target.name} 강철 심장! 스턴 즉시 회복·가드 유지]`;
+        } else {
+          target.stunTurns = (tMntKd < 45 && rng() < 0.35) ? 2 : 1;
+          if (target.stunTurns === 2) {
+            target.statsLog.panicErrors = (target.statsLog.panicErrors || 0) + 1;
+            kdNote = ` [${target.name} 패닉! 회복 지연]`;
+          }
+        }
         actor.statsLog.knockdowns += 1;
-        logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}다운! ${actor.name}의 ${move.name}이 정확히 꽂히며 ${target.name}가 크게 흔들립니다!${extraHitText}`);
+        logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}다운! ${actor.name}의 ${move.name}이 정확히 꽂히며 ${target.name}가 크게 흔들립니다!${extraHitText}${kdNote}`);
         return { pointsA: actor.side === "A" ? dmg + 14 : 0, pointsB: actor.side === "B" ? dmg + 14 : 0 };
       }
 
@@ -965,6 +1017,37 @@
     const powModB = framePowMod(physB);
 
     const logs = [];
+    for (const f of [A, B]) {
+      const mntV = (f.stats && f.stats.MNT) || 55;
+      let rawPen = 0;
+      if (f.losingStreak >= 2) rawPen += Math.min(6, f.losingStreak * 1.5);
+      if (f.returningFromInjury) rawPen += 3;
+      if (rawPen > 0) {
+        const reduceRate = clamp((mntV - 45) * 0.008, 0, 0.40);
+        f.confidencePenalty = round2(rawPen * (1 - reduceRate));
+        if (reduceRate >= 0.15) {
+          logs.push(`[멘탈 방어] ${f.name}(MNT ${mntV}): 연패/복귀 페널티 -${rawPen.toFixed(1)} → -${f.confidencePenalty.toFixed(1)} (${Math.round(reduceRate * 100)}% 완화)`);
+        }
+      }
+    }
+    const mntA0 = (A.stats && A.stats.MNT) || 55;
+    const mntB0 = (B.stats && B.stats.MNT) || 55;
+    if (A.personality === "TRASH_TALKER" || B.personality === "TRASH_TALKER") {
+      if (A.personality === "TRASH_TALKER") {
+        if (mntA0 >= mntB0) { B.mentalPenalty += 2; logs.push(`[심리전] ${A.name}의 트래시토크! ${B.name}의 멘탈이 흔들립니다 (-2).`); }
+        else { A.mentalPenalty += 1; logs.push(`[심리전] ${A.name}의 도발이 ${B.name}(MNT ${mntB0})의 평정심에 막혀 역풍을 맞습니다.`); }
+      }
+      if (B.personality === "TRASH_TALKER") {
+        if (mntB0 >= mntA0) { A.mentalPenalty += 2; logs.push(`[심리전] ${B.name}의 트래시토크! ${A.name}의 멘탈이 흔들립니다 (-2).`); }
+        else { B.mentalPenalty += 1; logs.push(`[심리전] ${B.name}의 도발이 ${A.name}(MNT ${mntA0})의 평정심에 막혀 역풍을 맞습니다.`); }
+      }
+    }
+    if (isBigMatch) {
+      if (A.personality === "SHOWMAN") { A.mentalBuff += 2; logs.push(`[관중 환호] ${A.name}(쇼맨)가 관중의 에너지를 받아 사기가 오릅니다 (+2).`); }
+      if (B.personality === "SHOWMAN") { B.mentalBuff += 2; logs.push(`[관중 환호] ${B.name}(쇼맨)가 관중의 에너지를 받아 사기가 오릅니다 (+2).`); }
+      if (mntA0 >= 75) { A.statsLog.clutchBonusHits += 1; logs.push(`[빅매치 압박] ${A.name}(MNT ${mntA0}) 클러치 각성! 전 스탯 보정 활성화.`); }
+      if (mntB0 >= 75) { B.statsLog.clutchBonusHits += 1; logs.push(`[빅매치 압박] ${B.name}(MNT ${mntB0}) 클러치 각성! 전 스탯 보정 활성화.`); }
+    }
     const events = [];
     const rounds = [];
     const roundStaminaEnd = [];
@@ -1220,7 +1303,13 @@
                 currentTime = Math.min(regularEndTime, currentTime + clamp(1.1 + rng() * 0.6, 0.9, 1.9));
                 const subOff = (actor.extStats.SUB_OFF || actor.stats.BJJ) + (actor.traits.has("T_C07") && defender.hp < 70 ? 12 : 0);
                 const subDef = (defender.extStats.SUB_DEF || defender.stats.BJJ) - (defender.traits.has("T_F09") ? 8 : 0);
-                const finishChance = clamp(0.08 + (subOff - subDef) * 0.006 + (100 - defender.stamina) * 0.0015 + (pos === "BACK_CONTROL" ? 0.07 : pos === "MOUNT" ? 0.05 : 0), 0.04, 0.48) * wcRule.subScale * activeSubScale;
+                const defMntSub = (defender.stats && defender.stats.MNT) || 55;
+                const mntSubAdj = defMntSub >= 70
+                  ? -clamp((defMntSub - 65) * 0.004, 0.02, 0.12)
+                  : defMntSub < 48
+                    ? clamp((48 - defMntSub) * 0.0045, 0.02, 0.10)
+                    : 0;
+                const finishChance = clamp(0.08 + (subOff - subDef) * 0.006 + (100 - defender.stamina) * 0.0015 + (pos === "BACK_CONTROL" ? 0.07 : pos === "MOUNT" ? 0.05 : 0) + mntSubAdj, 0.03, 0.56) * wcRule.subScale * activeSubScale;
                 const fightDeep = rng() < 0.72;
                 pushEvent({
                   round: r, timeSec: currentTime, phase: "SUB_FIGHT", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
@@ -1258,12 +1347,14 @@
                     break;
                   } else {
                     defender.statsLog.subDefended += 1;
+                    const escMntTag = (defMntSub >= 75) ? " (강철 심장 버티기!)" : "";
+                    if (defMntSub >= 75) defender.statsLog.subMentalEscapes = (defender.statsLog.subMentalEscapes || 0) + 1;
                     combat.ground.pos = pos === "BACK_CONTROL" ? "HALF_GUARD" : "FULL_GUARD";
                     pushEvent({
                       round: r, timeSec: currentTime, phase: "SUB_ESCAPE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: combat.ground.pos,
                       actor: defender.side, defender: actor.side, moveId: subMeta.id, moveName: subMeta.name,
                       outcome: "SUB_ESCAPE", damage: 0,
-                      text: `극적인 탈출! ${defender.name}가 ${subMeta.name}에서 벗어나며 포지션을 회복합니다!`
+                      text: `극적인 탈출! ${defender.name}가 ${subMeta.name}에서 벗어나며 포지션을 회복합니다!${escMntTag}`
                     });
                   }
                 }
@@ -1816,12 +1907,32 @@
       let sA = 9, sB = 9, rWin = "A";
       if (gap >= 0) {
         rWin = "A"; sA = 10; sB = gap >= 32 ? 8 : 9;
-        if (B.traits.has("T_F03")) B.mentalPenalty = 4;
         A.mentalPenalty = 0;
+        const mntB = (B.stats && B.stats.MNT) || 55;
+        if (mntB >= 70) {
+          B.mentalPenalty = 0;
+          B.mentalBuff = Math.min(4, (B.mentalBuff || 0) + 2);
+          B.statsLog.mentalHolds = (B.statsLog.mentalHolds || 0) + 1;
+          logs.push(`[멘탈 유지] ${B.name}(MNT ${mntB}), ${r}R 열세에도 침착하게 전술을 재정비합니다 (+2).`);
+        } else if (B.traits.has("T_F03") || mntB < 50) {
+          B.mentalPenalty = B.traits.has("T_F03") ? 4 : 2;
+          B.statsLog.mentalShakes = (B.statsLog.mentalShakes || 0) + 1;
+          logs.push(`[멘탈 동요] ${B.name}(MNT ${mntB}), ${r}R 열세 충격으로 집중력이 떨어집니다 (-${B.mentalPenalty}).`);
+        }
       } else {
         rWin = "B"; sB = 10; sA = gap <= -32 ? 8 : 9;
-        if (A.traits.has("T_F03")) A.mentalPenalty = 4;
         B.mentalPenalty = 0;
+        const mntA = (A.stats && A.stats.MNT) || 55;
+        if (mntA >= 70) {
+          A.mentalPenalty = 0;
+          A.mentalBuff = Math.min(4, (A.mentalBuff || 0) + 2);
+          A.statsLog.mentalHolds = (A.statsLog.mentalHolds || 0) + 1;
+          logs.push(`[멘탈 유지] ${A.name}(MNT ${mntA}), ${r}R 열세에도 침착하게 전술을 재정비합니다 (+2).`);
+        } else if (A.traits.has("T_F03") || mntA < 50) {
+          A.mentalPenalty = A.traits.has("T_F03") ? 4 : 2;
+          A.statsLog.mentalShakes = (A.statsLog.mentalShakes || 0) + 1;
+          logs.push(`[멘탈 동요] ${A.name}(MNT ${mntA}), ${r}R 열세 충격으로 집중력이 떨어집니다 (-${A.mentalPenalty}).`);
+        }
       }
       scoreA += sA; scoreB += sB;
       roundStaminaEnd.push({ round: r, stamA: round2(A.stamina), stamB: round2(B.stamina) });

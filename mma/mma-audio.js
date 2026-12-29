@@ -1,5 +1,5 @@
 /**
- * mma-audio.js (v113 Step 1)
+ * mma-audio.js (v115)
  * Web Audio API procedural sound engine for BNBC MMA Octagon
  * - No external MP3 dependencies
  * - Pink/brown noise + multi-bandpass formant filters (350Hz~1800Hz)
@@ -225,12 +225,16 @@
     while (state.ambientSources.length > 0) {
       const s = state.ambientSources.pop();
       try { s.stop(0); } catch (e) {}
+      try { s.disconnect(); } catch (e) {}
     }
     state.ambientRunning = false;
-    if (state.ambientGain && state.ctx) {
+    if (state.ambientGain) {
       try {
-        state.ambientGain.gain.cancelScheduledValues(state.ctx.currentTime);
-        state.ambientGain.gain.setValueAtTime(0, state.ctx.currentTime);
+        if (state.ctx) {
+          state.ambientGain.gain.cancelScheduledValues(state.ctx.currentTime);
+          state.ambientGain.gain.setValueAtTime(0, state.ctx.currentTime);
+        }
+        state.ambientGain.disconnect();
       } catch (e) {}
     }
     state.ambientGain = null;
@@ -275,11 +279,21 @@
     src.start(now);
     src.stop(now + dur + 0.04);
 
-    const record = { src, gain: env };
+    const record = { src, gain: env, bus };
     state.activeRoars.push(record);
+    src.onended = function () {
+      const idx = state.activeRoars.indexOf(record);
+      if (idx !== -1) state.activeRoars.splice(idx, 1);
+      try { src.disconnect(); } catch (e) {}
+      try { bus.disconnect(); } catch (e) {}
+      try { env.disconnect(); } catch (e) {}
+    };
     if (state.activeRoars.length > 6) {
       const old = state.activeRoars.shift();
       try { old.src.stop(0); } catch (e) {}
+      try { old.src.disconnect(); } catch (e) {}
+      try { if (old.bus) old.bus.disconnect(); } catch (e) {}
+      try { if (old.gain) old.gain.disconnect(); } catch (e) {}
     }
 
     if (lv >= 4 && opts && opts.withBell) {
@@ -319,6 +333,10 @@
         g.gain.exponentialRampToValueAtTime(0.0008, start + 0.95);
         osc.connect(g);
         g.connect(state.masterGain);
+        osc.onended = function () {
+          try { osc.disconnect(); } catch (e) {}
+          try { g.disconnect(); } catch (e) {}
+        };
         osc.start(start);
         osc.stop(start + 1.0);
       });

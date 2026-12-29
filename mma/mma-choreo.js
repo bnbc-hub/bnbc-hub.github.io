@@ -3236,6 +3236,18 @@
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 
+  function easeInCubic(t) {
+    return t * t * t;
+  }
+
+  function easeOutBack(t) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  const MOTION_STAGES_5 = ["ANTICIPATION", "ACCELERATION", "IMPACT", "FOLLOW_THROUGH", "RECOVERY"];
+
   // v114: combat.js 내부 이벤트 ID -> 고유 모션 1:1 매핑 (GUARD/IDLE 폴백 방지)
   const COMBAT_ID_ACTION_MAP = {
     FW_SHIFT:       { ref: "M002_PUNCH_STEP_JAB", actionType: "FOOTWORK", category: "FOOTWORK" },
@@ -3304,26 +3316,40 @@
     let ext = 0; // -0.25 (windup) ~ 1.0 (full impact)
     let spinProg = 0;
 
-    if (t < 0.26) {
-      stage = "WINDUP";
-      const u = easeInOutQuad(t / 0.26);
-      ext = -0.28 * u;
-      spinProg = 0.22 * u;
-    } else if (t < 0.56) {
-      stage = "EXECUTION";
-      const u = easeOutCubic((t - 0.26) / 0.30);
-      ext = -0.28 + 1.28 * u;
-      spinProg = 0.22 + 0.63 * u;
-    } else if (t < 0.76) {
+    let smear = false;
+    let smearAlpha = 0;
+    let hitstop = false;
+
+    // v116: 5-stage non-linear easing (Anticipation -> Acceleration -> Impact/Hitstop -> Follow-through -> Recovery)
+    if (t < 0.20) {
+      stage = "ANTICIPATION";
+      const u = easeInOutQuad(t / 0.20);
+      ext = -0.32 * u;
+      spinProg = 0.16 * u;
+    } else if (t < 0.45) {
+      stage = "ACCELERATION";
+      const u = easeInCubic((t - 0.20) / 0.25);
+      const b = easeOutBack((t - 0.20) / 0.25);
+      ext = -0.32 + 1.32 * (0.45 * u + 0.55 * Math.min(1.06, b));
+      spinProg = 0.16 + 0.66 * u;
+      smear = true;
+      smearAlpha = 0.42 * Math.sin(((t - 0.20) / 0.25) * Math.PI);
+    } else if (t < 0.60) {
       stage = "IMPACT";
-      const u = (t - 0.56) / 0.20;
-      ext = 1.0 - 0.08 * Math.sin(u * Math.PI);
-      spinProg = 0.85 + 0.15 * u;
+      const u = (t - 0.45) / 0.15;
+      ext = 1.0 - 0.03 * Math.sin(u * Math.PI);
+      spinProg = 0.82 + 0.14 * u;
+      hitstop = true;
+    } else if (t < 0.80) {
+      stage = "FOLLOW_THROUGH";
+      const u = easeOutCubic((t - 0.60) / 0.20);
+      ext = 0.97 * (1 - 0.36 * u);
+      spinProg = 0.96 + 0.04 * u;
     } else {
       stage = "RECOVERY";
-      const u = easeInOutQuad((t - 0.76) / 0.24);
-      ext = 0.92 * (1 - u);
-      spinProg = 1.0 - 0.0 * u;
+      const u = easeInOutQuad((t - 0.80) / 0.20);
+      ext = 0.62 * (1 - u);
+      spinProg = 1.0;
     }
 
     const posExt = Math.max(0, ext);
@@ -3361,6 +3387,10 @@
       limbReachPx: Math.max(8, Math.round(limbReachPx)),
       targetYOffset,
       extension: ext,
+      smear,
+      smearAlpha: Number(smearAlpha.toFixed(3)),
+      hitstop,
+      easingModel: "v116_5stage_nonlinear",
       multiHitCount: c.multiHitCount,
       vfxType: c.vfxType,
       groundPos: c.groundPos,
@@ -3483,8 +3513,32 @@
     return s.size;
   }
 
+  function blendPoses(poseA, poseB, alpha) {
+    const a = clamp01(alpha);
+    if (!poseA) return poseB || null;
+    if (!poseB) return poseA;
+    const lerp = (x, y) => Number(x || 0) + (Number(y || 0) - Number(x || 0)) * a;
+    return {
+      ...poseB,
+      torsoLean: lerp(poseA.torsoLean, poseB.torsoLean),
+      hipTwist: lerp(poseA.hipTwist, poseB.hipTwist),
+      stepOffsetX: Math.round(lerp(poseA.stepOffsetX, poseB.stepOffsetX)),
+      jumpOffsetY: Math.round(lerp(poseA.jumpOffsetY, poseB.jumpOffsetY)),
+      spinAngle: lerp(poseA.spinAngle, poseB.spinAngle),
+      limbReachPx: Math.round(lerp(poseA.limbReachPx, poseB.limbReachPx)),
+      targetYOffset: Math.round(lerp(poseA.targetYOffset, poseB.targetYOffset)),
+      extension: lerp(poseA.extension, poseB.extension),
+      blended: true,
+      blendAlpha: Number(a.toFixed(3))
+    };
+  }
+
   return {
-    VERSION: "v112",
+    VERSION: "v116",
+    MOTION_STAGES_5,
+    easeInCubic,
+    easeOutBack,
+    blendPoses,
     MOVE_CHOREO_150,
     DEFENSE_REACTIONS_16,
     GROUND_POSITIONS_7,
