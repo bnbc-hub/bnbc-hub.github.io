@@ -394,7 +394,15 @@
           return callRpc("get_bnbc_mma_hub", { p_nickname: user.isAuthenticated ? user.nickname : null })
             .then(function (hub) {
               if (hub && hub.accounts && typeof hub.accounts === "object") {
-                cachedHubAccounts = hub.accounts;
+                // 비파괴 병합: 기존 다른 멤버 영구 레코드 보존, 게스트/AI NPC 제외
+                const merged = Object.assign({}, cachedHubAccounts || {});
+                Object.keys(hub.accounts).forEach(function (k) {
+                  const row = hub.accounts[k];
+                  if (!row || isGuestGymName(row.gymName || k)) return;
+                  if (row.isAiRookie || row.isNpc || /^ai_|^npc_|^guest_/i.test(k)) return;
+                  merged[k] = row;
+                });
+                cachedHubAccounts = merged;
               }
               return hub;
             })
@@ -403,6 +411,67 @@
               return null;
             });
         });
+      },
+
+      // v113: PIN 인증 완료 후 MMA MANAGER 진입 시 Supabase 계정을 즉시 비파괴 등록/병합
+      ensurePinRegisteredOnEntry: function (optionalAccountSnapshot) {
+        const user = getCurrentUser();
+        if (!user.isAuthenticated || !user.pin || !user.nickname || isGuestGymName(user.displayName || user.nickname)) {
+          return Promise.resolve({ ok: false, skipped: true, reason: "NOT_AUTHENTICATED_OR_GUEST" });
+        }
+        return callRpc("get_bnbc_mma_hub", { p_nickname: user.nickname })
+          .catch(function () { return null; })
+          .then(function (hub) {
+            const existingAccounts = (hub && hub.accounts && typeof hub.accounts === "object") ? hub.accounts : {};
+            const merged = Object.assign({}, cachedHubAccounts || {});
+            Object.keys(existingAccounts).forEach(function (k) {
+              const row = existingAccounts[k];
+              if (!row || isGuestGymName(row.gymName || k)) return;
+              if (row.isAiRookie || row.isNpc || /^ai_|^npc_|^guest_/i.test(k)) return;
+              merged[k] = row;
+            });
+            cachedHubAccounts = merged;
+
+            const uid = user.userId;
+            const serverAcc = existingAccounts[uid] || existingAccounts[user.nickname] || null;
+            const localRaw = (function () {
+              try {
+                const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + uid);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                return (parsed && parsed.accounts && parsed.accounts[uid]) ? parsed.accounts[uid] : null;
+              } catch (e) { return null; }
+            })();
+            const myAcc = serverAcc || optionalAccountSnapshot || localRaw || {
+              userId: uid,
+              gymName: user.displayName || user.nickname,
+              nickname: user.nickname,
+              roster: [],
+              tickets: 0,
+              pity: 0,
+              hallOfFame: [],
+              registeredAt: new Date().toISOString()
+            };
+            if (isGuestGymName(myAcc.gymName)) {
+              myAcc.gymName = user.displayName || user.nickname;
+            }
+            if (!serverAcc) {
+              return callRpc("save_bnbc_mma_account", {
+                p_nickname: user.nickname,
+                p_pin: user.pin,
+                p_account_json: myAcc,
+                p_week_key: ""
+              }).then(function () {
+                cachedHubAccounts[uid] = myAcc;
+                return { ok: true, registered: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
+              }).catch(function (err) {
+                if (isMissingDbError(err)) return { ok: false, offline: true, missingSql: true };
+                return { ok: false, error: err && err.message ? err.message : String(err) };
+              });
+            }
+            cachedHubAccounts[uid] = serverAcc;
+            return { ok: true, registered: false, alreadyExists: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
+          });
       },
 
       // === v100: BB LIVE 사전 참가 신청 / 취소 / 상태 조회 / 자동 대체 RPC ===
@@ -493,7 +562,11 @@
     lastAuthKey = user.userId + ":" + (user.isAuthenticated ? "1" : "0");
 
     mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
-    adapter.syncFromCloud();
+    if (user.isAuthenticated && user.pin && typeof adapter.ensurePinRegisteredOnEntry === "function") {
+      adapter.ensurePinRegisteredOnEntry().then(function () { adapter.syncFromCloud(); });
+    } else {
+      adapter.syncFromCloud();
+    }
 
     function syncAuthNow(force) {
       const cur = getCurrentUser();
@@ -504,7 +577,11 @@
       if (force || key !== lastAuthKey) {
         lastAuthKey = key;
         mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
-        adapter.syncFromCloud();
+        if (cur.isAuthenticated && cur.pin && typeof adapter.ensurePinRegisteredOnEntry === "function") {
+          adapter.ensurePinRegisteredOnEntry().then(function () { adapter.syncFromCloud(); });
+        } else {
+          adapter.syncFromCloud();
+        }
       }
     }
     root.__bnbcMmaSyncAuthNow = syncAuthNow;
@@ -543,6 +620,9 @@
     pickRandomOpponent: pickRandomOpponent,
     createAdapter: createAdapter,
     bootInBnbc: bootInBnbc,
+    ensurePinRegisteredOnEntry: function (optionalAccountSnapshot) {
+      return createAdapter().ensurePinRegisteredOnEntry(optionalAccountSnapshot);
+    },
     syncAuthNow: function (force) {
       if (typeof root.__bnbcMmaSyncAuthNow === "function") {
         root.__bnbcMmaSyncAuthNow(!!force);

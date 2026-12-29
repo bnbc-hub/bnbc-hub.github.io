@@ -973,6 +973,63 @@
     let scoreA = 0, scoreB = 0;
     let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = formatSecV112(roundSec), finishMove = null, finishSubType = null;
 
+    // v113: Density normalization (baseline ~58 beats/round vs 300s:175~208, 180s:110~130)
+    let activeBeatScale = 1.0;
+    let activeDmgScale = 1.0;
+    let activeKoScale = 1.0;
+    let activeSubScale = 1.0;
+    const combatPos = { x: 0.0, y: -0.1, nearCage: "NONE", pressedSide: null };
+
+    const computeNearCage = (x, y) => {
+      if (y <= -0.72) return "TOP";
+      if (x <= -0.72) return "LEFT";
+      if (x >= 0.72) return "RIGHT";
+      return "NONE";
+    };
+
+    const advanceArenaPos = (actorSide, pushStrength, lateralDrift) => {
+      const dir = actorSide === "A" ? 1 : -1;
+      combatPos.x = clamp(combatPos.x + dir * pushStrength + (rng() - 0.5) * 0.14, -0.96, 0.96);
+      combatPos.y = clamp(combatPos.y + lateralDrift + (rng() - 0.5) * 0.18, -0.96, 0.56);
+      const nc = computeNearCage(combatPos.x, combatPos.y);
+      combatPos.nearCage = nc;
+      if (nc === "LEFT") combatPos.pressedSide = "A";
+      else if (nc === "RIGHT") combatPos.pressedSide = "B";
+      else if (nc === "TOP") combatPos.pressedSide = actorSide === "A" ? "B" : "A";
+      else combatPos.pressedSide = null;
+    };
+
+    const inferCrowdLevel = (payload) => {
+      if (typeof payload.crowdLevel === "number") return clamp(Math.round(payload.crowdLevel), 0, 4);
+      const ph = String(payload.phase || "");
+      const oc = String(payload.outcome || "");
+      if (ph === "FINISH" || oc === "KO_FINISH" || oc === "SUB_FINISH" || ph === "SHOWTIME_CAGE") return 4;
+      if (payload.sigTriggered || ph === "LAST10_BRAWL" || oc === "DEEP_LOCK" || oc === "COUNTER" || (payload.damage || 0) >= 3.2) return 3;
+      if (oc === "HIT" || oc === "TD_SUCCESS" || oc === "SWEEP" || oc === "PASS" || oc === "SUB_ESCAPE" || ph === "WALL_WALK" || ph === "WALL_PRESS" || oc === "TD_DEFEND") return 2;
+      if (ph === "FEINT" || ph === "CLINCH_CAGE" || oc === "EVADE" || oc === "BLOCK" || oc === "HOLD" || oc === "LOCK_SETUP") return 1;
+      return 0;
+    };
+
+    const inferFace = (fighter, side, payload) => {
+      const ph = String(payload.phase || "");
+      const oc = String(payload.outcome || "");
+      const isAct = payload.actor === side;
+      const isDef = payload.defender === side;
+      if (ph === "FINISH") {
+        if (isAct) return "VICTORY";
+        if (isDef && oc === "KO_FINISH") return "KO_OUT";
+        return "HURT";
+      }
+      if (fighter.bleeding && (fighter.hp <= 55 || isDef)) return "BLOODIED";
+      if (fighter.hp <= 22 || fighter.stunTurns > 0) return "GROGGY";
+      if (isDef && (payload.damage || 0) >= 2.8) return "HURT";
+      if (isDef && (oc === "HIT" || oc === "SIG_HIT" || oc === "COUNTER" || oc === "DEEP_LOCK")) return "WINCE";
+      if (isDef && (oc === "BLOCK" || oc === "EVADE" || oc === "TD_DEFEND" || oc === "HOLD")) return "GUARD_GRIT";
+      if (isAct && (payload.sigTriggered || ph === "LAST10_BRAWL" || ph === "SHOWTIME_CAGE" || oc === "COUNTER" || oc === "TD_SUCCESS")) return "SHOUT";
+      if (isAct && (oc === "HIT" || oc === "PASS" || oc === "LOCK_SETUP" || ph === "WALL_PRESS")) return "FIERCE";
+      return "CALM";
+    };
+
     // Calibrated per-round base stamina drain so 3R ends ~ R1 75% / R2 51% / R3 28%
     const getStamDrainPerBeat = (f, round, baseCost) => {
       const crdFactor = clamp(1.16 - (f.stats.CRD - 40) * 0.0055, 0.78, 1.24);
@@ -980,16 +1037,29 @@
       const flawMod = f.traits.has("T_F04") ? 1.15 : 1.0;
       const wcStam = weightClass === "HEAVY" ? 1.12 : 0.96;
       const roundScale = totalRounds >= 5 ? 0.72 : 1.32;
-      return baseCost * crdFactor * paceMod * flawMod * wcStam * roundScale;
+      return baseCost * crdFactor * paceMod * flawMod * wcStam * roundScale * activeBeatScale;
     };
 
     const pushEvent = (payload) => {
       seq += 1;
+      const isCounterEv = Boolean(payload.isCounter || payload.outcome === "COUNTER");
+      const rawTime = Math.round(payload.timeSec * 10) / 10;
+      const crowdLevel = inferCrowdLevel(payload);
+      const prevEv = events.length > 0 ? events[events.length - 1] : null;
+      let finalTime = rawTime;
+      if (prevEv && prevEv.round === payload.round) {
+        const dt = rawTime - prevEv.timeSec;
+        if (isCounterEv && dt > 0.95) {
+          finalTime = Math.round(Math.min(roundSec, prevEv.timeSec + 0.45 + rng() * 0.45) * 10) / 10;
+        } else if (dt > 1.95) {
+          finalTime = Math.round(Math.min(roundSec, prevEv.timeSec + 1.85) * 10) / 10;
+        }
+      }
       const ev = {
         seq,
         round: payload.round,
-        timeSec: Math.round(payload.timeSec * 10) / 10,
-        timeStr: formatSecV112(payload.timeSec),
+        timeSec: finalTime,
+        timeStr: formatSecV112(finalTime),
         phase: payload.phase,
         state: payload.state,
         pocket: payload.pocket,
@@ -1011,6 +1081,14 @@
         bleedB: B.bleeding,
         sigTriggered: Boolean(payload.sigTriggered),
         slowMo: Boolean(payload.slowMo),
+        isCounter: isCounterEv,
+        arenaX: Math.round(combatPos.x * 100) / 100,
+        arenaY: Math.round(combatPos.y * 100) / 100,
+        nearCage: combatPos.nearCage,
+        pressedSide: combatPos.pressedSide,
+        crowdLevel,
+        faceA: payload.faceA || inferFace(A, "A", payload),
+        faceB: payload.faceB || inferFace(B, "B", payload),
         text: payload.text || ""
       };
       events.push(ev);
@@ -1027,7 +1105,7 @@
     const combat = { state: "STANDING", pocket: "P3_MID_SHORT", ground: null, cagePress: 0 };
 
     const applyDamage = (target, part, rawDmg, isHeadKOEligible) => {
-      const dmg = Math.max(0, rawDmg);
+      const dmg = Math.max(0, rawDmg * activeDmgScale);
       target.damage[part] = (target.damage[part] || 0) + dmg;
       const hpLoss = (dmg / target.maxHp) * 100;
       target.hp = clamp(target.hp - hpLoss, 0, 100);
@@ -1048,8 +1126,19 @@
         if (B.traits.has("T_C03")) B.stamina = clamp(B.stamina + 8, 0, 100);
       }
 
-      // Target beats per round: 52 ~ 66 (comfortably inside 48~72)
-      const targetBeats = randInt(rng, 52, 64);
+      // v113: Reset octagon coordinates each round
+      combatPos.x = (rng() - 0.5) * 0.2;
+      combatPos.y = -0.15 + (rng() - 0.5) * 0.15;
+      combatPos.nearCage = "NONE";
+      combatPos.pressedSide = null;
+
+      // v113: High-density beat counts (5m: 170~215, 3m: 105~135)
+      const targetBeats = roundSec >= 240 ? randInt(rng, 178, 206) : randInt(rng, 110, 128);
+      activeBeatScale = 58 / Math.max(1, targetBeats);
+      activeDmgScale = activeBeatScale * (roundSec >= 240 ? 0.64 : 0.70);
+      activeKoScale = activeBeatScale * (roundSec >= 240 ? 0.38 : 0.45);
+      activeSubScale = activeBeatScale * (roundSec >= 240 ? 3.25 : 1.95);
+
       const isFinalRound = r === totalRounds;
       const triggerLast10Brawl = isFinalRound && rng() < 0.18;
       if (triggerLast10Brawl) brawlTriggered = true;
@@ -1059,7 +1148,7 @@
       let rPtsA = 0, rPtsB = 0;
       let roundBeats = 0;
       let roundFinished = false;
-      let currentTime = 2;
+      let currentTime = 1.2;
 
       logs.push(`\n--- ${r}라운드 시작 (${A.name} 체력 ${Math.round(A.stamina)}% vs ${B.name} 체력 ${Math.round(B.stamina)}%) ---`);
 
@@ -1069,8 +1158,11 @@
       const maxComboCap = r === 1 ? 2 : (r === 2 ? 3 : 4);
 
       while (roundBeats < regularBeats && !roundFinished) {
-        const timeStep = Math.max(2.2, (regularEndTime - currentTime) / Math.max(1, regularBeats - roundBeats));
-        currentTime = Math.min(regularEndTime, currentTime + timeStep * (0.75 + rng() * 0.5));
+        const remTime = Math.max(0.9, regularEndTime - currentTime);
+        const remBeats = Math.max(1, regularBeats - roundBeats);
+        const idealStep = remTime / remBeats;
+        const timeStep = clamp(idealStep * (0.85 + rng() * 0.30), 0.9, 1.85);
+        currentTime = Math.min(regularEndTime, currentTime + timeStep);
 
         // Initiative
         let initA = getEffectiveStat(A, "SPD", r) + (A.blackPerk === "APEX_FOOTWORK" ? 10 : 0) - (A.stunTurns > 0 ? 14 : 0) - A.calfHits * 1.6;
@@ -1125,10 +1217,10 @@
               if (setupOk && roundBeats < regularBeats) {
                 // Stage 2: SUB_FIGHT
                 roundBeats += 1;
-                currentTime = Math.min(regularEndTime, currentTime + 2.4);
+                currentTime = Math.min(regularEndTime, currentTime + clamp(1.1 + rng() * 0.6, 0.9, 1.9));
                 const subOff = (actor.extStats.SUB_OFF || actor.stats.BJJ) + (actor.traits.has("T_C07") && defender.hp < 70 ? 12 : 0);
                 const subDef = (defender.extStats.SUB_DEF || defender.stats.BJJ) - (defender.traits.has("T_F09") ? 8 : 0);
-                const finishChance = clamp(0.05 + (subOff - subDef) * 0.005 + (100 - defender.stamina) * 0.0012 + (pos === "BACK_CONTROL" ? 0.06 : pos === "MOUNT" ? 0.04 : 0), 0.03, 0.28) * wcRule.subScale;
+                const finishChance = clamp(0.08 + (subOff - subDef) * 0.006 + (100 - defender.stamina) * 0.0015 + (pos === "BACK_CONTROL" ? 0.07 : pos === "MOUNT" ? 0.05 : 0), 0.04, 0.48) * wcRule.subScale * activeSubScale;
                 const fightDeep = rng() < 0.72;
                 pushEvent({
                   round: r, timeSec: currentTime, phase: "SUB_FIGHT", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
@@ -1146,7 +1238,7 @@
                 // Stage 3: FINISH or SUB_ESCAPE
                 if (fightDeep && roundBeats < regularBeats) {
                   roundBeats += 1;
-                  currentTime = Math.min(regularEndTime, currentTime + 2.2);
+                  currentTime = Math.min(regularEndTime, currentTime + clamp(1.0 + rng() * 0.55, 0.9, 1.85));
                   if (rng() < finishChance) {
                     applyDamage(defender, "NECK", 18, false);
                     roundFinished = true;
@@ -1233,7 +1325,7 @@
             });
 
             // TKO check from heavy GnP
-            if (gnpLanded && defender.hp <= 14 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.24 * wcRule.koScale) {
+            if (gnpLanded && defender.hp <= 18 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.26 * wcRule.koScale * activeKoScale) {
               roundFinished = true; winner = actor.side; method = "KO/TKO";
               finishRound = r; finishTime = formatSecV112(currentTime); finishMove = "파운딩 TKO";
               pushEvent({
@@ -1287,8 +1379,62 @@
         // ============================================================
         // SYSTEM 4: FOOTWORK & 4-POCKET CONTROL (incl. APEX_FOOTWORK)
         // ============================================================
+        // v113: Cage wall-specific actions when nearCage !== "NONE"
+        if (combatPos.nearCage !== "NONE" && rng() < 0.22) {
+          roundBeats += 1;
+          const cageRoll = rng();
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, 0.44), 5, 100);
+          defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.38), 5, 100);
+          if (cageRoll < 0.14 && actor.stats.SPD >= 55 && combatPos.nearCage !== "NONE") {
+            const stDmg = 2.9 + (actor.stats.POW - 40) * 0.05;
+            applyDamage(defender, "HEAD", stDmg, true);
+            if (isActorA) rPtsA += stDmg * 1.3; else rPtsB += stDmg * 1.3;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "SHOWTIME_CAGE", state: "STANDING", pocket: "P2_CLOSE",
+              actor: actor.side, defender: defender.side, moveId: "CG_SHOWTIME", moveName: "쇼타임 케이지 킥",
+              outcome: "SIG_HIT", damage: stDmg, targetPart: "HEAD", sigTriggered: true, slowMo: true, crowdLevel: 4,
+              text: `★ ${actor.name}, 케이지 월을 박차고 쇼타임 킥을 적중시킵니다! (${stDmg.toFixed(1)})`
+            });
+            advanceArenaPos(actor.side, -0.18, 0.22);
+          } else if (cageRoll < 0.48) {
+            const wpDmg = 1.4 + (actor.stats.POW - 40) * 0.03;
+            applyDamage(defender, "BODY", wpDmg, false);
+            if (isActorA) rPtsA += 2.2; else rPtsB += 2.2;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "WALL_PRESS", state: "STANDING", pocket: "P1_ULTRA_CLOSE",
+              actor: actor.side, defender: defender.side, moveId: "CG_WALL_PRESS", moveName: "케이지 월 압박",
+              outcome: "HIT", damage: wpDmg, targetPart: "BODY", crowdLevel: 2,
+              text: `${actor.name}, ${combatPos.nearCage} 케이지에 ${defender.name}를 강하게 눌러붙입니다.`
+            });
+          } else if (cageRoll < 0.76) {
+            combatPos.y = clamp(combatPos.y + 0.34, -0.96, 0.56);
+            combatPos.x = combatPos.x * 0.62;
+            combatPos.nearCage = computeNearCage(combatPos.x, combatPos.y);
+            combatPos.pressedSide = null;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "WALL_WALK", state: "STANDING", pocket: "P2_CLOSE",
+              actor: defender.side, defender: actor.side, moveId: "CG_WALL_WALK", moveName: "월 워크 탈출",
+              outcome: "ESCAPE", damage: 0, crowdLevel: 2,
+              text: `${defender.name}, 케이지 펜스를 짚고 옆으로 빠져나와 중심을 되찾습니다.`
+            });
+          } else {
+            combatPos.x = combatPos.x * 0.5;
+            combatPos.y = -0.1;
+            combatPos.nearCage = "NONE";
+            combatPos.pressedSide = null;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "MAT_RETURN", state: "STANDING", pocket: "P3_MID_SHORT",
+              actor: actor.side, defender: defender.side, moveId: "CG_MAT_RETURN", moveName: "중앙 복귀",
+              outcome: "RESET", damage: 0, crowdLevel: 1,
+              text: `두 선수, 케이지 공방을 정리하고 옥타곤 중앙으로 복귀합니다.`
+            });
+          }
+          continue;
+        }
+
         if (rng() < 0.22) {
           roundBeats += 1;
+          advanceArenaPos(actor.side, (rng() < 0.6 ? 0.22 : -0.12), (rng() < 0.5 ? -0.18 : 0.14));
           const prevPocket = combat.pocket;
           const prefIdx = POCKETS.indexOf(actor.specialtyPocket);
           const curIdx = POCKETS.indexOf(combat.pocket);
@@ -1345,6 +1491,7 @@
           defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.68), 5, 100);
           if (cageWin) {
             combat.cagePress += 1;
+            advanceArenaPos(actor.side, 0.28, -0.22);
             const cDmg = (1.6 + (actor.stats.POW - 40) * 0.04) * (actor.traits.has("T_C14") ? 1.18 : 1.0);
             const targetPart = rng() < 0.55 ? "BODY" : "HEAD";
             applyDamage(defender, targetPart, cDmg, targetPart === "HEAD");
@@ -1475,7 +1622,7 @@
 
         for (let step = 1; step <= comboLen && roundBeats < regularBeats && !roundFinished; step++) {
           roundBeats += 1;
-          if (step > 1) currentTime = Math.min(regularEndTime, currentTime + 0.7 + rng() * 0.6);
+          if (step > 1) currentTime = Math.min(regularEndTime, currentTime + clamp(0.55 + rng() * 0.35, 0.55, 0.90));
 
           const move = pickMoveByCategoryV112(rng, actor, combat.pocket, ["STRIKE", "KICK", "ELBOW", "KNEE"], "STANDING");
           const isSig = Boolean(actor.signatureMoveSet && actor.signatureMoveSet.has(move.id) && rng() < 0.14);
@@ -1511,6 +1658,7 @@
               * (targetPart === "HEAD" ? 1.12 : 0.92);
 
             applyDamage(defender, targetPart, rawDmg, targetPart === "HEAD");
+            advanceArenaPos(actor.side, 0.16, rng() < 0.45 ? -0.14 : 0.08);
             actor.statsLog.strikesLanded += 1;
             if (targetPart === "HEAD") actor.statsLog.head += 1;
             else if (targetPart === "BODY") {
@@ -1544,7 +1692,7 @@
                 * wcRule.koScale * (isSig ? 1.55 : 1.0) * (defender.glassJaw ? 1.35 : 1.0)
                 * (actor.traits.has("T_C10") && actor.hp < defender.hp ? 1.18 : 1.0)
                 * (defender.traits.has("T_C01") ? 0.80 : 1.0);
-              if (rng() < clamp(baseKo, 0.0, 0.65)) {
+              if (rng() < clamp(baseKo * activeKoScale, 0.0, 0.55)) {
                 actor.statsLog.knockdowns += 1;
                 roundFinished = true;
                 winner = actor.side;
@@ -1584,7 +1732,7 @@
             const canCounter = ["PARRY", "SLIP", "WEAVE", "PULL_BACK", "SHIN_CHECK", "KICK_CATCH"].includes(defType);
             if (canCounter && roundBeats < regularBeats && rng() < 0.46) {
               roundBeats += 1;
-              currentTime = Math.min(regularEndTime, currentTime + 0.5);
+              currentTime = Math.min(regularEndTime, currentTime + clamp(0.45 + rng() * 0.50, 0.45, 0.95));
               if (defType === "SHIN_CHECK") {
                 actor.shinCheckDamage += 1;
                 applyDamage(actor, "CALF", 1.8, false);
@@ -1622,7 +1770,7 @@
         logs.push(`[${r}R 4:50] ★ 옥타곤 중앙 손가락질! 마지막 10초 난타전(Point to the Center) 개시!`);
         for (let b = 0; b < 4 && !roundFinished; b++) {
           roundBeats += 1;
-          const bTime = roundSec - 10 + b * 2.4;
+          const bTime = roundSec - 8.2 + b * 1.8;
           const actor = b % 2 === 0 ? A : B;
           const defender = actor === A ? B : A;
           const isActorA = actor === A;
@@ -1644,7 +1792,7 @@
               ? `난타전! ${actor.name}의 종료 직전 풀스윙 적중! (${bDmg.toFixed(1)})`
               : `${actor.name}의 폭풍 스윙을 ${defender.name}가 간발의 차로 피합니다!`
           });
-          if (landed && defender.hp <= 15 && rng() < 0.25 * wcRule.koScale) {
+          if (landed && defender.hp <= 18 && rng() < 0.25 * wcRule.koScale * activeKoScale) {
             roundFinished = true; winner = actor.side; method = "KO/TKO";
             finishRound = r; finishTime = formatSecV112(bTime); finishMove = "종료 10초 버저비터 KO";
             pushEvent({

@@ -2141,540 +2141,631 @@
     return { heightCm, reachCm, legReachCm, heightScale, reachExtraPx, legExtraPx, hairExtra, visualTopOffset, torsoRatio, legRatio, armRatio, frameWidth, frameMult, limbThickness, neckThickness };
   }
 
-  // === v111: 고해상도 둥근 메이플스토리 감성 치비 픽셀 파이터 + 키·리치 비율/그라운드 온전성 완벽 유지 ===
+  // === v113: KOF 스타일 6.5~7.2등신 고밀도 픽셀 파이터 (96×128 오프스크린 버퍼 · 4톤 명암 · 12축 개인화 · 실시간 표정) ===
+  function _kofShade4(hex) {
+    const base = hex || "#d8a47f";
+    return {
+      deep: shadeHexV96(base, -54),
+      mid:  shadeHexV96(base, -26),
+      base,
+      hi:   shadeHexV96(base, 36)
+    };
+  }
+
+  function _kofNormalizeFace(expr, pose, hitFlash, isWinnerCelebrate, bleed) {
+    const raw = String(expr || "").toUpperCase();
+    if (pose === "KO_BODY" || pose === "KO_DOWN" || raw === "KO" || raw === "KO_OUT") return "KO_OUT";
+    if (isWinnerCelebrate || pose === "WIN_CELEBRATE" || raw === "WIN" || raw === "VICTORY") return "VICTORY";
+    if (raw === "GROGGY" || raw === "BLOODIED" || raw === "FATIGUE" || (bleed && bleed > 2)) return "GROGGY";
+    if (hitFlash || raw === "STUN" || raw === "WINCE" || raw === "HURT") return "WINCE";
+    if (pose === "GUARD" || raw === "GUARD" || raw === "GUARD_GRIT") return "GUARD_GRIT";
+    if (raw === "SHOUT" || raw === "FIERCE" || raw === "ATTACK") return "FIERCE";
+    return "FIERCE_CALM";
+  }
+
+  function _kofRect4(g, x, y, w, h, pal, olColor, dir) {
+    const rx = Math.round(x), ry = Math.round(y), rw = Math.max(1, Math.round(w)), rh = Math.max(1, Math.round(h));
+    g.fillStyle = olColor;
+    g.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+    g.fillStyle = pal.base;
+    g.fillRect(rx, ry, rw, rh);
+    // 4-tone shading: deep shadow back/bottom, mid shadow interior, rim-light highlight front/top
+    const sw = Math.max(1, Math.floor(rw * 0.28));
+    const mw = Math.max(1, Math.floor(rw * 0.22));
+    if (dir >= 0) {
+      g.fillStyle = pal.deep;
+      g.fillRect(rx, ry, sw, rh);
+      g.fillStyle = pal.mid;
+      g.fillRect(rx + sw, ry, mw, rh);
+      g.fillStyle = pal.hi;
+      g.fillRect(rx + rw - Math.max(1, Math.floor(rw * 0.22)), ry, Math.max(1, Math.floor(rw * 0.22)), Math.max(1, rh - 1));
+    } else {
+      g.fillStyle = pal.deep;
+      g.fillRect(rx + rw - sw, ry, sw, rh);
+      g.fillStyle = pal.mid;
+      g.fillRect(rx + rw - sw - mw, ry, mw, rh);
+      g.fillStyle = pal.hi;
+      g.fillRect(rx, ry, Math.max(1, Math.floor(rw * 0.22)), Math.max(1, rh - 1));
+    }
+    g.fillStyle = pal.deep;
+    g.fillRect(rx, ry + rh - 1, rw, 1);
+  }
+
+  function _kofDrawHeadDetail(g, hx, hy, hw, hh, app, faceState, skin4, hair4, ol) {
+    const fShape = String(app.faceShape || "OVAL").toUpperCase();
+    const eyeStyle = String(app.eyeStyle || "SHARP").toUpperCase();
+    const browStyle = String(app.browStyle || "SHARP").toUpperCase();
+    const hairStyle = String(app.hairStyle || "FADE").toUpperCase();
+    const beard = String(app.beard || "NONE").toUpperCase();
+    const scar = String(app.scarType || "NONE").toUpperCase();
+    const acc = String(app.accessory || "NONE").toUpperCase();
+    const rx = Math.round(hx), ry = Math.round(hy);
+    const rw = Math.round(hw), rh = Math.round(hh);
+
+    // 8 face contours (jaw width adjustment)
+    const jawNarrow = ["OVAL", "DIAMOND", "TRIANGLE", "SLIM"].includes(fShape) ? 1 : 0;
+    const jawWide = ["SQUARE", "ROUND", "HEART", "WIDE", "HEAVY"].includes(fShape) ? 1 : 0;
+
+    // Cauliflower ear (back ear)
+    g.fillStyle = ol;
+    g.fillRect(rx - 2, ry + Math.round(rh * 0.38), 3, 5);
+    g.fillStyle = app.cauliflowerEar ? skin4.deep : skin4.mid;
+    g.fillRect(rx - 1, ry + Math.round(rh * 0.42), 2, app.cauliflowerEar ? 4 : 3);
+    if (app.cauliflowerEar) {
+      g.fillStyle = skin4.hi;
+      g.fillRect(rx - 1, ry + Math.round(rh * 0.44), 1, 1);
+    }
+
+    // Main face silhouette with 4-tone contour
+    g.fillStyle = ol;
+    g.fillRect(rx - 1, ry - 1, rw + 2, rh - 1);
+    g.fillRect(rx + jawNarrow, ry + rh - 2, rw - jawNarrow * 2, 3);
+    if (jawWide) g.fillRect(rx - 1, ry + rh - 4, rw + 2, 4);
+
+    g.fillStyle = skin4.base;
+    g.fillRect(rx, ry, rw, rh - 1);
+    g.fillRect(rx + jawNarrow, ry + rh - 2, rw - jawNarrow * 2, 2);
+    // Shading: cheekbone shadow, temple deep shadow, nose/forehead rim highlight
+    g.fillStyle = skin4.deep;
+    g.fillRect(rx, ry, 2, rh - 2);
+    g.fillStyle = skin4.mid;
+    g.fillRect(rx + 2, ry + 1, 2, rh - 3);
+    g.fillRect(rx, ry + rh - 3, rw - 2, 2);
+    g.fillStyle = skin4.hi;
+    g.fillRect(rx + rw - 3, ry + 1, 2, Math.round(rh * 0.52));
+    g.fillRect(rx + Math.round(rw * 0.45), ry + 1, Math.round(rw * 0.35), 1);
+
+    // 26 hair silhouettes
+    const drawHairBand = (topY, hH, extL, extR) => {
+      g.fillStyle = ol;
+      g.fillRect(rx - extL - 1, topY - 1, rw + extL + extR + 2, hH + 2);
+      g.fillStyle = hair4.base;
+      g.fillRect(rx - extL, topY, rw + extL + extR, hH);
+      g.fillStyle = hair4.deep;
+      g.fillRect(rx - extL, topY, Math.max(1, Math.floor((rw + extL + extR) * 0.32)), hH);
+      g.fillStyle = hair4.hi;
+      g.fillRect(rx + Math.round(rw * 0.35), topY + 1, Math.max(2, Math.round(rw * 0.45)), Math.max(1, Math.floor(hH * 0.42)));
+    };
+    if (hairStyle === "BALD") {
+      g.fillStyle = skin4.hi;
+      g.fillRect(rx + Math.round(rw * 0.35), ry, Math.round(rw * 0.4), 2);
+    } else if (hairStyle === "PAPAKHA") {
+      drawHairBand(ry - 9, 12, 3, 2);
+      g.fillStyle = hair4.mid;
+      for (let i = 0; i < rw + 3; i += 2) g.fillRect(rx - 2 + i, ry - 7, 1, 8);
+    } else if (hairStyle === "AFRO") {
+      drawHairBand(ry - 7, 10, 3, 2);
+      g.fillStyle = hair4.deep;
+      g.fillRect(rx - 2, ry - 5, 2, 7);
+    } else if (hairStyle === "SPIKY" || hairStyle === "MOHAWK") {
+      const mW = hairStyle === "MOHAWK" ? Math.round(rw * 0.45) : rw;
+      const mX = hairStyle === "MOHAWK" ? rx + Math.round(rw * 0.25) : rx;
+      g.fillStyle = ol;
+      g.fillRect(mX - 1, ry - 7, mW + 2, 8);
+      g.fillStyle = hair4.base;
+      g.fillRect(mX, ry - 4, mW, 5);
+      for (let sx = 0; sx < mW; sx += 3) {
+        g.fillStyle = hair4.base;
+        g.fillRect(mX + sx, ry - 7, 2, 4);
+        g.fillStyle = hair4.hi;
+        g.fillRect(mX + sx + 1, ry - 6, 1, 2);
+      }
+    } else if (hairStyle === "LONG_BUN" || hairStyle === "TOP_KNOT" || hairStyle === "MANBUN") {
+      drawHairBand(ry - 3, 5, 1, 1);
+      g.fillStyle = ol;
+      g.fillRect(rx - 4, ry - 5, 5, 5);
+      g.fillStyle = hair4.base;
+      g.fillRect(rx - 3, ry - 4, 3, 3);
+      g.fillStyle = hair4.hi;
+      g.fillRect(rx - 2, ry - 4, 1, 1);
+    } else if (hairStyle === "DREADS" || hairStyle === "CORNROWS" || hairStyle === "BRAIDS") {
+      drawHairBand(ry - 3, 5, 1, 1);
+      for (let dx = -2; dx <= 3; dx += 2) {
+        g.fillStyle = ol;
+        g.fillRect(rx + dx - 1, ry + 1, 3, rh + 1);
+        g.fillStyle = dx % 4 === 0 ? hair4.base : hair4.mid;
+        g.fillRect(rx + dx, ry + 1, 1, rh);
+      }
+    } else if (hairStyle === "CURLY" || hairStyle === "PERM" || hairStyle === "WAVY") {
+      drawHairBand(ry - 4, 6, 2, 1);
+      g.fillStyle = hair4.hi;
+      g.fillRect(rx + 2, ry - 3, 2, 2);
+      g.fillRect(rx + rw - 4, ry - 2, 2, 2);
+    } else if (hairStyle === "MULLET" || hairStyle === "LONG" || hairStyle === "PONYTAIL") {
+      drawHairBand(ry - 3, 5, 1, 1);
+      g.fillStyle = ol;
+      g.fillRect(rx - 3, ry + 2, 4, rh + 3);
+      g.fillStyle = hair4.base;
+      g.fillRect(rx - 2, ry + 2, 2, rh + 2);
+      g.fillStyle = hair4.deep;
+      g.fillRect(rx - 2, ry + 2, 1, rh + 2);
+    } else if (hairStyle === "SLICKBACK" || hairStyle === "POMPADOUR" || hairStyle === "UNDERCUT") {
+      drawHairBand(ry - 4, 5, 1, 2);
+      g.fillStyle = hair4.hi;
+      g.fillRect(rx + 2, ry - 3, rw - 3, 1);
+    } else if (hairStyle === "BUZZ") {
+      g.fillStyle = hair4.mid;
+      g.fillRect(rx, ry - 1, rw, 3);
+      g.fillStyle = hair4.base;
+      g.fillRect(rx + 1, ry - 1, rw - 2, 1);
+    } else {
+      // FADE / CROP / TWOBLOCK / SHORT / CREW / default
+      drawHairBand(ry - 3, 5, 1, 1);
+    }
+
+    // Accessory (headband / bandana)
+    if (acc === "HEADBAND" || acc === "BANDANA") {
+      g.fillStyle = ol;
+      g.fillRect(rx - 1, ry + 1, rw + 2, 3);
+      g.fillStyle = app.gloveTape || "#ef4444";
+      g.fillRect(rx, ry + 1, rw, 2);
+      g.fillStyle = "#ffffff";
+      g.fillRect(rx + rw - 3, ry + 1, 2, 1);
+    }
+
+    // Eyes & Brows (live expression sync!)
+    const ey = ry + Math.round(rh * 0.42);
+    const eFront = rx + rw - 4;
+    const eBack = rx + Math.round(rw * 0.38);
+    // Brows
+    const browSlope = (faceState === "FIERCE" || faceState === "GUARD_GRIT" || faceState === "FIERCE_CALM") ? 1 : (faceState === "WINCE" || faceState === "GROGGY" ? -1 : 0);
+    const bThick = browStyle === "THICK" ? 2 : 1;
+    g.fillStyle = hair4.deep;
+    g.fillRect(eBack - 1, ey - 2 - (browSlope > 0 ? 1 : 0), 4, bThick);
+    g.fillRect(eFront - 1, ey - 2 + (browSlope > 0 ? 0 : -1), 4, bThick);
+
+    if (faceState === "KO_OUT") {
+      // X eyes
+      g.fillStyle = ol;
+      g.fillRect(eBack, ey, 3, 1); g.fillRect(eBack + 1, ey - 1, 1, 3);
+      g.fillRect(eFront, ey, 2, 1); g.fillRect(eFront + 1, ey - 1, 1, 3);
+    } else if (faceState === "WINCE") {
+      g.fillStyle = ol;
+      g.fillRect(eBack, ey + 1, 3, 1);
+      g.fillRect(eFront, ey + 1, 3, 1);
+      g.fillStyle = skin4.hi;
+      g.fillRect(eBack + 1, ey, 2, 1);
+    } else if (faceState === "GROGGY") {
+      g.fillStyle = "#f8fafc";
+      g.fillRect(eBack, ey, 3, 2);
+      g.fillRect(eFront, ey, 2, 2);
+      g.fillStyle = "#dc2626";
+      g.fillRect(eBack, ey, 1, 1);
+      g.fillStyle = ol;
+      g.fillRect(eBack + 1, ey + 1, 1, 1);
+      g.fillRect(eFront + 1, ey + 1, 1, 1);
+    } else {
+      const eH = ["BIG", "ROUND", "WIDE"].includes(eyeStyle) ? 3 : 2;
+      g.fillStyle = "#f8fafc";
+      g.fillRect(eBack, ey, 3, eH);
+      g.fillRect(eFront, ey, 2, eH);
+      g.fillStyle = ol;
+      g.fillRect(eBack + 1, ey, 2, eH);
+      g.fillRect(eFront + 1, ey, 1, eH);
+      g.fillStyle = "#ffffff";
+      g.fillRect(eBack + 1, ey, 1, 1);
+    }
+
+    // Nose bridge
+    g.fillStyle = skin4.hi;
+    g.fillRect(rx + rw - 1, ey + 1, 1, 3);
+    g.fillStyle = skin4.deep;
+    g.fillRect(rx + rw - 2, ey + 3, 1, 1);
+
+    // 12 beard styles
+    if (beard !== "NONE") {
+      g.fillStyle = beard === "STUBBLE" ? hair4.mid : hair4.base;
+      if (beard === "FULL" || beard === "HEAVY_BEARD" || beard === "VIKING") {
+        g.fillRect(rx, ry + rh - 5, rw, 5);
+        g.fillStyle = hair4.deep;
+        g.fillRect(rx, ry + rh - 4, 3, 4);
+      } else if (beard === "CHINSTRAP" || beard === "DAGESTANI") {
+        g.fillRect(rx, ry + rh - 4, rw, 3);
+        g.fillRect(rx, ry + Math.round(rh * 0.5), 2, 5);
+      } else if (beard === "GOATEE") {
+        g.fillRect(rx + rw - 5, ry + rh - 4, 4, 4);
+      } else if (beard === "MUSTACHE" || beard === "HANDLEBAR") {
+        g.fillRect(rx + rw - 6, ry + rh - 6, 5, 2);
+      } else {
+        g.fillRect(rx + 2, ry + rh - 3, rw - 3, 2);
+      }
+    }
+
+    // Mouth expression
+    const my = ry + rh - 4;
+    if (faceState === "FIERCE" || faceState === "VICTORY") {
+      g.fillStyle = ol;
+      g.fillRect(rx + rw - 6, my, 5, 3);
+      g.fillStyle = "#f8fafc";
+      g.fillRect(rx + rw - 5, my, 3, 1);
+      g.fillStyle = "#b91c1c";
+      g.fillRect(rx + rw - 5, my + 1, 3, 1);
+    } else if (faceState === "KO_OUT" || faceState === "GROGGY") {
+      g.fillStyle = ol;
+      g.fillRect(rx + rw - 5, my + 1, 4, 2);
+      if (faceState === "GROGGY") {
+        // blood trickle
+        g.fillStyle = "#dc2626";
+        g.fillRect(rx + rw - 2, ey + 2, 1, 5);
+        g.fillRect(rx + rw - 3, my + 2, 1, 2);
+      }
+    } else if (faceState === "GUARD_GRIT" || faceState === "WINCE") {
+      g.fillStyle = "#f8fafc";
+      g.fillRect(rx + rw - 5, my + 1, 4, 1);
+      g.fillStyle = ol;
+      g.fillRect(rx + rw - 6, my + 1, 1, 1);
+    } else {
+      g.fillStyle = ol;
+      g.fillRect(rx + rw - 5, my + 1, 4, 1);
+    }
+
+    // Scar / Cut
+    if (scar !== "NONE") {
+      g.fillStyle = "#991b1b";
+      g.fillRect(eBack, ey - 1, 1, 4);
+      g.fillStyle = skin4.hi;
+      g.fillRect(eBack + 1, ey - 1, 1, 2);
+    }
+  }
+
+  function _kofBuildSpriteCanvas(app, pose, animPhase, hitFlash, isWinnerCelebrate, opts) {
+    const W = 96, H = 128;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+
+    const vOpts = opts || {};
+    const phys = computeFighterPhysique(app);
+    const OL = "#0b0e16";
+    const skin4 = _kofShade4(hitFlash ? "#ffffff" : ((app.skin && app.skin.base) || "#d8a47f"));
+    const hair4 = _kofShade4((app.hairCol && app.hairCol.base) || "#1a1820");
+    const short4 = _kofShade4(app.shortsBase || "#1e293b");
+    const accent4 = _kofShade4(app.shortsAccent || "#ef4444");
+    const glove4 = _kofShade4(app.gloveBase || "#1f2430");
+    const tape4 = _kofShade4(app.gloveTape || "#ef4444");
+
+    const faceState = _kofNormalizeFace(vOpts.expression, pose, hitFlash, isWinnerCelebrate, vOpts.bleed || 0);
+
+    // 6.5~7.2 head-tall anatomical proportions driven by 6 body axes
+    const headH = 14;
+    const headW = 13;
+    const fMult = Math.max(0.84, Math.min(1.30, phys.frameMult || 1.0));
+    const lThick = Math.max(0.86, Math.min(1.26, phys.limbThickness || 1.0));
+    const nThick = Math.max(0.85, Math.min(1.25, phys.neckThickness || 1.0));
+    const tRatio = Math.max(0.40, Math.min(0.48, phys.torsoRatio || 0.44));
+    const lRatio = Math.max(0.44, Math.min(0.52, phys.legRatio || 0.48));
+    const aReach = Math.round(Math.max(-3, Math.min(10, (phys.reachExtraPx || 0) * 0.65)));
+
+    const bodyUnit = 100;
+    const torsoH = Math.round(bodyUnit * tRatio * 0.72); // ~31-35px
+    const legH = Math.round(bodyUnit * lRatio * 0.88);   // ~39-46px
+    const torsoW = Math.round(21 * fMult);
+    const hipW = Math.round(17 * fMult);
+    const thighW = Math.round(9 * lThick);
+    const calfW = Math.round(7 * lThick);
+    const armW = Math.round(7 * lThick);
+    const neckW = Math.round(8 * nThick);
+
+    const breathe = Math.round(Math.sin(animPhase * 2.2) * 1.4);
+    const groundY = 122;
+    const cx = 48;
+    const hipY = groundY - legH + breathe;
+    const shoulderY = hipY - torsoH;
+
+    // Action pose offsets (semi-side KOF stance)
+    const isPunch = ["JAB","CROSS","HOOK","UPPERCUT","SPIN_BACKFIST","ELBOW","CRITICAL","ROCKED"].includes(pose);
+    const isKick = ["LOW_KICK","MIDDLE_KICK","HIGH_KICK","KNEE","FLYING_KNEE"].includes(pose);
+    const isGuard = pose === "GUARD";
+    const isWin = isWinnerCelebrate || pose === "WIN_CELEBRATE";
+    const isStep = pose === "STEP" || pose === "TAKEDOWN" || pose === "SPRAWL";
+    const leanX = isPunch ? 6 : (isKick ? -4 : (pose === "SPRAWL" ? 7 : (isGuard ? -2 : 2)));
+
+    // --- BACK LEG (rear stance, bent knee) ---
+    const backKneeX = cx - 10;
+    const backKneeY = hipY + Math.round(legH * 0.48);
+    _kofRect4(g, cx - 11, hipY, thighW, Math.round(legH * 0.48), skin4, OL, 1);
+    _kofRect4(g, backKneeX - 4, backKneeY, calfW, Math.round(legH * 0.46), skin4, OL, 1);
+    // ankle wrap + rear foot
+    _kofRect4(g, backKneeX - 5, groundY - 8, calfW + 1, 4, tape4, OL, 1);
+    _kofRect4(g, backKneeX - 6, groundY - 4, calfW + 5, 4, skin4, OL, 1);
+
+    // --- FRONT LEG (leading stance, or kicking) ---
+    if (isKick) {
+      const kY = pose === "HIGH_KICK" ? shoulderY + 4 : (pose === "LOW_KICK" ? groundY - 22 : hipY + 2);
+      const kLen = 28 + Math.round((phys.legExtraPx || 0) * 0.8);
+      _kofRect4(g, cx + 2, hipY + 2, kLen, thighW - 1, skin4, OL, 1);
+      // ankle tape & shin highlight
+      _kofRect4(g, cx + kLen - 4, kY > hipY ? hipY + 2 : kY, 5, calfW, tape4, OL, 1);
+      _kofRect4(g, cx + kLen, kY > hipY ? hipY + 1 : kY, 7, 5, skin4, OL, 1);
+    } else {
+      const fKneeX = cx + 8 + (isStep ? 4 : 0);
+      const fKneeY = hipY + Math.round(legH * 0.46);
+      _kofRect4(g, cx + 1, hipY, thighW, Math.round(legH * 0.48), skin4, OL, 1);
+      // Quad muscle definition line
+      g.fillStyle = skin4.mid;
+      g.fillRect(cx + 4, hipY + 5, 1, Math.round(legH * 0.3));
+      _kofRect4(g, fKneeX - 2, fKneeY, calfW, Math.round(legH * 0.48), skin4, OL, 1);
+      g.fillStyle = skin4.hi;
+      g.fillRect(fKneeX + calfW - 4, fKneeY + 4, 1, Math.round(legH * 0.28));
+      // ankle wrap + front foot
+      _kofRect4(g, fKneeX - 2, groundY - 8, calfW + 1, 4, tape4, OL, 1);
+      _kofRect4(g, fKneeX - 2, groundY - 4, calfW + 6, 4, skin4, OL, 1);
+    }
+
+    // --- FIGHT SHORTS (folds + waistband + stripe/accent) ---
+    const sX = cx - Math.round(hipW / 2) - 1;
+    _kofRect4(g, sX, hipY - 3, hipW + 4, 15, short4, OL, 1);
+    // Waistband
+    g.fillStyle = accent4.base;
+    g.fillRect(sX, hipY - 3, hipW + 4, 3);
+    g.fillStyle = accent4.hi;
+    g.fillRect(sX + 2, hipY - 3, hipW, 1);
+    // Side stripe/pattern folds
+    g.fillStyle = accent4.base;
+    g.fillRect(sX + hipW, hipY, 3, 11);
+    g.fillStyle = short4.deep;
+    g.fillRect(sX + Math.round(hipW * 0.48), hipY + 5, 2, 7);
+
+    // --- BACK ARM (retracted guard or cross swing) ---
+    const bArmX = cx - Math.round(torsoW / 2) - 4 + leanX;
+    _kofRect4(g, bArmX, shoulderY + 2, armW, 14, skin4, OL, 1);
+    // Back glove
+    _kofRect4(g, bArmX - 2 + (pose === "CROSS" ? 28 + aReach : 0), shoulderY + (isWin ? -18 : 6), 8, 8, glove4, OL, 1);
+    g.fillStyle = tape4.base;
+    g.fillRect(bArmX - 1 + (pose === "CROSS" ? 28 + aReach : 0), shoulderY + (isWin ? -11 : 11), 6, 2);
+
+    // --- TORSO (twisted semi-side shoulders, pectorals, lats, abs) ---
+    const tX = cx - Math.round(torsoW / 2) + leanX;
+    _kofRect4(g, tX, shoulderY, torsoW, torsoH, skin4, OL, 1);
+    // Pectoral lines
+    g.fillStyle = skin4.mid;
+    g.fillRect(tX + 3, shoulderY + 9, torsoW - 5, 1);
+    g.fillStyle = skin4.deep;
+    g.fillRect(tX + Math.round(torsoW * 0.56), shoulderY + 4, 1, 6);
+    g.fillStyle = skin4.hi;
+    g.fillRect(tX + 4, shoulderY + 4, Math.round(torsoW * 0.35), 2);
+    // 6-pack abs / oblique definition
+    g.fillStyle = skin4.mid;
+    for (let r = 0; r < 3; r++) {
+      g.fillRect(tX + Math.round(torsoW * 0.34), shoulderY + 13 + r * 5, 4, 1);
+      g.fillRect(tX + Math.round(torsoW * 0.62), shoulderY + 13 + r * 5, 3, 1);
+    }
+    g.fillStyle = skin4.deep;
+    g.fillRect(tX + 2, shoulderY + 10, 2, torsoH - 12); // lats shadow
+
+    // Tattoo ink on chest/arms
+    if (app.tattoo !== "NONE" || (app.tattooType && app.tattooType !== "NONE")) {
+      g.fillStyle = "rgba(30,41,59,0.52)";
+      g.fillRect(tX + 2, shoulderY + 5, 4, 10);
+      g.fillRect(tX + 3, shoulderY + 15, 2, 6);
+    }
+
+    // --- NECK & HEAD ---
+    const neckX = cx - Math.round(neckW / 2) + leanX + 1;
+    _kofRect4(g, neckX, shoulderY - 5, neckW, 6, skin4, OL, 1);
+    const headX = cx - Math.round(headW / 2) + leanX + 2;
+    const headY = shoulderY - headH - 3;
+    _kofDrawHeadDetail(g, headX, headY, headW, headH, app, faceState, skin4, hair4, OL);
+
+    // --- FRONT ARM (deltoid + bicep + forearm + hand taping + MMA glove) ---
+    const deltoidX = cx + Math.round(torsoW / 2) - 5 + leanX;
+    _kofRect4(g, deltoidX, shoulderY + 1, armW + 1, 9, skin4, OL, 1); // deltoid cap
+    let fistX = deltoidX + 8;
+    let fistY = shoulderY + 1;
+    if (isPunch) {
+      const ext = (pose === "JAB" || pose === "CROSS" || pose === "CRITICAL" ? 26 : 18) + aReach;
+      const pyOff = pose === "UPPERCUT" ? -8 : (pose === "HOOK" ? -2 : 0);
+      _kofRect4(g, deltoidX + 4, shoulderY + 2 + pyOff, ext, armW - 1, skin4, OL, 1);
+      // tape wrap
+      _kofRect4(g, deltoidX + ext - 1, shoulderY + 2 + pyOff, 4, armW - 1, tape4, OL, 1);
+      fistX = deltoidX + ext + 2;
+      fistY = shoulderY + 1 + pyOff;
+      // speed-line motion trail
+      g.fillStyle = "rgba(255,255,255,0.68)";
+      g.fillRect(deltoidX + 2, shoulderY + 4 + pyOff, ext - 8, 1);
+    } else if (isGuard) {
+      _kofRect4(g, deltoidX + 2, shoulderY - 8, armW - 1, 14, skin4, OL, 1);
+      fistX = deltoidX + 4;
+      fistY = shoulderY - 12;
+    } else if (isWin) {
+      _kofRect4(g, deltoidX + 2, shoulderY - 18, armW - 1, 20, skin4, OL, 1);
+      fistX = deltoidX + 1;
+      fistY = shoulderY - 24;
+    } else {
+      // KOF semi-side fighting guard
+      _kofRect4(g, deltoidX + 2, shoulderY + 7, 11 + Math.round(aReach * 0.4), armW - 1, skin4, OL, 1);
+      _kofRect4(g, deltoidX + 8 + Math.round(aReach * 0.4), shoulderY - 1, armW - 1, 11, skin4, OL, 1);
+      fistX = deltoidX + 9 + Math.round(aReach * 0.4);
+      fistY = shoulderY - 5;
+    }
+    // Front MMA glove + wrist tape
+    _kofRect4(g, fistX, fistY, 9, 8, glove4, OL, 1);
+    g.fillStyle = tape4.base;
+    g.fillRect(fistX, fistY + 6, 8, 2);
+    g.fillStyle = glove4.hi;
+    g.fillRect(fistX + 5, fistY + 1, 3, 2);
+
+    return c;
+  }
+
   function drawPixelFighter(ctx, px, py, app, pose, facing, animPhase, hitFlash, isWinnerCelebrate, opts) {
     const s = facing >= 0 ? 1 : -1;
     const vOpts = opts || {};
-    const isHeavy = app.build === "HEAVY";
     const phys = computeFighterPhysique(app);
     const hScale = phys.heightScale;
-    const rExt = phys.reachExtraPx;
-    const lExt = phys.legExtraPx;
-    const torsoW = Math.round(((isHeavy ? 20 : 16) * (phys.frameMult || 1)) * 10) / 10;
-    const torsoX = -torsoW / 2;
-    const legW = Math.round(((isHeavy ? 7 : 5.4) * (phys.limbThickness || 1)) * 10) / 10;
-    const OL = "#0d111a";
-    const choreoSample = vOpts.choreoSample || null;
-    const rx = vOpts.reaction || null;
-    const expr = vOpts.expression || (pose === "KO_BODY" ? "KO" : (isWinnerCelebrate || pose === "WIN_CELEBRATE" ? "WIN" : (hitFlash ? "STUN" : (vOpts.bleed > 2 ? "FATIGUE" : "IDLE"))));
 
-    // 그라운드 포즈는 실제 키 스케일에 맞춰 그림자와 회전 축을 보정해 매트에 자연스럽게 안착 (원본 형태 유지)
     if (pose === "GROUND_BOT" || pose === "KO_DOWN") {
-      const shW = Math.round(56 * hScale);
+      const shW = Math.round(62 * hScale);
       ctx.save();
       ctx.fillStyle = "rgba(15,23,42,0.34)";
       ctx.beginPath();
-      ctx.ellipse(px, py + 15, shW / 2, 3.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py + 15, shW / 2, 3.8, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.translate(Math.round(px), Math.round(py + 10));
+      ctx.translate(Math.round(px), Math.round(py + 12));
       ctx.rotate(s === 1 ? -1.42 : 1.42);
-      drawPixelFighter(ctx, 0, Math.round(8 * hScale), app, pose === "KO_DOWN" ? "KO_BODY" : "GUARD", s, animPhase, hitFlash, false);
+      drawPixelFighter(ctx, 0, Math.round(10 * hScale), app, pose === "KO_DOWN" ? "KO_BODY" : "GUARD", s, animPhase, hitFlash, false, vOpts);
       ctx.restore();
       return;
     }
 
     if (pose === "GROUND_TOP" || pose === "GNP") {
-      const shW = Math.round(40 * hScale);
+      const shW = Math.round(42 * hScale);
       ctx.save();
       ctx.fillStyle = "rgba(15,23,42,0.28)";
       ctx.beginPath();
       ctx.ellipse(px, py + 15, shW / 2, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.translate(Math.round(px), Math.round(py - Math.round(3 * hScale)));
+      ctx.translate(Math.round(px), Math.round(py - Math.round(4 * hScale)));
       ctx.rotate(s === 1 ? 0.36 : -0.36);
-      drawPixelFighter(ctx, 0, 0, app, "GNP_BODY", s, animPhase, hitFlash, false);
+      drawPixelFighter(ctx, 0, 0, app, "GNP_BODY", s, animPhase, hitFlash, false, vOpts);
       ctx.restore();
       return;
     }
 
     if (pose === "SUB") {
-      const shW = Math.round(40 * hScale);
+      const shW = Math.round(42 * hScale);
       ctx.save();
       ctx.fillStyle = "rgba(15,23,42,0.28)";
       ctx.beginPath();
       ctx.ellipse(px, py + 15, shW / 2, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.translate(Math.round(px), Math.round(py - Math.round(1 * hScale)));
+      ctx.translate(Math.round(px), Math.round(py - Math.round(2 * hScale)));
       ctx.rotate(s === 1 ? 0.52 : -0.52);
-      drawPixelFighter(ctx, 0, 0, app, "SUB_BODY", s, animPhase, hitFlash, false);
+      drawPixelFighter(ctx, 0, 0, app, "SUB_BODY", s, animPhase, hitFlash, false, vOpts);
       ctx.restore();
       return;
     }
 
     const isGroundReused = pose === "GNP_BODY" || pose === "SUB_BODY" || pose === "KO_BODY";
-
-    // 부드러운 타원 그림자 (발바닥 y = py + 19 기준선 정확히 정렬)
     if (!isGroundReused) {
-      const shW = (isHeavy ? 18 : 15) * hScale;
+      const shW = Math.round(22 * hScale);
       ctx.save();
-      ctx.fillStyle = "rgba(15,23,42,0.28)";
+      ctx.fillStyle = "rgba(15,23,42,0.32)";
       ctx.beginPath();
-      ctx.ellipse(px, py + 20.5, shW, 3.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(15,23,42,0.16)";
-      ctx.beginPath();
-      ctx.ellipse(px, py + 21, shW + 3, 4.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py + 20.5, shW, 4.0, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 발바닥 기준선(py + 19) 피벗 균일 스케일링
+    const sprite = _kofBuildSpriteCanvas(app, pose, animPhase, hitFlash, isWinnerCelebrate, vOpts);
+    const drawScale = (vOpts.renderScale || 0.72) * hScale; // ~88-96px on logical arena, crisp pixel art
+    const dw = Math.round(sprite.width * drawScale);
+    const dh = Math.round(sprite.height * drawScale);
+
     ctx.save();
-    ctx.translate(px, py + 19);
-    ctx.scale(hScale, hScale);
-    ctx.translate(0, -19);
-
-    const mx = (x, w) => (s === 1 ? x : -(x + w));
-    const mcx = (x) => (s === 1 ? x : -x);
-
-    const rrPath = (x, y, w, h, r) => {
-      const rx = Math.max(0, Math.min(r, w / 2, h / 2));
-      ctx.beginPath();
-      ctx.moveTo(x + rx, y);
-      ctx.arcTo(x + w, y, x + w, y + h, rx);
-      ctx.arcTo(x + w, y + h, x, y + h, rx);
-      ctx.arcTo(x, y + h, x, y, rx);
-      ctx.arcTo(x, y, x + w, y, rx);
-      ctx.closePath();
-    };
-
-    const rBox = (x, y, w, h, r, col, ol, lw = 1.25) => {
-      const xx = mx(x, w);
-      rrPath(xx, y, w, h, r);
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fill();
-      if (ol !== null) {
-        ctx.lineWidth = lw;
-        ctx.strokeStyle = hitFlash ? "#ffffff" : (ol || OL);
-        ctx.stroke();
-      }
-    };
-
-    const rFill = (x, y, w, h, r, col) => {
-      const xx = mx(x, w);
-      rrPath(xx, y, w, h, r);
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fill();
-    };
-
-    const rEllipse = (cx, cy, rx, ry, col, ol = null, lw = 1.2) => {
-      ctx.beginPath();
-      ctx.ellipse(mcx(cx), cy, Math.max(0.4, rx), Math.max(0.4, ry), 0, 0, Math.PI * 2);
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fill();
-      if (ol) {
-        ctx.lineWidth = lw;
-        ctx.strokeStyle = hitFlash ? "#ffffff" : ol;
-        ctx.stroke();
-      }
-    };
-
-    const choreoLean = choreoSample ? Math.max(-6, Math.min(7, choreoSample.torsoLean * 8)) : 0;
-    const rxLean = rx ? (rx.torsoOffset || 0) * 6 : 0;
-    const choreoJump = choreoSample ? (choreoSample.jumpOffsetY || 0) * 0.65 : 0;
-    const bob = isGroundReused ? 0 : Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" || pose === "CORNER_WALK" ? 1.4 : 0.65);
-    const lean = choreoSample ? choreoLean : ((pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 2.6
-      : (pose === "DODGE" || pose === "SPRAWL" ? -3.4 : (pose === "GNP_BODY" || pose === "SUB_BODY" ? 2.5 : 0))) + rxLean;
-    const crouchY = (rx && rx.crouchY ? rx.crouchY * 0.6 : 0) + choreoJump + ((pose === "TAKEDOWN" || pose === "DODGE" || pose === "SPRAWL") ? 4.4 : (pose === "FLYING_KNEE" ? -5.5 : 0));
-    const baseY = bob + crouchY;
-
-    // 1. 둥글고 탄탄한 다리 + 발
-    if (pose === "LOW_KICK") {
-      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
-      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
-      const lkW = Math.max(15, 20 + lExt);
-      rBox(2, 7 + baseY, lkW, 5.8, 2.8, app.skin.base, OL, 1.2);
-      rFill(2 + lkW - 5.5, 7.6 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
-    } else if (pose === "MIDDLE_KICK") {
-      const mkW = Math.max(16, 21 + lExt);
-      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
-      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
-      rBox(2, 1 + baseY, mkW, 5.8, 2.8, app.skin.base, OL, 1.2);
-      rFill(2 + mkW - 5.5, 1.6 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
-    } else if (pose === "HIGH_KICK") {
-      const hkW = Math.max(17, 22 + lExt);
-      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
-      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
-      rBox(2, -7 + baseY, hkW, 5.8, 2.8, app.skin.base, OL, 1.2);
-      rFill(2 + hkW - 5.5, -6.4 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
-    } else if (pose === "KNEE" || pose === "FLYING_KNEE") {
-      rBox(torsoX + 2, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
-      rBox(3, -1 + baseY, 10, 8.6, 3.2, app.skin.base, OL, 1.2);
-      rFill(8.5, 0.8 + baseY, 3.8, 3.2, 1.5, app.skin.hi);
-    } else {
-      const stepOsc = (pose === "STEP" || pose === "CORNER_WALK") ? Math.sin(animPhase * 9) * 2.6 : 0;
-      rBox(torsoX + 1 - stepOsc, 9.8 + baseY, legW, 8.8, 2.5, app.skin.shade, OL, 1.2);
-      rEllipse(torsoX + 1 - stepOsc + legW / 2 + 0.4, 18.2 + baseY, legW * 0.60, 1.85, "#161b26", OL, 0.9);
-      rBox(torsoX + torsoW - legW - 1 + stepOsc, 9.8 + baseY, legW, 8.8, 2.5, app.skin.base, OL, 1.2);
-      rEllipse(torsoX + torsoW - legW - 1 + stepOsc + legW / 2 + 0.5, 18.2 + baseY, legW * 0.60, 1.85, "#161b26", OL, 0.9);
-    }
-
-    // 2. 둥근 파이트 쇼츠 (패턴 4종 + 깔끔한 허리 밴드)
-    rBox(torsoX + lean, 2.8 + baseY, torsoW, 8.2, 3.0, app.shortsBase, OL, 1.25);
-    rFill(torsoX + lean + 0.6, 3.2 + baseY, torsoW - 1.2, 2.1, 1.0, "#111827");
-    if (app.shortsPattern === "STRIPE") {
-      rFill(torsoX + lean + 1.4, 5.2 + baseY, 2.8, 5.2, 1.1, app.shortsAccent);
-      rFill(torsoX + lean + torsoW - 4.2, 5.2 + baseY, 2.8, 5.2, 1.1, app.shortsAccent);
-    } else if (app.shortsPattern === "CAMO") {
-      rEllipse(torsoX + lean + 4.0, 6.9 + baseY, 2.2, 1.3, shadeHexV96(app.shortsBase, -38));
-      rEllipse(torsoX + lean + 10.6, 7.6 + baseY, 2.6, 1.4, shadeHexV96(app.shortsBase, 30));
-      rEllipse(torsoX + lean + 5.2, 9.1 + baseY, 1.9, 1.0, "#1f2937");
-    } else if (app.shortsPattern === "FLAG_BAND") {
-      rFill(torsoX + lean + 0.5, 3.1 + baseY, torsoW - 1.0, 1.9, 0.9, app.shortsAccent);
-      rFill(torsoX + lean + 0.5, 8.9 + baseY, torsoW - 1.0, 1.8, 0.9, app.shortsAccent);
-    } else {
-      rEllipse(torsoX + lean + 3.8, 7.2 + baseY, 1.8, 1.8, app.shortsAccent);
-    }
-    // 가랑이 중앙 슬릿
-    rFill(torsoX + lean + torsoW / 2 - 0.8, 8.2 + baseY, 1.6, 2.8, 0.8, OL);
-
-    // 3. 부드럽고 다부진 상체 (3톤 근육 입체 음영 + 가슴 타투)
-    rBox(torsoX + lean, -9.2 + baseY, torsoW, 12.6, 4.2, app.skin.base, OL, 1.25);
-    rFill(torsoX + lean + 0.8, -8.2 + baseY, 3.8, 10.6, 2.0, app.skin.shade);
-    rEllipse(torsoX + lean + torsoW - 4.2, -4.6 + baseY, 2.6, 2.2, app.skin.hi);
-    // 은은한 흉근/복근 라인
-    rFill(torsoX + lean + 4.4, -2.0 + baseY, torsoW - 8.8, 0.9, 0.45, app.skin.shade);
-    if (app.tattoo === "CHEST" || app.tattoo === "BOTH") {
-      rEllipse(torsoX + lean + 6.4, -5.8 + baseY, 2.8, 1.3, "rgba(18,22,30,0.50)");
-      rEllipse(torsoX + lean + 8.6, -4.1 + baseY, 2.1, 1.0, "rgba(18,22,30,0.40)");
-    }
-
-    // 4. 메이플스토리 감성 둥글둥글 치비 빅 헤드 (23.6 x 21.2 부드러운 타원 + 볼터치 + 귀)
-    const hw = 23.6, hh = 21.2;
-    const hx = -11.8 + lean;
-    const hy = -30.6 + baseY;
-    const headCx = hx + hw / 2;
-    const headCy = hy + hh / 2;
-    // 둥근 귀
-    rEllipse(hx - 0.5, hy + 11.4, 2.7, 3.0, app.skin.base, OL, 1.15);
-    rEllipse(hx - 0.2, hy + 11.5, 1.3, 1.5, app.skin.shade);
-    // 부드러운 타원형 얼굴 본체
-    rEllipse(headCx, headCy, hw / 2, hh / 2, app.skin.base, OL, 1.35);
-    // 3톤 입체 셰이딩 (좌측/턱선 소프트 음영 + 이마 광택)
-    rEllipse(hx + 4.2, headCy + 1.0, 2.8, 6.2, app.skin.shade);
-    rEllipse(headCx + 0.5, hy + hh - 2.6, 7.6, 1.8, app.skin.shade);
-    rEllipse(headCx + 1.4, hy + 4.0, 5.2, 1.9, app.skin.hi);
-    // 은은한 볼터치 (귀여운 생기 포인트) + v112 개성 디테일 (콜리플라워 이어·흉터·액세서리·실시간 출혈/땀)
-    if (!hitFlash && pose !== "KO_BODY") {
-      rEllipse(hx + 6.4, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
-      rEllipse(hx + 16.8, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
-    }
-    if (app.cauliflowerEar) {
-      rEllipse(hx - 0.8, hy + 11.4, 3.2, 3.4, shadeHexV96(app.skin.shade, -16), OL, 0.9);
-    }
-    if (app.scarType && app.scarType !== "NONE") {
-      ctx.save();
-      ctx.strokeStyle = "rgba(185, 28, 28, 0.55)";
-      ctx.lineWidth = 1.05;
-      ctx.beginPath();
-      if (app.scarType === "BROW_CUT") { ctx.moveTo(mcx(hx + 6.0), hy + 5.6); ctx.lineTo(mcx(hx + 8.6), hy + 8.2); }
-      else if (app.scarType === "CHEEK_LINE") { ctx.moveTo(mcx(hx + 15.6), hy + 12.6); ctx.lineTo(mcx(hx + 19.2), hy + 14.2); }
-      else if (app.scarType === "NOSE_BRIDGE") { ctx.moveTo(mcx(hx + 10.6), hy + 10.8); ctx.lineTo(mcx(hx + 13.8), hy + 11.4); }
-      else { ctx.moveTo(mcx(hx + 8.5), hy + 16.8); ctx.lineTo(mcx(hx + 12.5), hy + 17.6); }
-      ctx.stroke();
-      ctx.restore();
-    }
-    if (app.accessory === "HEADBAND") {
-      rFill(hx - 0.6, hy + 3.4, hw + 1.2, 2.8, 1.1, app.gloveTape || "#ef4444");
-    } else if (app.accessory === "NOSE_BAND") {
-      rFill(hx + 9.8, hy + 11.0, 4.8, 1.9, 0.8, "#f8fafc");
-    }
-    if ((vOpts.bleed || 0) >= 1) {
-      rEllipse(hx + 7.2, hy + 8.0, 1.6, 1.2, "#dc2626");
-      rFill(hx + 6.8, hy + 8.2, 0.9, Math.min(6, 2 + (vOpts.bleed || 1)), 0.4, "#b91c1c");
-    }
-    if ((vOpts.sweat || 0) > 0 || expr === "FATIGUE") {
-      rEllipse(hx + 19.6, hy + 7.4, 1.0, 1.5, "#38bdf8");
-    }
-
-    // 헤어스타일 (11종 + 푹신한 구름형 베이지 양털 파파카!)
-    if (app.hairStyle === "PAPAKHA") {
-      // 푹신하고 둥근 다층 양털 파파카
-      const puffs = [
-        [headCx - 11.2, hy - 2.2, 5.4, 5.0, "#e5d5b5"],
-        [headCx - 6.6,  hy - 6.8, 6.2, 5.4, "#efe4cd"],
-        [headCx + 0.0,  hy - 8.8, 7.0, 5.6, "#f7f0e0"],
-        [headCx + 6.8,  hy - 6.6, 6.2, 5.4, "#efe4cd"],
-        [headCx + 11.2, hy - 2.0, 5.2, 4.9, "#e5d5b5"]
-      ];
-      puffs.forEach(([cx, cy, rx, ry, col]) => rEllipse(cx, cy, rx, ry, col, OL, 1.15));
-      // 내부 하이라이트 & 털 결 음영
-      rEllipse(headCx - 5.2, hy - 6.6, 3.0, 2.1, "#fcf8f0");
-      rEllipse(headCx + 0.5, hy - 8.6, 3.8, 2.3, "#ffffff");
-      rEllipse(headCx + 6.6, hy - 6.4, 2.8, 2.0, "#fcf8f0");
-      rEllipse(headCx - 8.8, hy - 1.2, 2.5, 1.8, "#c8b38e");
-      rEllipse(headCx + 0.0, hy - 2.8, 3.8, 1.8, "#d4c19e");
-      rEllipse(headCx + 8.6, hy - 1.2, 2.4, 1.8, "#c8b38e");
-      rFill(hx - 1.8, hy - 2.0, hw + 3.6, 4.6, 2.2, "#eadcc1");
-    } else if (app.hairStyle === "AFRO") {
-      rEllipse(headCx - 8.5, hy - 1.5, 6.0, 5.8, app.hairCol.base, OL, 1.15);
-      rEllipse(headCx + 8.5, hy - 1.5, 6.0, 5.8, app.hairCol.base, OL, 1.15);
-      rEllipse(headCx, hy - 5.2, 11.8, 7.2, app.hairCol.base, OL, 1.2);
-      rEllipse(headCx - 3.6, hy - 7.0, 4.4, 2.2, app.hairCol.hi);
-      rEllipse(headCx + 4.8, hy - 5.8, 3.0, 1.7, app.hairCol.hi);
-    } else if (app.hairStyle === "CURLY") {
-      [-8, -3, 2, 7].forEach((dx, i) => {
-        rEllipse(headCx + dx, hy - 2.0 - (i === 1 || i === 2 ? 1.8 : 0), 4.6, 3.8, app.hairCol.base, OL, 1.1);
-      });
-      rEllipse(headCx - 3.2, hy - 3.2, 3.0, 1.5, app.hairCol.hi);
-      rEllipse(headCx + 4.2, hy - 2.4, 2.8, 1.5, app.hairCol.hi);
-    } else if (app.hairStyle === "LONG_BUN") {
-      rEllipse(hx - 3.8, hy + 3.4, 4.2, 4.0, app.hairCol.base, OL, 1.15);
-      rEllipse(headCx, hy + 0.2, 11.8, 5.2, app.hairCol.base, OL, 1.15);
-      rEllipse(headCx + 2.2, hy - 1.2, 4.6, 1.6, app.hairCol.hi);
-    } else if (app.hairStyle === "TWOBLOCK" || app.hairStyle === "CROP") {
-      rEllipse(headCx, hy + 0.4, 11.6, 5.6, app.hairCol.base, OL, 1.15);
-      rFill(hx + 3.5, hy + 2.6, 6.2, 3.4, 1.6, app.hairCol.base);
-      rFill(hx + 10.6, hy + 2.2, 6.8, 3.5, 1.6, app.hairCol.base);
-      rEllipse(headCx + 1.2, hy - 1.2, 5.0, 1.5, app.hairCol.hi);
-    } else if (app.hairStyle === "SLICKBACK") {
-      rEllipse(headCx - 0.8, hy - 0.4, 11.8, 4.8, app.hairCol.base, OL, 1.15);
-      rEllipse(headCx + 2.0, hy - 1.6, 5.6, 1.5, app.hairCol.hi);
-    } else if (app.hairStyle === "SPIKY") {
-      rEllipse(headCx, hy + 0.2, 11.2, 4.6, app.hairCol.base, OL, 1.1);
-      rEllipse(headCx - 5.2, hy - 4.0, 3.0, 4.0, app.hairCol.base, OL, 1.0);
-      rEllipse(headCx + 0.4, hy - 5.2, 3.2, 4.6, app.hairCol.base, OL, 1.0);
-      rEllipse(headCx + 5.6, hy - 3.6, 2.8, 3.8, app.hairCol.hi, OL, 1.0);
-    } else if (app.hairStyle === "FADE") {
-      rEllipse(headCx, hy + 0.0, 10.8, 4.2, app.hairCol.base, OL, 1.15);
-      rFill(hx + 1.2, hy + 3.4, 3.2, 4.2, 1.4, "rgba(25,22,20,0.52)");
-      rFill(hx + 1.0, hy + 7.2, 2.2, 3.2, 1.0, "rgba(25,22,20,0.28)");
-      rEllipse(headCx + 0.8, hy - 1.0, 4.6, 1.4, app.hairCol.hi);
-    } else if (app.hairStyle === "SHORT" || app.hairStyle === "BUZZ") {
-      const shRy = app.hairStyle === "BUZZ" ? 3.2 : 4.6;
-      rEllipse(headCx, hy + 0.3, 10.8, shRy, app.hairCol.base, OL, 1.1);
-      rEllipse(headCx + 0.6, hy - 0.8, 4.5, 1.3, app.hairCol.hi);
-    } else {
-      // BALD 부드러운 광택 포인트
-      rEllipse(headCx + 1.0, hy + 2.4, 4.4, 1.6, app.skin.hi);
-      rEllipse(headCx - 2.6, hy + 3.6, 1.6, 1.0, "#fff7ed");
-    }
-
-    // 5. 메이플스토리 감성 크고 초롱초롱한 눈 (이중 흰 하이라이트 + 부드러운 눈썹)
-    const isAngry = ["JAB","CROSS","HOOK","UPPERCUT","SPIN_BACKFIST","LOW_KICK","MIDDLE_KICK","HIGH_KICK","KNEE","FLYING_KNEE","ELBOW","TAKEDOWN","GNP_BODY","SUB_BODY"].includes(pose);
-    const eyeY = hy + 10.2;
-    // 작고 귀여운 코 음영
-    rEllipse(hx + 12.2, eyeY + 2.5, 1.0, 0.7, app.skin.shade);
-
-    const drawGlossyEye = (ecx, ecy) => {
-      // 흰자 + 짙은 외곽선
-      rEllipse(ecx, ecy, 2.55, 2.95, "#ffffff", OL, 0.85);
-      // 짙은 홍채/눈동자 (메이플풍 큼직한 동공)
-      rEllipse(ecx + 0.35, ecy + 0.25, 1.75, 2.25, "#111827");
-      // 하단 은은한 브라운/슬레이트 반사광
-      rEllipse(ecx + 0.35, ecy + 1.4, 1.05, 0.65, "#3b475d");
-      // 윤기 나는 이중 흰 하이라이트 (큰 원 + 작은 점)
-      rEllipse(ecx - 0.45, ecy - 0.9, 0.92, 0.92, "#ffffff");
-      rEllipse(ecx + 0.95, ecy + 0.95, 0.48, 0.48, "#f8fafc");
-    };
-
-    if (pose === "KO_BODY") {
-      ctx.save();
-      ctx.strokeStyle = OL;
-      ctx.lineWidth = 1.3;
-      ctx.lineCap = "round";
-      [hx + 8.0, hx + 15.2].forEach(ex => {
-        const cx = mcx(ex);
-        ctx.beginPath();
-        ctx.moveTo(cx - 1.8, eyeY - 1.6); ctx.lineTo(cx + 1.8, eyeY + 1.6);
-        ctx.moveTo(cx + 1.8, eyeY - 1.6); ctx.lineTo(cx - 1.8, eyeY + 1.6);
-        ctx.stroke();
-      });
-      ctx.restore();
-    } else if (hitFlash) {
-      rFill(hx + 6.0, eyeY - 0.5, 4.4, 1.8, 0.9, OL);
-      rFill(hx + 13.0, eyeY - 0.5, 4.4, 1.8, 0.9, OL);
-    } else {
-      drawGlossyEye(hx + 8.1, eyeY);
-      drawGlossyEye(hx + 15.1, eyeY);
-      // 부드럽고 또렷한 눈썹
-      ctx.save();
-      ctx.strokeStyle = "#11131a";
-      ctx.lineWidth = app.browStyle === "THICK" ? 1.85 : 1.5;
-      ctx.lineCap = "round";
-      if (isAngry) {
-        ctx.beginPath();
-        ctx.moveTo(mcx(hx + 5.6), eyeY - 4.0); ctx.lineTo(mcx(hx + 10.2), eyeY - 2.9);
-        ctx.moveTo(mcx(hx + 13.0), eyeY - 2.9); ctx.lineTo(mcx(hx + 17.6), eyeY - 4.0);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(mcx(hx + 5.8), eyeY - 3.6); ctx.quadraticCurveTo(mcx(hx + 8.0), eyeY - 4.5, mcx(hx + 10.2), eyeY - 3.5);
-        ctx.moveTo(mcx(hx + 13.0), eyeY - 3.5); ctx.quadraticCurveTo(mcx(hx + 15.2), eyeY - 4.5, mcx(hx + 17.4), eyeY - 3.6);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 6. 둥근 턱선을 따라 자연스럽게 감싸는 6종 수염 + 표정 입매
-    if (app.beard === "FULL") {
-      rEllipse(headCx, hy + 16.6, 8.8, 4.4, app.hairCol.base, OL, 0.9);
-      rFill(hx + 2.0, hy + 11.4, 2.8, 4.6, 1.4, app.hairCol.base);
-      rEllipse(headCx + 0.6, hy + 15.5, 3.2, 1.3, app.skin.base);
-      rFill(hx + 9.4, hy + 15.4, 4.0, 0.9, 0.45, "#2b1c15");
-    } else if (app.beard === "CHINSTRAP") {
-      rFill(hx + 1.6, hy + 11.2, 2.5, 6.2, 1.2, "#15161e");
-      rFill(hx + 3.4, hy + 16.6, 15.8, 2.8, 1.4, "#15161e");
-      rFill(hx + 17.4, hy + 13.0, 2.4, 5.2, 1.2, "#15161e");
-      rFill(hx + 9.4, hy + 15.6, 4.2, 0.9, 0.45, "#2b1c15");
-    } else if (app.beard === "GOATEE") {
-      rEllipse(headCx + 0.4, hy + 17.0, 3.8, 3.0, app.hairCol.base, OL, 0.8);
-      rEllipse(headCx + 0.5, hy + 15.7, 2.2, 1.0, app.skin.base);
-      rFill(hx + 9.7, hy + 15.6, 3.4, 0.9, 0.45, "#2b1c15");
-    } else if (app.beard === "MUSTACHE") {
-      rEllipse(headCx + 0.2, hy + 14.8, 4.6, 1.4, app.hairCol.base);
-    } else if (app.beard === "STUBBLE") {
-      rEllipse(headCx, hy + 16.8, 7.6, 3.0, "rgba(25,20,18,0.32)");
-      rFill(hx + 9.6, hy + 15.8, 3.8, 0.9, 0.45, "#3a261d");
-    } else {
-      // 귀엽고 자신감 있는 곡선 입매
-      ctx.save();
-      ctx.strokeStyle = "#5c3322";
-      ctx.lineWidth = 1.15;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      if (isAngry) {
-        ctx.moveTo(mcx(hx + 9.6), hy + 16.0);
-        ctx.lineTo(mcx(hx + 13.8), hy + 15.6);
-      } else {
-        ctx.moveTo(mcx(hx + 9.6), hy + 15.6);
-        ctx.quadraticCurveTo(mcx(hx + 11.7), hy + 17.0, mcx(hx + 13.8), hy + 15.6);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 7. 둥글고 청키한 핑거리스 MMA 글러브 + 선명한 코너 손목 테이핑
-    const drawGlove = (gx, gy) => {
-      rBox(gx, gy, 7.2, 7.2, 2.9, "#1c202a", OL, 1.25);
-      rEllipse(gx + 2.4, gy + 2.2, 1.4, 1.0, "#64748b");
-      rFill(gx + 0.7, gy + 4.9, 5.8, 1.9, 0.85, app.gloveTape || "#f8fafc");
-    };
-    const armInk = (ax, ay, aw, ah) => {
-      if (app.tattoo === "ARMS" || app.tattoo === "BOTH") {
-        rFill(ax + 1, ay + 1, Math.max(2, aw - 2.6), Math.max(2, ah - 2), 1.0, "rgba(20,24,34,0.45)");
-      }
-    };
-
-    // 팔 리치(reachExtraPx) 전 포즈 일관 반영
-    if (pose === "WIN_CELEBRATE" || isWinnerCelebrate) {
-      const celExt = rExt * 0.6;
-      rBox(-14 + lean, -25 - celExt + baseY, 5.0, Math.max(12, 16 + celExt), 2.3, app.skin.shade, OL, 1.2);
-      armInk(-14 + lean, -23 - celExt + baseY, 5.0, Math.max(8, 10 + celExt));
-      drawGlove(-15 + lean, -31 - celExt + baseY);
-      rBox(9 + lean, -26 - celExt + baseY, 5.0, Math.max(13, 17 + celExt), 2.3, app.skin.base, OL, 1.2);
-      armInk(9 + lean, -24 - celExt + baseY, 5.0, Math.max(8, 10 + celExt));
-      drawGlove(8 + lean, -32 - celExt + baseY);
-    } else if (pose === "JAB") {
-      const jabLen = Math.max(11, 17 + rExt);
-      rBox(7 + lean, -10 + baseY, jabLen, 5.0, 2.4, app.skin.base, OL, 1.2);
-      armInk(9 + lean, -10 + baseY, Math.max(5, jabLen * 0.55), 5.0);
-      drawGlove(7 + lean + jabLen - 2, -11.2 + baseY);
-      drawGlove(0 + lean, -6 + baseY);
-    } else if (pose === "CROSS" || pose === "HOOK" || pose === "SPIN_BACKFIST") {
-      const crLen = Math.max(14, 21 + rExt * 1.15);
-      rBox(5 + lean, -12 + baseY, crLen, 5.6, 2.6, app.skin.base, OL, 1.2);
-      armInk(7 + lean, -12 + baseY, Math.max(6, crLen * 0.55), 5.6);
-      drawGlove(5 + lean + crLen - 3, -13 + baseY);
-      drawGlove(-3 + lean, -7 + baseY);
-    } else if (pose === "UPPERCUT") {
-      const upExt = rExt * 0.6;
-      rBox(6 + lean, -20 - upExt + baseY, 6.4, Math.max(11, 15 + upExt), 2.8, app.skin.base, OL, 1.2);
-      drawGlove(8.5 + lean, -26 - upExt + baseY);
-      drawGlove(-3 + lean, -6 + baseY);
-    } else if (pose === "ELBOW") {
-      const elExt = rExt * 0.55;
-      rBox(7 + lean, -13 + baseY, Math.max(9, 13 + elExt), 5.6, 2.6, app.skin.base, OL, 1.2);
-      rEllipse(18.5 + elExt + lean, -10.2 + baseY, 2.4, 2.2, app.skin.hi);
-      drawGlove(1 + lean, -7 + baseY);
-    } else if (pose === "GUARD") {
-      const gdExt = rExt * 0.55;
-      const gdArmX = Math.max(2, 4 + lean + gdExt * 0.35);
-      rBox(gdArmX, -19 + baseY, Math.max(5, 5.8 + Math.max(0, gdExt * 0.3)), 12, 2.6, app.skin.base, OL, 1.2);
-      drawGlove(Math.max(4, 6 + lean + gdExt), -23 + baseY);
-      drawGlove(0 + lean, -20 + baseY);
-    } else if (pose === "TAKEDOWN" || pose === "CLINCH" || pose === "SUB" || pose === "SUB_BODY" || pose === "SPRAWL") {
-      const clExt = rExt * 0.7;
-      const clLen1 = Math.max(9, 14 + clExt);
-      const clLen2 = Math.max(8, 13 + clExt);
-      rBox(6 + lean, -8 + baseY, clLen1, 5.0, 2.4, app.skin.base, OL, 1.2);
-      drawGlove(6 + lean + clLen1 - 2, -9.2 + baseY);
-      rBox(4 + lean, -2 + baseY, clLen2, 5.0, 2.4, app.skin.shade, OL, 1.2);
-      drawGlove(4 + lean + clLen2 - 1, -3.2 + baseY);
-    } else if (pose === "GNP" || pose === "GNP_BODY") {
-      const gnExt = rExt * 0.5;
-      const punchDown = Math.sin(animPhase * 12) > 0 ? 4 : -4;
-      rBox(6 + lean, -8 + baseY + punchDown, 9.6, Math.max(7, 10 + gnExt), 3.0, app.skin.base, OL, 1.2);
-      drawGlove(10.5 + lean, 1 + gnExt + baseY + punchDown);
-      drawGlove(-1 + lean, -8 + baseY);
-    } else {
-      const gBob = Math.sin(animPhase * 5) * 1.1;
-      const idleExt = rExt * 0.65;
-      const leadArmLen = Math.max(3.5, 6.2 + idleExt);
-      rBox(4 + lean, -8 + baseY + gBob, leadArmLen, 4.4, 2.2, app.skin.base, OL, 1.15);
-      drawGlove(4 + lean + leadArmLen - 1.2, -10.2 + baseY + gBob);
-      drawGlove(-2 + lean, -6 + baseY - gBob);
-    }
-
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(px), Math.round(py + 21));
+    ctx.scale(s, 1);
+    ctx.drawImage(sprite, -Math.round(dw / 2), -dh, dw, dh);
     ctx.restore();
   }
 
-  // === v111: 오프스크린 아바타 캐시 (로스터 / 스카우트 / 통합 랭킹 / HOF / 개인 통계 고속 1회 렌더링) ===
+  // === v113: KOF 스타일 상단 실시간 표정 포트레이트 & 아바타 캐시 ===
   const _avatarCacheV111 = new Map();
+  function drawKofPortraitCanvas(fighter, faceExpr, side = "A", w = 64, h = 64) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    // KOF dark metallic backdrop gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    if (side === "A") {
+      bg.addColorStop(0, "#2d0b10");
+      bg.addColorStop(1, "#0f172a");
+    } else {
+      bg.addColorStop(0, "#0b1c36");
+      bg.addColorStop(1, "#0f172a");
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    // diagonal arcade speed lines
+    ctx.strokeStyle = side === "A" ? "rgba(239,68,68,0.18)" : "rgba(59,130,246,0.18)";
+    ctx.lineWidth = 1;
+    for (let i = -h; i < w + h; i += 8) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - h * 0.6, h); ctx.stroke();
+    }
+    const app = generatePixelAppearance(fighter, side);
+    const sprite = _kofBuildSpriteCanvas(app, faceExpr === "KO_OUT" ? "KO_BODY" : (faceExpr === "VICTORY" ? "WIN_CELEBRATE" : "IDLE"), 0, faceExpr === "WINCE", faceExpr === "VICTORY", { expression: faceExpr });
+    const sx = 24, sy = 10, sw = 50, sh = 50;
+    ctx.save();
+    if (side === "B") {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(sprite, sx, sy, sw, sh, 0, 2, w, h);
+    ctx.restore();
+    return c;
+  }
+
   function getFighterAvatarDataUrlV111(fighter, opts = {}) {
     if (!fighter || typeof document === "undefined") return "";
-    const mode = opts.mode || "full"; // "full" | "bust"
+    const mode = opts.mode || "full";
     const w = opts.w || (mode === "bust" ? 64 : 96);
     const h = opts.h || (mode === "bust" ? 64 : 112);
     const corner = opts.corner || "A";
     const pose = opts.pose || "IDLE";
+    const faceExpr = opts.expression || "FIERCE_CALM";
     const fKey = [
+      "kof113",
       fighter.id || fighter.name || "x",
       fighter.nationality || fighter.countryCode || "",
       fighter.weightClass || "",
       fighter.body ? `${fighter.body.height}x${fighter.body.armReach}` : "",
-      fighter.hairStyle || "",
-      fighter.beard || "",
-      fighter.appearance ? `${fighter.appearance.faceShape}:${fighter.appearance.hairStyle}:${fighter.appearance.beardStyle}:${fighter.appearance.hairColorIdx}` : "",
-      fighter.physique ? `${fighter.physique.heightCm}:${fighter.physique.frameWidth}` : "",
-      mode, w, h, corner, pose
+      fighter.appearance ? `${fighter.appearance.faceShape}:${fighter.appearance.eyeStyle}:${fighter.appearance.hairStyle}:${fighter.appearance.beardStyle}:${fighter.appearance.hairColorIdx}:${fighter.appearance.scarType}:${fighter.appearance.accessory}` : "",
+      fighter.physique ? `${fighter.physique.heightCm}:${fighter.physique.frameWidth}:${fighter.physique.torsoRatio}:${fighter.physique.legRatio}` : "",
+      mode, w, h, corner, pose, faceExpr
     ].join("|");
     if (_avatarCacheV111.has(fKey)) return _avatarCacheV111.get(fKey);
     try {
-      const app = generatePixelAppearance(fighter, corner);
-      const scale = 2; // 2x Retina 고밀도 렌더링
-      const c = document.createElement("canvas");
-      c.width = w * scale;
-      c.height = h * scale;
-      const ctx = c.getContext("2d");
-      ctx.scale(scale, scale);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+      let url = "";
       if (mode === "bust") {
-        ctx.save();
-        ctx.translate(w / 2, h * 0.96);
-        ctx.scale(1.42, 1.42);
-        drawPixelFighter(ctx, 0, -4, app, pose, 1, 0, false, false);
-        ctx.restore();
+        const pc = drawKofPortraitCanvas(fighter, faceExpr, corner, w, h);
+        url = pc.toDataURL("image/png");
       } else {
-        ctx.save();
-        const phys = computeFighterPhysique(app);
-        // PAPAKHA / AFRO가 위에서 잘리지 않게 상단 여백 자동 보정
-        const fitScale = (app.hairStyle === "PAPAKHA" || app.hairStyle === "AFRO") ? 1.24 : 1.32;
-        const basePy = h * 0.72;
-        ctx.translate(w / 2, basePy);
-        ctx.scale(fitScale / Math.max(0.88, Math.min(1.06, phys.heightScale * 0.98)), fitScale / Math.max(0.88, Math.min(1.06, phys.heightScale * 0.98)));
-        drawPixelFighter(ctx, 0, 0, app, pose, 1, 0, false, false);
-        ctx.restore();
+        const app = generatePixelAppearance(fighter, corner);
+        const sprite = _kofBuildSpriteCanvas(app, pose, 0, false, false, { expression: faceExpr });
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        const sc = Math.min((w * 0.96) / sprite.width, (h * 0.96) / sprite.height);
+        const dw = Math.round(sprite.width * sc);
+        const dh = Math.round(sprite.height * sc);
+        ctx.drawImage(sprite, Math.round((w - dw) / 2), h - dh - 2, dw, dh);
+        url = c.toDataURL("image/png");
       }
-      const url = c.toDataURL("image/png");
-      if (_avatarCacheV111.size > 400) _avatarCacheV111.clear();
+      if (_avatarCacheV111.size > 500) _avatarCacheV111.clear();
       _avatarCacheV111.set(fKey, url);
       return url;
     } catch (_) {
       return "";
     }
   }
+
   function renderFighterAvatarHtmlV111(fighter, opts = {}) {
     if (!fighter) return "";
     const url = getFighterAvatarDataUrlV111(fighter, opts);
@@ -2685,7 +2776,7 @@
     const pot = (meta.code === "MAINCARD" && hasBlackPotV110(fighter)) ? " has-black-pot" : "";
     const cls = opts.className || (opts.mode === "bust" ? "mma-avatar-bust" : "mma-avatar-box");
     const szStyle = opts.boxStyle || "";
-    return `<span class="${cls} tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(fighter.name || "")} (${esc(meta.name)})"><img src="${url}" alt="${esc(fighter.name || "파이터")}" loading="lazy" decoding="async" /></span>`;
+    return `<span class="${cls} mma-tier-frame tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(fighter.name || "")} (${esc(meta.name)})"><img src="${url}" alt="${esc(fighter.name || "파이터")}" style="image-rendering:pixelated;" loading="lazy" decoding="async" /></span>`;
   }
 
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
@@ -2825,18 +2916,24 @@
     const appA = generatePixelAppearance(fA, "A");
     const appB = generatePixelAppearance(fB, "B", appA);
 
-    let cx = lw / 2;
-    let baseY = 148;
-    // 케이지 벽면 상태: 실제 좌/우/상단 벽면으로 이동
-    if (isCageState) {
-      if (cageZone === "left") cx = 86;
-      else if (cageZone === "right") cx = lw - 86;
-      else if (cageZone === "top") baseY = 112;
-      // 철조망 진동 하이라이트
-      bctx.fillStyle = "rgba(255,255,255,0.08)";
-      if (cageZone === "left") bctx.fillRect(0, 24, 18, lh - 40);
-      else if (cageZone === "right") bctx.fillRect(lw - 18, 24, 18, lh - 40);
-      else bctx.fillRect(0, 24, lw, 46);
+    // v113: Smooth lerp for real arenaX / arenaY / nearCage physical movement
+    if (!drawOctagonFrame._pos) drawOctagonFrame._pos = { cx: lw / 2, baseY: 148, pressGlow: 0 };
+    const fArenaX = (frame && typeof frame.arenaX === "number") ? frame.arenaX : (cageZone === "left" ? -0.78 : (cageZone === "right" ? 0.78 : 0));
+    const fArenaY = (frame && typeof frame.arenaY === "number") ? frame.arenaY : (cageZone === "top" ? -0.72 : 0);
+    const fNearCage = (frame && frame.nearCage && frame.nearCage !== "NONE") ? String(frame.nearCage) : (isCageState ? String(cageZone).toUpperCase() : "NONE");
+    const targetCx = Math.max(78, Math.min(lw - 78, lw / 2 + fArenaX * 108));
+    const targetBy = Math.max(106, Math.min(162, 144 + fArenaY * 42));
+    drawOctagonFrame._pos.cx += (targetCx - drawOctagonFrame._pos.cx) * 0.16;
+    drawOctagonFrame._pos.baseY += (targetBy - drawOctagonFrame._pos.baseY) * 0.16;
+    drawOctagonFrame._pos.pressGlow += ((fNearCage !== "NONE" ? 1 : 0) - drawOctagonFrame._pos.pressGlow) * 0.18;
+    let cx = Math.round(drawOctagonFrame._pos.cx);
+    let baseY = Math.round(drawOctagonFrame._pos.baseY);
+    if (fNearCage !== "NONE" || isCageState) {
+      const vib = Math.sin(elapsedSec * 42) * 1.5;
+      bctx.fillStyle = "rgba(251,191,36,0.14)";
+      if (fNearCage.includes("LEFT") || cageZone === "left") bctx.fillRect(Math.round(vib), 24, 18, lh - 40);
+      else if (fNearCage.includes("RIGHT") || cageZone === "right") bctx.fillRect(lw - 18 + Math.round(vib), 24, 18, lh - 40);
+      else bctx.fillRect(0, 24 + Math.round(vib), lw, 46);
     }
 
     const complete = isPlaybackComplete();
@@ -2981,6 +3078,11 @@
       isCritical: Boolean(frame && frame.isCritical),
       position: (frame && frame.position) || "standing",
       cageZone: (frame && frame.cageZone) || "center",
+      nearCage: (frame && frame.nearCage && frame.nearCage !== "NONE") ? String(frame.nearCage) : (isCageState ? String(cageZone).toUpperCase() : "NONE"),
+      crowdLevel: (frame && typeof frame.crowdLevel === "number") ? frame.crowdLevel : 0,
+      comboStep: (frame && frame.comboStep) || 0,
+      faceA: (frame && frame.faceA) || (flashA ? "WINCE" : (complete && winnerSide === "A" ? "VICTORY" : (complete && isFinish && winnerSide === "B" ? "KO_OUT" : "FIERCE"))),
+      faceB: (frame && frame.faceB) || (flashB ? "WINCE" : (complete && winnerSide === "B" ? "VICTORY" : (complete && isFinish && winnerSide === "A" ? "KO_OUT" : "FIERCE"))),
       posLabel: (frame && frame.pos) || "스탠딩 거리전"
     };
   }
@@ -3118,6 +3220,45 @@
           callEl.textContent = ov.callout || "";
           const isFin = /KO|TAP|SUB|DECISION/.test(ov.callout || "");
           callEl.className = `mma-oct-callout${ov.callout ? " show" : ""}${ov.isCritical ? " critical" : (isFin ? " finish" : "")}`;
+        }
+        // v113: KOF Live Expression Portraits beside top health bars
+        const fa = viewerState.match && viewerState.match.sideA ? viewerState.match.sideA.fighter : null;
+        const fb = viewerState.match && viewerState.match.sideB ? viewerState.match.sideB.fighter : null;
+        const faceAEl = containerEl.querySelector("#mma-kof-face-a");
+        const faceBEl = containerEl.querySelector("#mma-kof-face-b");
+        if (faceAEl && fa) {
+          const urlA = getFighterAvatarDataUrlV111(fa, { mode: "bust", corner: "A", w: 56, h: 56, expression: ov.faceA });
+          if (urlA && faceAEl.getAttribute("src") !== urlA) faceAEl.setAttribute("src", urlA);
+        }
+        if (faceBEl && fb) {
+          const urlB = getFighterAvatarDataUrlV111(fb, { mode: "bust", corner: "B", w: 56, h: 56, expression: ov.faceB });
+          if (urlB && faceBEl.getAttribute("src") !== urlB) faceBEl.setAttribute("src", urlB);
+        }
+        // v113: Combo hit counter badge
+        const comboEl = containerEl.querySelector("#mma-kof-combo");
+        if (comboEl) {
+          const cs = Number(ov.comboStep || 0);
+          if (cs >= 2) {
+            comboEl.textContent = `${String(cs).padStart(2, "0")} HITS!`;
+            comboEl.className = "mma-kof-combo show";
+          } else {
+            comboEl.className = "mma-kof-combo";
+          }
+        }
+        // v113: Cage Pressure badge
+        const cpEl = containerEl.querySelector("#mma-cage-pressure");
+        if (cpEl) {
+          const activeCp = Boolean(ov.nearCage && ov.nearCage !== "NONE");
+          cpEl.className = `mma-cage-pressure${activeCp ? " show" : ""}`;
+          cpEl.textContent = activeCp ? `CAGE PRESSURE · ${ov.nearCage}` : "";
+        }
+        // v113: Crowd roar Lv.0~4 linked to MMAAudioEngine
+        if (typeof window !== "undefined" && window.MMAAudioEngine && soundEnabled) {
+          const key = `${frame.tSec || 0}:${ov.crowdLevel || 0}`;
+          if (updateViewerDom._lastRoarKey !== key && (ov.crowdLevel || 0) >= 2) {
+            updateViewerDom._lastRoarKey = key;
+            try { window.MMAAudioEngine.triggerCrowd(ov.crowdLevel); } catch (_) {}
+          }
         }
         if (posChipEl) {
           const isGr = ["ground","guard","half_guard","mount","back","submission","gnp"].includes(ov.position);
@@ -4542,7 +4683,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const assignBtns = sameSlots.length < 2
             ? `<button class="mma-btn primary sm" data-act="trayRoster" data-tid="${f.id}" data-rid="">로스터 즉시 편입</button>`
             : sameSlots.map(sf => `<button class="mma-btn gold sm" data-act="trayRoster" data-tid="${f.id}" data-rid="${sf.id}">${esc(sf.name)} 교체</button>`).join("");
-          return `<div class="mma-fcard ${getTierCardClsV110(f)}"><div class="mma-scout-hero">${renderFighterAvatarHtmlV111(f, { mode: "full", w: 80, h: 94 })}</div><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong>${renderTierBadgeV110(f.grade, { hasBlackPot: hasBlackPotV110(f), suffix: f.isBonusPull ? " (+1보너스)" : "" })}</div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : ""}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
+          return `<div class="mma-fcard ${getTierCardClsV110(f)} mma-tier-frame"><div class="mma-scout-hero">${renderFighterAvatarHtmlV111(f, { mode: "full", w: 80, h: 94 })}</div><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong>${renderTierBadgeV110(f.grade, { hasBlackPot: hasBlackPotV110(f), suffix: f.isBonusPull ? " (+1보너스)" : "" })}</div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : ""}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
         }).join("")}</div></div>` : "";
 
     return `
@@ -4930,7 +5071,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           ${showCasualCard ? casualCardHtml : ""}
         </div>
         ${growthHtml}
-        <div class="mma-oct-hud" style="margin-top:8px;">
+        <div class="mma-oct-hud kof-hud-v113" style="margin-top:8px;">
+          <div class="mma-kof-portrait-wrap mma-tier-frame tier-${esc((getTierMetaV110((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter) ? ((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).effectiveGrade || (viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).grade) : "LOCAL").cssKey || "local").toLowerCase())}">
+            <img id="mma-kof-face-a" class="mma-kof-portrait" alt="RED" src="${(viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter) ? getFighterAvatarDataUrlV111((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter), { mode: "bust", corner: "A", w: 56, h: 56, expression: "FIERCE" }) : ""}" />
+          </div>
           <div class="mma-oct-side red-corner">
             <div class="mma-oct-name"><span class="mma-corner-chip red">RED</span> ${esc(sideAName)} ${sideATierBadge}</div>
             <div class="mma-oct-bar hp red-hp"><i id="mma-hp-a" style="width:100%;"></i></div>
@@ -4947,6 +5091,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="mma-oct-bar hp blue-hp"><i id="mma-hp-b" style="width:100%; margin-left:auto;"></i></div>
             <div class="mma-oct-bar st"><i id="mma-st-b" style="width:100%; margin-left:auto;"></i></div>
           </div>
+          <div class="mma-kof-portrait-wrap mma-tier-frame tier-${esc((getTierMetaV110((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter) ? ((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter).effectiveGrade || (viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter).grade) : "LOCAL").cssKey || "local").toLowerCase())}">
+            <img id="mma-kof-face-b" class="mma-kof-portrait" alt="BLUE" src="${(viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter) ? getFighterAvatarDataUrlV111((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter), { mode: "bust", corner: "B", w: 56, h: 56, expression: "FIERCE" }) : ""}" />
+          </div>
         </div>
         <div class="mma-oct-canvas-box">
           <canvas id="mma-octagon-canvas" class="mma-oct-canvas" width="760" height="420"></canvas>
@@ -4954,6 +5101,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div id="mma-tag-a" class="mma-oct-tag red" style="left:36%; top:46%;">${sideATierDot}<span>${esc(sideAName)}</span></div>
             <div id="mma-tag-b" class="mma-oct-tag blue" style="left:64%; top:46%;">${sideBTierDot}<span>${esc(sideBName)}</span></div>
             <div id="mma-oct-callout" class="mma-oct-callout"></div>
+            <div id="mma-kof-combo" class="mma-kof-combo"></div>
+            <div id="mma-cage-pressure" class="mma-cage-pressure"></div>
             <div id="mma-oct-pos-chip" class="mma-oct-pos-chip">스탠딩 거리전</div>
             <div id="mma-bell-banner" class="mma-bell-banner"></div>
           </div>
@@ -5089,6 +5238,16 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const koWins = Number(f.koWins || f.ko || 0);
           const subWins = Number(f.subWins || f.sub || 0);
           const finishes = Number(f.finishes != null ? f.finishes : (koWins + subWins));
+          const liveRec = f.bbLiveRecord || {};
+          const sparRec = f.bbSparRecord || {};
+          const liveW = Number(liveRec.w ?? liveRec.wins ?? wins);
+          const liveL = Number(liveRec.l ?? liveRec.losses ?? losses);
+          const liveD = Number(liveRec.d ?? liveRec.draws ?? draws);
+          const liveF = Number(liveRec.fin ?? liveRec.finishes ?? finishes);
+          const sparW = Number(sparRec.w ?? sparRec.wins ?? 0);
+          const sparL = Number(sparRec.l ?? sparRec.losses ?? 0);
+          const sparD = Number(sparRec.d ?? sparRec.draws ?? 0);
+          const sparF = Number(sparRec.fin ?? sparRec.finishes ?? 0);
           const elo = Number(f.elo || (pvp && pvp.PVP_CONFIG ? pvp.PVP_CONFIG.INITIAL_ELO : 1000));
           const isChampion = (wc === "LIGHT" && f.id === champLight) || (wc === "HEAVY" && f.id === champHeavy);
           const titleCount = Number(f.titleDefenses || f.titles || (isChampion ? 1 : 0));
@@ -5106,7 +5265,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             grade: f.effectiveGrade || f.grade || "LOCAL",
             stageTier: f.tier || "ROOKIE",
             hasBlackPot: hasBlackPotV110(f),
-            wins, losses, draws, streak, finishes, elo,
+            wins, losses, draws, streak, finishes, elo, liveW, liveL, liveD, liveF, sparW, sparL, sparD, sparF,
             isChampion, titleCount,
             suspensionWeeks: Number(f.suspensionWeeks || 0),
             score
@@ -5131,6 +5290,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const incomingGrudges = (store.league.grudges || []).filter(g => g.targetUserId === store.currentUserId && g.status === "DECLARED");
 
     const unifiedRankCard = `<div class="mma-card mma-unified-rank-v105">
+        <div class="mma-banner info mma-pin-notice-v113" style="margin-bottom:10px;">
+          <span>🔒 <strong>PIN 로그인 접속 시 모든 보유 파이터가 통합 랭킹에 자동 등록·영구 누적 업데이트됩니다</strong> (평소 스파링 AI 전적 제외)</span>
+        </div>
         <div class="mma-card-head">
           <div>
             <h3>PIN 유저 파이터 통합 랭킹 (Top 10 + 더 보기)</h3>
@@ -5149,7 +5311,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                 <th>순위</th>
                 <th>파이터 (국적 · 체급 · 등급)</th>
                 <th>소속 관장 (PIN)</th>
-                <th class="num">전적 · 연승 · 피니쉬</th>
+                <th class="num">BB LIVE 전적</th>
+                <th class="num">BB 스파링 전적</th>
                 <th class="num">레이팅</th>
               </tr>
             </thead>
@@ -5164,9 +5327,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                   ${r.suspensionWeeks > 0 ? `<span class="mma-badge red" style="margin-left:2px;">결장 ${r.suspensionWeeks}주</span>` : ""}
                 </td>
                 <td class="c-muted">${esc(r.ownerNick)}</td>
-                <td class="num">${r.wins}승 ${r.losses}패${r.draws ? ` ${r.draws}무` : ""} · ${r.streak > 0 ? `${r.streak}연승` : "0연승"} · 피니쉬 ${r.finishes}</td>
+                <td class="num"><span class="mma-rec-badge live">${r.liveW}승 ${r.liveL}패${r.liveD ? ` ${r.liveD}무` : ""} · 피니쉬 ${r.liveF}</span></td>
+                <td class="num"><span class="mma-rec-badge spar">${r.sparW}승 ${r.sparL}패${r.sparD ? ` ${r.sparD}무` : ""} · 피니쉬 ${r.sparF}</span></td>
                 <td class="num c-mint"><strong>${r.elo}</strong></td>
-              </tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">표시할 PIN 유저 선수가 없습니다.</td></tr>`}
+              </tr>`).join("") : `<tr><td colspan="6" class="c-muted" style="text-align:center;">표시할 PIN 유저 선수가 없습니다.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -5216,7 +5380,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const st = gacha.getHofClaimStatus(hf);
           const gm = gacha.GRADES[hf.grade] || gacha.GRADES.LOCAL;
           return `
-            <div class="mma-fcard hof ${getTierCardClsV110(hf)}">
+            <div class="mma-fcard hof ${`${getTierCardClsV110(hf)} mma-tier-frame`}">
               <div class="mma-scout-hero">${renderFighterAvatarHtmlV111(hf, { mode: "full", w: 72, h: 86 })}</div>
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <strong>${esc(hf.flag || "")} ${esc(hf.name)}</strong>
@@ -5349,7 +5513,14 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     `;
   }
 
-containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring">4. BB 스파링</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">5. 평소 스파링</button><button class="mma-nav-btn ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight">6. BB LIVE</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">9. 명예의 전당 (${(me.hallOfFame || []).length})</button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
+    const _kstDowV113 = new Date(Date.now() + 9 * 3600 * 1000).getUTCDay();
+    const _isWedV113 = _kstDowV113 === 3;
+    const _isFriSunV113 = _kstDowV113 === 5 || _kstDowV113 === 6 || _kstDowV113 === 0;
+    const _svgCardsV113 = `<svg class="mma-tab-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="4" width="10" height="13" rx="1.8" fill="#38bdf8" stroke="#0b1220" stroke-width="1.2" transform="rotate(-8 7 10)"/><rect x="7" y="3" width="10" height="13" rx="1.8" fill="#fbbf24" stroke="#0b1220" stroke-width="1.2" transform="rotate(6 12 9)"/><circle cx="12" cy="8.5" r="2.2" fill="#fff"/></svg>`;
+    const _svgTrophyV113 = `<svg class="mma-tab-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 3h10v4a5 5 0 0 1-10 0V3z" fill="#fbbf24" stroke="#78350f" stroke-width="1.1"/><path d="M5 4H3a2 2 0 0 0 2 3M15 4h2a2 2 0 0 1-2 3" fill="none" stroke="#f59e0b" stroke-width="1.3"/><rect x="8.5" y="12" width="3" height="3" fill="#d97706"/><rect x="6" y="15" width="8" height="2" rx="0.8" fill="#fbbf24" stroke="#78350f" stroke-width="0.9"/></svg>`;
+    const _liveTabClsV113 = `tab-bblive-v113${_isWedV113 ? " is-live-day" : ""}`;
+    const _sparTabClsV113 = `tab-bbspar-v113${_isFriSunV113 ? " is-open-day" : ""}`;
+    containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn tab-scout-v113 ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">${_svgCardsV113}<span>2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</span></button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${_sparTabClsV113} ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring"><span>4. BB 스파링</span>${_isFriSunV113 ? `<span class="mma-tab-pill open">OPEN</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">5. 평소 스파링</button><button class="mma-nav-btn ${_liveTabClsV113} ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight"><span>6. BB LIVE</span>${_isWedV113 ? `<span class="mma-tab-pill live">LIVE DAY</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn tab-hof-v113 ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">${_svgTrophyV113}<span>9. 명예의 전당 (${(me.hallOfFame || []).length})</span></button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
 
     if (isViewerTabV105(activeSubTab)) updateViewerDom();
   }
@@ -5418,7 +5589,19 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
         statsRoundFilter = btn.dataset.rnd === "ALL" ? "ALL" : Number(btn.dataset.rnd) || 1;
         updateViewerDom();
       }
-      else if (act === "toggleSound") { soundEnabled = !soundEnabled; showToast(soundEnabled ? "라운드 벨 효과음 ON" : "효과음 무음(OFF)"); render(); }
+      else if (act === "toggleSound") {
+        soundEnabled = !soundEnabled;
+        if (typeof window !== "undefined" && window.MMAAudioEngine) {
+          try {
+            window.MMAAudioEngine.unlock();
+            window.MMAAudioEngine.setMuted(!soundEnabled);
+            if (!soundEnabled) window.MMAAudioEngine.stopAmbient();
+            else window.MMAAudioEngine.startAmbient();
+          } catch (_) {}
+        }
+        showToast(soundEnabled ? "관중 함성 · 라운드 벨 사운드 ON" : "모든 사운드 완전 무음(OFF)");
+        render();
+      }
       else if (act === "replayHist") {
         const h = loadMatchHistoryV98().find(x => x.matchId === btn.dataset.hid);
         if (h) {

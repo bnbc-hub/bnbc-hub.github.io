@@ -97,6 +97,59 @@
     return getAllRosterFighters(account).find(f => f.id === fighterId) || null;
   }
 
+  function createEmptyModeRecordV113() {
+    return {
+      wins: 0, losses: 0, draws: 0,
+      koWins: 0, subWins: 0, decWins: 0,
+      finishes: 0, streak: 0,
+      recent: [], processedMatchIds: []
+    };
+  }
+
+  function ensureFighterModeRecordsPvp(f) {
+    if (!f || typeof f !== "object") return f;
+    const isFresh = !f.modeRecords || typeof f.modeRecords !== "object";
+    if (isFresh) f.modeRecords = {};
+    ["bbLive", "bbSparring", "casualAi"].forEach((key) => {
+      const def = createEmptyModeRecordV113();
+      if (!f.modeRecords[key] || typeof f.modeRecords[key] !== "object") {
+        f.modeRecords[key] = def;
+      } else {
+        Object.keys(def).forEach((rk) => {
+          if (Array.isArray(def[rk])) {
+            if (!Array.isArray(f.modeRecords[key][rk])) f.modeRecords[key][rk] = [];
+          } else if (typeof f.modeRecords[key][rk] !== "number" || !Number.isFinite(f.modeRecords[key][rk])) {
+            f.modeRecords[key][rk] = 0;
+          }
+        });
+      }
+    });
+    if (isFresh) {
+      const prevWins = Number(f.wins) || 0;
+      const prevLosses = Number(f.losses) || 0;
+      const prevDraws = Number(f.draws) || 0;
+      const cs = f.careerStats || {};
+      if (prevWins > 0 || prevLosses > 0 || prevDraws > 0) {
+        f.modeRecords.bbLive.wins = prevWins;
+        f.modeRecords.bbLive.losses = prevLosses;
+        f.modeRecords.bbLive.draws = prevDraws;
+        f.modeRecords.bbLive.koWins = Number(cs.koWins) || 0;
+        f.modeRecords.bbLive.subWins = Number(cs.subWins) || 0;
+        f.modeRecords.bbLive.decWins = Number(cs.decWins) || 0;
+        f.modeRecords.bbLive.finishes = Number(f.finishes) || 0;
+        f.modeRecords.bbLive.streak = Number(f.winStreak) || 0;
+      }
+    }
+    return f;
+  }
+
+  function resolveMatchModeKey(match) {
+    if (!match) return "bbLive";
+    if (match.isAiSparring || match.mode === "CASUAL_AI" || match.mode === "casualAi" || match.isCasualAi) return "casualAi";
+    if (match.isBbSparring || match.mode === "BB_SPARRING" || match.mode === "bbSparring") return "bbSparring";
+    return "bbLive";
+  }
+
   function ensureFighterPvpFields(f) {
     if (typeof f.elo !== "number") f.elo = PVP_CONFIG.INITIAL_ELO;
     if (typeof f.npcMatchCount !== "number") f.npcMatchCount = 0;
@@ -111,6 +164,7 @@
     if (!f.trainIntensity) f.trainIntensity = "NORMAL";
     if (!f.forcedInjury) f.forcedInjury = "NONE";
     if (!Array.isArray(f.traits)) f.traits = [];
+    ensureFighterModeRecordsPvp(f);
     return f;
   }
 
@@ -991,17 +1045,55 @@
         }
       }
 
-      const eloChange = calculateEloDelta(fA, fB, res.winner, res.method, {
-        isTitle: match.isTitle, isNpcMatch: match.isNpcMatch
-      });
-      fA.elo = Math.max(100, fA.elo + eloChange.deltaA);
-      if (!match.isNpcMatch) fB.elo = Math.max(100, fB.elo + eloChange.deltaB);
+      const matchModeKey = resolveMatchModeKey(match);
+      const isOfficialMode = matchModeKey !== "casualAi";
+      const eloChange = isOfficialMode
+        ? calculateEloDelta(fA, fB, res.winner, res.method, { isTitle: match.isTitle, isNpcMatch: match.isNpcMatch })
+        : { deltaA: 0, deltaB: 0 };
+      if (isOfficialMode) {
+        fA.elo = Math.max(100, fA.elo + eloChange.deltaA);
+        if (!match.isNpcMatch) fB.elo = Math.max(100, fB.elo + eloChange.deltaB);
+      }
 
       const div = league.divisions[match.weightClass];
-      div.totalFights += 1;
+      if (isOfficialMode) div.totalFights += 1;
 
       function applyFighterAfterMatch(acc, f, rep, isWin, isLoss, oppUserId) {
         if (!acc || !f) return { decay: null, awakening: null };
+        ensureFighterModeRecordsPvp(f);
+        const mr = f.modeRecords[matchModeKey];
+        const mMethodUpper = String(res.method || "DEC").toUpperCase();
+        const modeMatchKey = match.matchId || `${matchModeKey}_${match.weekKey || ""}_${f.id || ""}_${mr.wins + mr.losses + mr.draws}`;
+        if (!mr.processedMatchIds.includes(modeMatchKey)) {
+          if (isWin) {
+            mr.wins += 1;
+            mr.streak += 1;
+            if (/KO|TKO/.test(mMethodUpper)) { mr.koWins += 1; mr.finishes += 1; }
+            else if (/SUB/.test(mMethodUpper)) { mr.subWins += 1; mr.finishes += 1; }
+            else mr.decWins += 1;
+          } else if (isLoss) {
+            mr.losses += 1;
+            mr.streak = 0;
+          } else {
+            mr.draws += 1;
+          }
+          mr.recent.unshift({
+            matchId: modeMatchKey,
+            date: new Date().toISOString().slice(0, 10),
+            mode: matchModeKey,
+            outcome: isWin ? "WIN" : (isLoss ? "LOSS" : "DRAW"),
+            method: mMethodUpper
+          });
+          if (mr.recent.length > 12) mr.recent.length = 12;
+          mr.processedMatchIds.push(modeMatchKey);
+          if (mr.processedMatchIds.length > 200) mr.processedMatchIds.splice(0, mr.processedMatchIds.length - 200);
+        }
+
+        // 평소 스파링(vs AI)은 modeRecords.casualAi에만 기록하고 공식 통합 랭킹/전적 오염 방지
+        if (!isOfficialMode) {
+          return { decay: null, awakening: null, mode: matchModeKey };
+        }
+
         f.healthyIdleWeeks = 0;
         if (match.isNpcMatch) f.npcMatchCount = (f.npcMatchCount || 0) + 1;
         else f.lastOpponentUserId = oppUserId;
@@ -1111,7 +1203,7 @@
         : applyFighterAfterMatch(accB, fB, res.fighters.B, res.winner === "B", res.winner === "A", match.sideA.userId);
 
       let beltEvent = null;
-      if (match.isTitle && !match.isNpcMatch && !match.isAiRookieMatch && res.winner !== "DRAW") {
+      if (isOfficialMode && match.isTitle && !match.isNpcMatch && !match.isAiRookieMatch && res.winner !== "DRAW") {
         const winSide = res.winner === "A" ? { acc: accA, f: fA, userId: match.sideA.userId } : { acc: accB, f: fB, userId: match.sideB.userId };
         const loseSide = res.winner === "A" ? { acc: accB, f: fB, userId: match.sideB.userId } : { acc: accA, f: fA, userId: match.sideA.userId };
         const wasChamp = div.champion && div.champion.fighterId === winSide.f.id;
@@ -1147,13 +1239,13 @@
       }
 
       let grudgeIssued = null;
-      if (match.isRival && match.grudgeId) {
+      if (isOfficialMode && match.isRival && match.grudgeId) {
         const gObj = league.grudges.find(x => x.id === match.grudgeId);
         if (gObj) gObj.status = "RESOLVED";
         league.grudgePairCooldowns[pairKey(match.sideA.userId, match.sideB.userId)] = league.currentWeek;
         if (res.winner === "A") accA.tickets = (accA.tickets || 0) + PVP_CONFIG.GRUDGE_WIN_TICKET;
         if (res.winner === "B" && accB) accB.tickets = (accB.tickets || 0) + PVP_CONFIG.GRUDGE_WIN_TICKET;
-      } else if (!match.isNpcMatch && res.winner !== "DRAW") {
+      } else if (isOfficialMode && !match.isNpcMatch && res.winner !== "DRAW") {
         const loserSide = res.winner === "A"
           ? { userId: match.sideB.userId, oppId: match.sideA.userId, rep: res.fighters.B }
           : { userId: match.sideA.userId, oppId: match.sideB.userId, rep: res.fighters.A };
@@ -1640,7 +1732,9 @@
   }
 
   return {
-    PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields, ensureAccountPvpFields,
+    PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields,
+    ensureFighterModeRecords: ensureFighterModeRecordsPvp,
+    resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
     computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,

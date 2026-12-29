@@ -519,6 +519,53 @@
     return h >>> 0;
   }
 
+  function createEmptyModeRecordV113() {
+    return {
+      wins: 0, losses: 0, draws: 0,
+      koWins: 0, subWins: 0, decWins: 0,
+      finishes: 0, streak: 0,
+      recent: [], processedMatchIds: []
+    };
+  }
+
+  function ensureFighterModeRecords(fighter) {
+    if (!fighter || typeof fighter !== "object") return fighter;
+    const isFresh = !fighter.modeRecords || typeof fighter.modeRecords !== "object";
+    if (isFresh) fighter.modeRecords = {};
+    ["bbLive", "bbSparring", "casualAi"].forEach((key) => {
+      const def = createEmptyModeRecordV113();
+      if (!fighter.modeRecords[key] || typeof fighter.modeRecords[key] !== "object") {
+        fighter.modeRecords[key] = def;
+      } else {
+        Object.keys(def).forEach((rk) => {
+          if (Array.isArray(def[rk])) {
+            if (!Array.isArray(fighter.modeRecords[key][rk])) fighter.modeRecords[key][rk] = [];
+          } else if (typeof fighter.modeRecords[key][rk] !== "number" || !Number.isFinite(fighter.modeRecords[key][rk])) {
+            fighter.modeRecords[key][rk] = 0;
+          }
+        });
+      }
+    });
+    // v112 기존 전적 비파괴 승계 (modeRecords가 처음 생성될 때만 bbLive로 복사)
+    if (isFresh) {
+      const prevWins = Number(fighter.wins) || 0;
+      const prevLosses = Number(fighter.losses) || 0;
+      const prevDraws = Number(fighter.draws) || 0;
+      const cs = fighter.careerStats || {};
+      if (prevWins > 0 || prevLosses > 0 || prevDraws > 0) {
+        fighter.modeRecords.bbLive.wins = prevWins;
+        fighter.modeRecords.bbLive.losses = prevLosses;
+        fighter.modeRecords.bbLive.draws = prevDraws;
+        fighter.modeRecords.bbLive.koWins = Number(cs.koWins) || 0;
+        fighter.modeRecords.bbLive.subWins = Number(cs.subWins) || 0;
+        fighter.modeRecords.bbLive.decWins = Number(cs.decWins) || 0;
+        fighter.modeRecords.bbLive.finishes = Number(fighter.finishes) || (Number(cs.koWins) || 0) + (Number(cs.subWins) || 0);
+        fighter.modeRecords.bbLive.streak = Number(fighter.winStreak) || 0;
+      }
+    }
+    return fighter;
+  }
+
   function ensureFighterV102Fields(fighter) {
     if (!fighter) return fighter;
     if (!fighter.personality || !PERSONALITY_TAGS[fighter.personality]) {
@@ -539,6 +586,7 @@
         }
       }
     }
+    ensureFighterModeRecords(fighter);
     return ensureFighterV103Fields(fighter);
   }
 
@@ -1674,7 +1722,8 @@
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
     PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
     EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
-    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields, ensureFighterAppearanceV112, pickWeightedCountry,
+    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields,
+    ensureFighterModeRecords, ensureFighterAppearanceV112, pickWeightedCountry,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,
