@@ -1788,3 +1788,182 @@
     padding: 1px 7px;
   }
 }
+
+/* === v114: SYMMETRIC TOP HUD (DESKTOP 1-ROW 3-COL / MOBILE 2-ROW), FOOT-PINNED NAMEPLATES & MEDIA DAY GATE === */
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr) !important;
+  gap: 14px !important;
+  align-items: center !important;
+  margin-bottom: 10px !important;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-hud-corner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-kof-portrait-wrap {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  min-height: 22px;
+  line-height: 22px;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name.blue {
+  justify-content: flex-end;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name .mma-name-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name .mma-corner-chip,
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name .mma-tier-badge {
+  flex-shrink: 0;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-bar {
+  width: 100%;
+  height: 8px;
+}
+#tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-clock {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  justify-self: center;
+  text-align: center;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+@media (max-width: 767px) {
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 8px !important;
+    align-items: start !important;
+  }
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-clock {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: auto;
+    min-width: 164px;
+    max-width: 240px;
+    margin: 0 auto;
+  }
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 .red-corner {
+    grid-column: 1;
+    grid-row: 2;
+    gap: 6px;
+  }
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 .blue-corner {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 6px;
+  }
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-kof-portrait-wrap {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+  #tab-mma-gym .mma-oct-hud.kof-hud-v114 .mma-oct-name {
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+}
+
+/* Foot-pinned crisp fighter nameplates */
+#tab-mma-gym .mma-oct-tag {
+  transform: translate(-50%, 0) !important;
+  white-space: nowrap !important;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Media Day KST Mon/Tue Gate */
+#tab-mma-gym .mma-media-closed-box {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+#tab-mma-gym .mma-media-day-card.is-closed .mma-choice-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+#tab-mma-gym .mma-badge.muted {
+  background: rgba(100, 116, 139, 0.28);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+/* === v114: BB CHAMPION SLOTS ABOVE #1 + EXPANDABLE 11+ RANKINGS === */
+#tab-mma-gym .mma-champ-grid-v114 {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#tab-mma-gym .mma-champ-grid-v114.both {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tab-mma-gym .mma-champ-grid-v114.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 767px) {
+  #tab-mma-gym .mma-champ-grid-v114.both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#tab-mma-gym .mma-champ-slot-v114 {
+  border-radius: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 185, 66, 0.5);
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.14), rgba(15, 23, 42, 0.85));
+}
+#tab-mma-gym .mma-champ-slot-v114.vacant {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.55);
+}
+#tab-mma-gym .mma-champ-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+#tab-mma-gym .mma-champ-slot-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#tab-mma-gym .mma-champ-vacant-msg {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  padding: 4px 0;
+}

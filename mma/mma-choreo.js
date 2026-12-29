@@ -3236,11 +3236,51 @@
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 
+  // v114: combat.js 내부 이벤트 ID -> 고유 모션 1:1 매핑 (GUARD/IDLE 폴백 방지)
+  const COMBAT_ID_ACTION_MAP = {
+    FW_SHIFT:       { ref: "M002_PUNCH_STEP_JAB", actionType: "FOOTWORK", category: "FOOTWORK" },
+    FW_RESET:       { ref: "M002_PUNCH_STEP_JAB", actionType: "FOOTWORK", category: "FOOTWORK" },
+    FW_APEX_CTR:    { ref: "M004_PUNCH_CROSS",    actionType: "CROSS",    category: "COUNTER" },
+    FEINT_SETUP:    { ref: "M002_PUNCH_STEP_JAB", actionType: "FEINT",    category: "FEINT" },
+    FEINT_CTR:      { ref: "M004_PUNCH_CROSS",    actionType: "HOOK",     category: "COUNTER" },
+    CL_DIRTY:       { ref: "M061_ELB_SHORT",      actionType: "ELBOW",    category: "ELBOW_KNEE" },
+    CL_TD:          { ref: "M085_TD_SINGLE_LEG",  actionType: "TAKEDOWN", category: "CLINCH_TD" },
+    CL_TD_DEF:      { ref: "M085_TD_SINGLE_LEG",  actionType: "SPRAWL",   category: "CLINCH_TD" },
+    CL_BREAK:       { ref: "M002_PUNCH_STEP_JAB", actionType: "FOOTWORK", category: "CLINCH_TD" },
+    TD_DBL:         { ref: "M086_TD_DOUBLE_LEG",  actionType: "TAKEDOWN", category: "CLINCH_TD" },
+    TD_STUFF:       { ref: "M086_TD_DOUBLE_LEG",  actionType: "SPRAWL",   category: "CLINCH_TD" },
+    G_PASS:         { ref: "M108_GRD_PASS",       actionType: "CLINCH",   category: "GROUND_TRANSITION" },
+    G_HOLD:         { ref: "M108_GRD_PASS",       actionType: "CLINCH",   category: "GROUND_TRANSITION" },
+    G_GNP:          { ref: "M121_GNP_PUNCH",      actionType: "GNP",      category: "GROUND_STRIKE" },
+    G_GNP_TKO:      { ref: "M121_GNP_PUNCH",      actionType: "GNP",      category: "GROUND_STRIKE" },
+    G_SWEEP:        { ref: "M118_GRD_ESC_TECHNICAL_STAND", actionType: "CLINCH", category: "GROUND_TRANSITION" },
+    G_GETUP:        { ref: "M118_GRD_ESC_TECHNICAL_STAND", actionType: "STEP",   category: "GROUND_TRANSITION" },
+    G_ESCAPE_FAIL:  { ref: "M118_GRD_ESC_TECHNICAL_STAND", actionType: "CLINCH", category: "GROUND_TRANSITION" },
+    CG_SHOWTIME:    { ref: "M049_KICK_HIGH",      actionType: "HIGH_KICK", category: "KICK" },
+    CG_WALL_PRESS:  { ref: "M085_TD_SINGLE_LEG",  actionType: "CLINCH",   category: "CLINCH_TD" },
+    CG_WALL_WALK:   { ref: "M118_GRD_ESC_TECHNICAL_STAND", actionType: "FOOTWORK", category: "CLINCH_TD" },
+    CG_MAT_RETURN:  { ref: "M002_PUNCH_STEP_JAB", actionType: "FOOTWORK", category: "FOOTWORK" },
+    CTR_CHECK:      { ref: "M031_KICK_CALF",      actionType: "LOW_KICK", category: "DEFENSE" },
+    CTR_STRIKE:     { ref: "M004_PUNCH_CROSS",    actionType: "CROSS",    category: "COUNTER" },
+    BRAWL_SWING:    { ref: "M009_PUNCH_HOOK_L",   actionType: "HOOK",     category: "PUNCH" },
+    BRAWL_KO:       { ref: "M009_PUNCH_HOOK_L",   actionType: "HOOK",     category: "PUNCH" }
+  };
+
+  function _findFallbackByPrefix(prefix) {
+    const k = Object.keys(MOVE_CHOREO_150).find(x => x.startsWith(prefix));
+    return k ? MOVE_CHOREO_150[k] : MOVE_CHOREO_150.M001_PUNCH_JAB_STD;
+  }
+
   function getChoreo(moveId) {
     if (!moveId) return MOVE_CHOREO_150.M001_PUNCH_JAB_STD;
     if (MOVE_CHOREO_150[moveId]) return MOVE_CHOREO_150[moveId];
-    // Try prefix match (e.g. "M001")
     const p = String(moveId);
+    const alias = COMBAT_ID_ACTION_MAP[p];
+    if (alias) {
+      if (MOVE_CHOREO_150[alias.ref]) return MOVE_CHOREO_150[alias.ref];
+      const pref = alias.ref.split("_")[0] + "_";
+      return _findFallbackByPrefix(pref);
+    }
     const key = Object.keys(MOVE_CHOREO_150).find(k => k === p || k.startsWith(p + "_"));
     return key ? MOVE_CHOREO_150[key] : MOVE_CHOREO_150.M001_PUNCH_JAB_STD;
   }
@@ -3399,24 +3439,27 @@
 
   function mapMoveToActionMeta(moveId) {
     const c = getChoreo(moveId);
-    let actionType = "JAB";
-    if (c.category === "SUBMISSION") actionType = "SUB";
-    else if (c.category === "GROUND_STRIKE") actionType = "GNP";
-    else if (c.category === "GROUND_TRANSITION") actionType = "CLINCH";
-    else if (c.category === "CLINCH_TD") actionType = c.targetPart === "POSITION" ? "CLINCH" : "TAKEDOWN";
-    else if (c.category === "ELBOW_KNEE") actionType = /ELBOW/.test(c.limb) ? "ELBOW" : (c.jumpPx > 8 ? "FLYING_KNEE" : "KNEE");
-    else if (c.category === "KICK") actionType = c.heightRatio >= 0.72 ? "HIGH_KICK" : (c.heightRatio >= 0.42 ? "MIDDLE_KICK" : "LOW_KICK");
-    else if (c.category === "PUNCH") {
-      if (c.trajectory.includes("SPIN")) actionType = "SPIN_BACKFIST";
-      else if (c.trajectory.includes("RISING")) actionType = "UPPERCUT";
-      else if (c.trajectory.includes("ARC") || c.trajectory.includes("LOOP")) actionType = "HOOK";
-      else if (c.limb === "REAR_ARM") actionType = "CROSS";
-      else actionType = "JAB";
+    const alias = moveId ? COMBAT_ID_ACTION_MAP[String(moveId)] : null;
+    let actionType = alias ? alias.actionType : "JAB";
+    if (!alias) {
+      if (c.category === "SUBMISSION") actionType = "SUB";
+      else if (c.category === "GROUND_STRIKE") actionType = "GNP";
+      else if (c.category === "GROUND_TRANSITION") actionType = "CLINCH";
+      else if (c.category === "CLINCH_TD") actionType = c.targetPart === "POSITION" ? "CLINCH" : "TAKEDOWN";
+      else if (c.category === "ELBOW_KNEE") actionType = /ELBOW/.test(c.limb) ? "ELBOW" : (c.jumpPx > 8 ? "FLYING_KNEE" : "KNEE");
+      else if (c.category === "KICK") actionType = c.heightRatio >= 0.72 ? "HIGH_KICK" : (c.heightRatio >= 0.42 ? "MIDDLE_KICK" : "LOW_KICK");
+      else if (c.category === "PUNCH") {
+        if (c.trajectory.includes("SPIN")) actionType = "SPIN_BACKFIST";
+        else if (c.trajectory.includes("RISING")) actionType = "UPPERCUT";
+        else if (c.trajectory.includes("ARC") || c.trajectory.includes("LOOP")) actionType = "HOOK";
+        else if (c.limb === "REAR_ARM") actionType = "CROSS";
+        else actionType = "JAB";
+      }
     }
     return {
       moveId: c.id,
       actionType,
-      category: c.category,
+      category: alias ? alias.category : c.category,
       zone: c.zoneLabel,
       groundPos: c.groundPos,
       subLock: c.subLock,
