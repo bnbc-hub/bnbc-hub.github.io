@@ -23,6 +23,75 @@
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
   const STAT_NAMES = { STR: "타격", SPD: "스피드", CRD: "체력", BJJ: "주짓수", WR: "레슬링", POW: "파워", CHN: "턱", MNT: "멘탈" };
 
+
+  // v117-Step2: 성장·반칙·억울함 UI 헬퍼
+  const FOCUS_CAMP_META_V117 = {
+    STRIKE:   { code: "STRIKE",   label: "타격 (+25%)",   stats: "타격·스피드·파워" },
+    WRESTLE:  { code: "WRESTLE",  label: "레슬링 (+25%)", stats: "레슬링·체력" },
+    BJJ:      { code: "BJJ",      label: "주짓수 (+25%)", stats: "주짓수·멘탈" },
+    PHYSICAL: { code: "PHYSICAL", label: "피지컬 (+25%)", stats: "체력·파워·턱" },
+    MENTAL:   { code: "MENTAL",   label: "멘탈 (+25%)",   stats: "멘탈·턱" }
+  };
+  const GRIEVANCE_TOOLTIP_V117 = {
+    HIGH: "회복 적극 활용형 · 반칙 피해 시 충분한 회복 시간(75~90%) 활용 및 심판 감점 압박(+15%p)",
+    MID:  "냉정 체크형 · 보통 회복(52~68%) 후 침착하게 경기 재개",
+    LOW:  "즉시 재개 투사형 · 미회복 상태(25~42%)로 즉시 전진, 시야 저하/어지럼증 위험"
+  };
+  function getSparringCapUiV117(pa) {
+    const p = Number(pa) || 99;
+    return p < 78 ? Math.max(p - 3, Math.floor(p * 0.92)) : Math.min(p - 6, 86);
+  }
+  function formatRoundScoreV117(rd) {
+    if (!rd) return "-";
+    const fmt = (s, d) => d > 0 ? `<span class="mma-score-deduct-v117">${s}(-${d})</span>` : `${s}`;
+    return `R${rd.round}: ${fmt(rd.scoreA, rd.deductA || 0)} - ${fmt(rd.scoreB, rd.deductB || 0)}`;
+  }
+  function renderFoulBadgeV117(fighter) {
+    const fp = (fighter && fighter.foulProfile) || { foulTendency: "CLEAN", grievanceLevel: "MID" };
+    const t = String(fp.foulTendency || "CLEAN").toUpperCase();
+    const g = String(fp.grievanceLevel || "MID").toUpperCase();
+    const tLabel = t === "DIRTY" ? "⚠ 반칙형 DIRTY" : (t === "OPPORTUNISTIC" ? "기회주의" : "클린");
+    const tCls = t === "DIRTY" ? "dirty" : (t === "OPPORTUNISTIC" ? "opportunistic" : "clean");
+    const gTip = GRIEVANCE_TOOLTIP_V117[g] || GRIEVANCE_TOOLTIP_V117.MID;
+    return `<span class="mma-foul-badge ${tCls}" title="${esc(gTip)}">${tLabel}</span>`;
+  }
+  function renderGrowthReportCardV117(gr, fighter, opts = {}) {
+    if (!gr) return "";
+    const modeLabel = gr.mode === "BB_LIVE"
+      ? "BB LIVE (가중치 100%)"
+      : gr.mode === "BB_SPARRING"
+        ? `BB 스파링 (가중치 ${opts.fightIdx === 2 ? "40%" : (opts.fightIdx === 1 ? "65%" : "100%")} · 일 3회 체감)`
+        : `평소 스파링 (오늘 ${gr.limitReached ? "1/1 완료" : "1/1 반영"} · AI 티어 ${opts.aiTierLabel || "+10%/5%"})`;
+    const campMeta = FOCUS_CAMP_META_V117[(fighter && fighter.focusCamp) || "STRIKE"] || FOCUS_CAMP_META_V117.STRIKE;
+    const cells = STAT_KEYS.map(k => {
+      const d = Number((gr.coreDeltas && gr.coreDeltas[k]) || 0);
+      const pct = Math.round(d * 100);
+      const up = gr.appliedInt && gr.appliedInt[k] > 0;
+      const curVal = fighter && fighter.stats ? fighter.stats[k] : 0;
+      return `<div class="mma-stat-cell" style="padding:5px 7px;">
+        <div class="mma-stat-top-line"><span>${STAT_NAMES[k]}</span><strong>+${pct}%</strong></div>
+        ${up ? `<span class="mma-statup-badge">STAT UP! ${curVal - gr.appliedInt[k]} → ${curVal}</span>` : ""}
+      </div>`;
+    }).join("");
+    const capWarn = (gr.mode === "BB_SPARRING" && gr.cappedStats && gr.cappedStats.length)
+      ? `<div class="c-mint" style="margin-top:8px; font-weight:700;">스파링 성장 한계 도달 · 수요일 BB LIVE에서 추가 돌파 가능</div>`
+      : "";
+    const dailyWarn = (gr.mode === "CASUAL_SPARRING" && gr.limitReached)
+      ? `<div class="c-gold" style="margin-top:8px; font-weight:700;">오늘 평소 스파링 성장 완료(1/1) · 추가 경기는 전술 연습 전용</div>`
+      : "";
+    const msHtml = (gr.milestonesUnlocked && gr.milestonesUnlocked.length)
+      ? `<div class="c-gold" style="margin-top:8px; font-weight:800;">🏆 마일스톤 해금: ${gr.milestonesUnlocked.map(m => esc(m.label || m.id)).join(", ")}</div>`
+      : "";
+    return `<div class="mma-growth-report-v117">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center;">
+        <strong>📈 경기 후 성장 리포트 · ${esc(modeLabel)}</strong>
+        <span class="mma-badge light">집중 캠프: ${esc(campMeta.label)}</span>
+      </div>
+      <div class="mma-growth-grid-v117">${cells}</div>
+      ${capWarn}${dailyWarn}${msHtml}
+    </div>`;
+  }
+
   // v116: 멘탈(MNT) 등급 배지 헬퍼
   function getMentalGradeBadgeV116(mntVal) {
     const v = Number.isFinite(Number(mntVal)) ? Number(mntVal) : 55;
@@ -3212,6 +3281,35 @@
     return `<span class="${cls} mma-tier-frame tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(fighter.name || "")} (${esc(meta.name)})"><img src="${url}" alt="${esc(fighter.name || "파이터")}" style="object-fit:contain;image-rendering:pixelated;" loading="lazy" decoding="async" /></span>`;
   }
 
+  // v117-Step2: 집중 캠프 선택 즉시 저장 리스너
+  if (typeof document !== "undefined" && !document._v117FocusCampBound) {
+    document._v117FocusCampBound = true;
+    document.addEventListener("change", (ev) => {
+      const sel = ev.target && ev.target.closest && ev.target.closest("select[data-focus-camp-id]");
+      if (!sel) return;
+      const fid = sel.getAttribute("data-focus-camp-id");
+      const val = sel.value;
+      const list = typeof getMyFighters === "function" ? getMyFighters() : [];
+      const target = list.find(x => x && x.id === fid);
+      if (target) {
+        target.focusCamp = val;
+        if (typeof saveStore === "function") try { saveStore(); } catch (_) {}
+        if (typeof showToast === "function") try { showToast(`${target.name} 집중 캠프 변경: ${val} (+25%)`); } catch (_) {}
+      }
+    });
+  }
+  if (typeof window !== "undefined") {
+    window.BNBC_MMA_UI_V117 = {
+      VERSION: "v117",
+      FOCUS_CAMP_META_V117,
+      GRIEVANCE_TOOLTIP_V117,
+      getSparringCapUiV117,
+      formatRoundScoreV117,
+      renderFoulBadgeV117,
+      renderGrowthReportCardV117
+    };
+  }
+
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
@@ -3747,6 +3845,31 @@
           if (updateViewerDom._lastRoarKey !== key && (ov.crowdLevel || 0) >= 2) {
             updateViewerDom._lastRoarKey = key;
             try { window.MMAAudioEngine.triggerCrowd(ov.crowdLevel); } catch (_) {}
+          }
+        }
+        // v117-Step2: FOUL warning/deduction banner & audio alert (respects mute toggle)
+        const fEvt = frame && frame.event;
+        let foulBanner = containerEl.querySelector("#mma-foul-banner-v117");
+        if (!foulBanner && containerEl.querySelector(".mma-oct-stage")) {
+          foulBanner = document.createElement("div");
+          foulBanner.id = "mma-foul-banner-v117";
+          foulBanner.className = "mma-foul-banner-v117";
+          containerEl.querySelector(".mma-oct-stage").appendChild(foulBanner);
+        }
+        if (foulBanner) {
+          if (fEvt && fEvt.phase === "FOUL") {
+            const isDed = fEvt.outcome === "DEDUCTION";
+            foulBanner.className = `mma-foul-banner-v117 show ${isDed ? "deduction" : "warning"}`;
+            foulBanner.textContent = isDed
+              ? `🚨 POINT DEDUCTION (-1점)! · ${fEvt.moveName || "반칙"}`
+              : `⚠ FOUL · ${fEvt.moveName || "반칙"}! 심판 경고`;
+            const fKey = `${fEvt.round}:${fEvt.timeSec}:${fEvt.moveId}`;
+            if (soundEnabled && window.MMAAudioEngine && typeof window.MMAAudioEngine.playFoulAlert === "function" && updateViewerDom._lastFoulKey !== fKey) {
+              updateViewerDom._lastFoulKey = fKey;
+              try { window.MMAAudioEngine.playFoulAlert(isDed); } catch (_) {}
+            }
+          } else {
+            foulBanner.className = "mma-foul-banner-v117";
           }
         }
         if (posChipEl) {
@@ -5017,6 +5140,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   function renderFighterCard(f, traitMap) {
     const { gacha, content } = getEngines();
     gacha.ensureFighterV95Fields(f);
+    if (typeof gacha.ensureFighterV117Fields === "function") gacha.ensureFighterV117Fields(f);
     const eff = gacha.getEffectiveStats(f);
     const isSel = store.uiWeekly.selectedFighterId === f.id;
     const gradeMeta = gacha.GRADES[f.effectiveGrade || f.grade] || gacha.GRADES.LOCAL;
@@ -5034,7 +5158,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       const cur = isMnt ? Math.round(Number.isFinite(Number(eff.stats[k])) ? Number(eff.stats[k]) : mntValV116) : eff.stats[k];
       const diff = cur - base;
       const diffTxt = diff > 0 ? `<small class="c-mint">+${diff}</small>` : diff < 0 ? `<small class="c-red">${diff}</small>` : "";
-      return `<div class="mma-stat-cell${isMnt ? " mnt-cell" : ""}" title="${isMnt ? esc(mntBadgeV116.tooltip) : `기본 ${base} / 전승 +${inh}`}"><span>${STAT_NAMES[k]}</span><span>${cur}${diffTxt}</span></div>`;
+      const spProg = Math.min(99, Math.max(0, Math.round(((f.statProgress && Number(f.statProgress[k])) || 0) * 100)));
+      const paCap = Number(f.pa) || 99;
+      const sparCap = getSparringCapUiV117(paCap);
+      const capBadge = base >= paCap
+        ? `<span class="mma-stat-cap-badge max">MAX</span>`
+        : (base >= sparCap ? `<span class="mma-stat-cap-badge sparring">LIVE 돌파 필요</span>` : "");
+      return `<div class="mma-stat-cell${isMnt ? " mnt-cell" : ""}" title="${isMnt ? esc(mntBadgeV116.tooltip) : `기본 ${base} / 전승 +${inh} / 숙련도 ${spProg}%`}"><div class="mma-stat-top-line"><span>${STAT_NAMES[k]} ${capBadge}</span><span>${cur}${diffTxt}</span></div><div class="mma-stat-prog-wrap"><div class="mma-stat-prog-fill" style="width:${base >= paCap ? 100 : spProg}%"></div></div></div>`;
     }).join("");
 
     const traitsHtml = (f.traits || []).map(c => {
@@ -5094,6 +5224,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${renderStageBadgeV110(f.tier)}
               ${potBadge} ${perkBadge}
               <span class="mma-badge pers-${esc(resolvePersonalityV102(f).badgeCls)}" title="${esc(resolvePersonalityV102(f).desc)}">${esc(resolvePersonalityV102(f).name)}</span>
+              ${renderFoulBadgeV117(f)}
             </div>
           </div>
           <div style="text-align:right; font-size:0.8rem; white-space:nowrap; flex-shrink:0;">
@@ -5114,6 +5245,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           ${promo.eligible ? `<button class="mma-btn gold sm" style="width:100%; margin-top:6px;" data-act="promote" data-id="${f.id}">한계 돌파 승급 실행! (${TIER_LABEL[promo.req.next]})</button>` : ""}
         </div>
         <div class="mma-scout-mnt-row"><span class="mma-mnt-badge ${mntBadgeV116.cls}" title="${esc(mntBadgeV116.tooltip)}">멘탈: ${esc(mntBadgeV116.label)} (${mntBadgeV116.val})</span></div><div class="mma-stat-mini mma-stat-mini-8">${statsHtml}</div>
+        <div class="mma-focus-camp-row">
+          <span><strong>집중 캠프 (+25%)</strong></span>
+          <select data-focus-camp-id="${f.id}">
+            ${Object.values(FOCUS_CAMP_META_V117).map(cm => `<option value="${cm.code}" ${(f.focusCamp || "STRIKE") === cm.code ? "selected" : ""}>${esc(cm.label)} · ${esc(cm.stats)}</option>`).join("")}
+          </select>
+        </div>
         ${renderExtendedStatsV103(f)}
         ${(() => {
           const cs = f.careerStats || {};

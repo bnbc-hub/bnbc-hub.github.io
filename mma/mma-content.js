@@ -341,9 +341,26 @@
     return { ok: true, prevPocket: prev, newPocket: targetPocket, message: `${fighter.name}의 주특기 거리가 [${targetPocket}]으로 교정되었습니다!` };
   }
 
+    // v117-Step1: 더티 베테랑 & 반칙 상황 중계/드라마 스니펫 (비파괴 추가)
+  const V117_FOUL_DRAMA_SNIPPETS = {
+    DIRTY_VETERAN_INTRO: [
+      "심판이 경기 전 특별 주의를 건네지만, 베테랑은 미소만 짓습니다.",
+      "룰의 경계선을 타고 노는 노회한 운영으로 유명한 선수입니다."
+    ],
+    HIGH_GRIEVANCE: [
+      "피해 선수가 심판에게 강하게 어필하며 충분한 회복 시간을 가집니다.",
+      "관중 야유가 커지는 가운데, 심판의 감점 압박이 거세집니다."
+    ],
+    LOW_GRIEVANCE: [
+      "고개를 절레절레 젓고는 곧장 재개를 선언합니다! 투혼이 대단합니다.",
+      "시야가 완전히 돌아오지 않았지만 오기와 투지로 옥타곤 중앙으로 걸어 나옵니다!"
+    ]
+  };
+
   return {
     SKILL_LAB_CONFIG, WEEKLY_TICKET_MISSIONS, EMERGENCY_MATCH_MISSIONS, TIER_PROMOTION, DRAMA_EVENTS,
     claimWeeklyTicketMission, evaluateEmergencyMission, checkPromotionEligible, executeTierPromotion,
-    pickWeeklyDramaEvent, learnNewMove, upgradeSignatureMove, setExtraSignatureSlot, shiftSpecialtyPocket
+    pickWeeklyDramaEvent, learnNewMove, upgradeSignatureMove, setExtraSignatureSlot, shiftSpecialtyPocket,
+    V117_FOUL_DRAMA_SNIPPETS
   };
 });

@@ -320,6 +320,11 @@
     let val = f.stats[key];
     const fatigueMult = 0.65 + 0.35 * (clamp(f.stamina, 0, 100) / 100);
     val *= f.condition * fatigueMult;
+    if (f.foulDebuff) {
+      if (key === "STR" || key === "POW") val *= (1 + (f.foulDebuff.accPenalty || 0));
+      if (key === "SPD") val *= (1 + (f.foulDebuff.evadePenalty || 0));
+      if (key === "CHN" && f.foulDebuff.chinPenalty) val *= (1 + f.foulDebuff.chinPenalty);
+    }
 
     if (key === "SPD") val *= clamp(1 - f.damage.CALF * 0.0085, 0.55, 1.0);
     if (key === "POW") val *= clamp(1 - f.damage.THIGH * 0.0055, 0.68, 1.0);
@@ -968,6 +973,89 @@
     return actor.moves.length > 0 ? pick(rng, actor.moves) : { id: "M_JAB", name: "잽", category: "STRIKE", target: "HEAD", limb: "ARM", power: 1.0, acc: 0.72, sigEligible: false };
   }
 
+  // ==========================================================================
+  // v117-Step1: UFC 통합 룰 반칙 8종 (2024년 11월 개정 반영: 12-6 엘보우 합법화 → 제외!)
+  // ==========================================================================
+  const UFC_FOULS_V117 = [
+    { code: "EYE_POKE",            name: "아이포크 (눈 찌르기)",   severe: true,  recoveryType: "EYE_POKE",     baseDeductionChance: 0.42 },
+    { code: "HEADBUTT",            name: "버팅 (헤드벗)",           severe: true,  recoveryType: "HEADBUTT",     baseDeductionChance: 0.40 },
+    { code: "GROIN_STRIKE",        name: "로블로 (급소 타격)",      severe: true,  recoveryType: "GROIN_STRIKE", baseDeductionChance: 0.35 },
+    { code: "FENCE_GRAB",          name: "펜스 그랩 (철창 잡기)",   severe: false, recoveryType: null,           baseDeductionChance: 0.28 },
+    { code: "BACK_OF_HEAD",        name: "후두부 타격",             severe: true,  recoveryType: null,           baseDeductionChance: 0.45 },
+    { code: "GLOVE_SHORTS_GRAB",   name: "글러브·트렁크 잡기",      severe: false, recoveryType: null,           baseDeductionChance: 0.22 },
+    { code: "ILLEGAL_GROUND_KNEE", name: "그라운드 두부 니킥",      severe: true,  recoveryType: null,           baseDeductionChance: 0.55 },
+    { code: "MOUTHPIECE_SPIT",     name: "마우스피스 고의 뱉기",    severe: false, recoveryType: null,           baseDeductionChance: 0.50 }
+  ];
+
+  function resolveFoulProfileCombatV117(raw) {
+    if (raw && raw.foulProfile && raw.foulProfile.foulTendency && raw.foulProfile.grievanceLevel) {
+      return raw.foulProfile;
+    }
+    const p = (raw && raw.personality) || "COLD_BLOOD";
+    if (p === "DIRTY_VETERAN") return { foulTendency: "DIRTY", grievanceLevel: "HIGH" };
+    if (p === "TRASH_TALKER") return { foulTendency: "OPPORTUNISTIC", grievanceLevel: "MID" };
+    return { foulTendency: "CLEAN", grievanceLevel: "MID" };
+  }
+
+  function getFoulRatePerRoundV117(tendency, isLosing) {
+    if (tendency === "DIRTY") return isLosing ? 0.120 : 0.095;
+    if (tendency === "OPPORTUNISTIC") return isLosing ? 0.032 : 0.020;
+    return 0.006; // CLEAN: ~0.6%/R (~1.5% per 3R incl. early finishes)
+  }
+
+  function getVictimRecoveryV117(grievanceLevel, foulCode, rng) {
+    const g = String(grievanceLevel || "MID").toUpperCase();
+    if (g === "HIGH") {
+      const recPct = Math.round(75 + rng() * 15); // 75~90%
+      return {
+        grievanceLevel: "HIGH",
+        recoveryPct: recPct,
+        accPenalty: -0.02,
+        evadePenalty: 0,
+        visionPenalty: 0,
+        staminaRecover: 5 + Math.round(rng() * 3), // +5~8%
+        deductionBonusChance: 0.15,
+        crowdLevel: 2,
+        persistsNextRound: false,
+        note: `회복 시간 충분히 활용(${recPct}% 회복), 스태미나 회복, 심판 감점 압박(+15%p)`
+      };
+    }
+    if (g === "LOW") {
+      const recPct = Math.round(25 + rng() * 17); // 25~42%
+      const isEye = foulCode === "EYE_POKE";
+      const isHead = foulCode === "HEADBUTT";
+      return {
+        grievanceLevel: "LOW",
+        recoveryPct: recPct,
+        accPenalty: isEye ? -0.095 : (isHead ? -0.05 : -0.03),
+        evadePenalty: isEye ? -0.07 : (isHead ? -0.07 : -0.02),
+        visionPenalty: isEye ? -12 : 0,
+        chinPenalty: isHead ? -0.07 : 0,
+        staminaRecover: 1,
+        deductionBonusChance: 0,
+        crowdLevel: 3,
+        persistsNextRound: true,
+        note: isEye
+          ? `투혼 재개(${recPct}% 회복) — 시야 흐림(명중 -9.5%, 회피 -7%, VISION -12)이 다음 라운드 초반까지 지속`
+          : (isHead ? `투혼 재개(${recPct}% 회복) — 어지럼·출혈(턱/회피 -7%)이 다음 라운드 초반까지 지속` : `투혼 재개(${recPct}% 회복) — 급소 통증 잔존`)
+      };
+    }
+    // MID
+    const recPct = Math.round(52 + rng() * 16); // 52~68%
+    return {
+      grievanceLevel: "MID",
+      recoveryPct: recPct,
+      accPenalty: -0.04,
+      evadePenalty: -0.03,
+      visionPenalty: 0,
+      staminaRecover: 3,
+      deductionBonusChance: 0,
+      crowdLevel: 1,
+      persistsNextRound: false,
+      note: `침착 확인 후 재개(${recPct}% 회복), 해당 라운드 경미 디버프(명중 -4%, 회피 -3%)`
+    };
+  }
+
   function simulateMatchV2(rawA, rawB, options = {}) {
     const weightClass = WEIGHT_RULES[options.weightClass] ? options.weightClass : (rawA.weightClass || "LIGHT");
     const wcRule = WEIGHT_RULES[weightClass];
@@ -1054,6 +1142,14 @@
     let seq = 0;
     let brawlTriggered = false;
     let scoreA = 0, scoreB = 0;
+    let rawScoreA = 0, rawScoreB = 0;
+    let totalDeductionsA = 0, totalDeductionsB = 0;
+    const fouls = [];
+    A.foulProfile = resolveFoulProfileCombatV117(rawA);
+    B.foulProfile = resolveFoulProfileCombatV117(rawB);
+    A.foulCount = 0; B.foulCount = 0;
+    A.foulWarnings = 0; B.foulWarnings = 0;
+    A.foulDebuff = null; B.foulDebuff = null;
     let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = formatSecV112(roundSec), finishMove = null, finishSubType = null;
 
     // v113: Density normalization (baseline ~58 beats/round vs 300s:175~208, 180s:110~130)
@@ -1229,6 +1325,7 @@
       const regularBeats = triggerLast10Brawl ? targetBeats - 4 : targetBeats;
 
       let rPtsA = 0, rPtsB = 0;
+      const kdBeforeA = A.statsLog.knockdowns || 0, kdBeforeB = B.statsLog.knockdowns || 0;
       let roundBeats = 0;
       let roundFinished = false;
       let currentTime = 1.2;
@@ -1903,10 +2000,87 @@
         break;
       }
 
+      // v117-Step1: 라운드 중 UFC 통합 룰 반칙 체크 (최대 2~3회/선수/경기)
+      let rDeductA = 0, rDeductB = 0;
+      const foulPairs = [
+        { off: A, vic: B, offSide: "A", vicSide: "B", losing: rPtsA < rPtsB },
+        { off: B, vic: A, offSide: "B", vicSide: "A", losing: rPtsB < rPtsA }
+      ];
+      for (const fp of foulPairs) {
+        const maxFouls = fp.off.foulProfile.foulTendency === "DIRTY" ? 3 : 2;
+        if (fp.off.foulCount >= maxFouls) continue;
+        const rate = getFoulRatePerRoundV117(fp.off.foulProfile.foulTendency, fp.losing);
+        if (rng() < rate) {
+          const foul = pick(rng, UFC_FOULS_V117);
+          fp.off.foulCount += 1;
+          let recovery = null;
+          let dedBonus = 0;
+          if (foul.recoveryType) {
+            recovery = getVictimRecoveryV117(fp.vic.foulProfile.grievanceLevel, foul.code, rng);
+            dedBonus = recovery.deductionBonusChance || 0;
+            fp.vic.stamina = clamp(fp.vic.stamina + (recovery.staminaRecover || 0), 5, 100);
+            fp.vic.foulDebuff = {
+              code: foul.code,
+              accPenalty: recovery.accPenalty || 0,
+              evadePenalty: recovery.evadePenalty || 0,
+              visionPenalty: recovery.visionPenalty || 0,
+              chinPenalty: recovery.chinPenalty || 0,
+              persistsNextRound: Boolean(recovery.persistsNextRound),
+              roundsLeft: recovery.persistsNextRound ? 1 : 0
+            };
+            if (recovery.visionPenalty && fp.vic.extStats && typeof fp.vic.extStats.VISION === "number") {
+              fp.vic.extStats.VISION = Math.max(20, fp.vic.extStats.VISION + recovery.visionPenalty);
+            }
+          }
+          // Warning -> Point Deduction (-1, or extreme -2)
+          let action = "WARNING";
+          let deduct = 0;
+          const dedChance = foul.baseDeductionChance + (fp.off.foulWarnings >= 1 ? 0.35 : 0) + dedBonus;
+          if (fp.off.foulWarnings >= 1 || rng() < dedChance) {
+            deduct = (fp.off.foulCount >= 3 && foul.severe && rng() < 0.25) ? 2 : 1;
+            action = "DEDUCTION";
+            if (fp.offSide === "A") { rDeductA += deduct; totalDeductionsA += deduct; }
+            else { rDeductB += deduct; totalDeductionsB += deduct; }
+          } else {
+            fp.off.foulWarnings += 1;
+          }
+          const foulEntry = {
+            round: r,
+            timeSec: round2(clamp(30 + rng() * (roundSec - 60), 15, roundSec - 15)),
+            offender: fp.offSide,
+            offenderName: fp.off.name,
+            victim: fp.vicSide,
+            victimName: fp.vic.name,
+            code: foul.code,
+            name: foul.name,
+            action,
+            deduct,
+            crowdLevel: recovery ? recovery.crowdLevel : (action === "DEDUCTION" ? 2 : 1),
+            recovery
+          };
+          fouls.push(foulEntry);
+          const fText = `[반칙/${r}R] ${fp.off.name} → ${foul.name} (${action === "DEDUCTION" ? `감점 -${deduct}` : "심판 주의/경고"})${recovery ? ` | 피해자(${recovery.grievanceLevel}) ${recovery.note}` : ""}`;
+          logs.push(fText);
+          pushEvent({
+            round: r, timeSec: foulEntry.timeSec, phase: "FOUL", state: combat.state, pocket: combat.pocket,
+            actor: fp.offSide, defender: fp.vicSide, moveId: foul.code, moveName: foul.name,
+            outcome: action, damage: 0, crowdLevel: foulEntry.crowdLevel, text: fText
+          });
+        }
+      }
+
+      const rKdA = Math.max(0, (A.statsLog.knockdowns || 0) - kdBeforeA);
+      const rKdB = Math.max(0, (B.statsLog.knockdowns || 0) - kdBeforeB);
+      const totalRPts = Math.max(1, rPtsA + rPtsB);
       const gap = rPtsA - rPtsB;
+      const absGap = Math.abs(gap);
+      const shareW = Math.max(rPtsA, rPtsB) / totalRPts;
+      // Calibrated to actual combat-engine point distribution (p88~p90 -> ~8-14% 10-8 rounds)
+      const is108A = (shareW >= 0.94 && absGap >= Math.max(265, totalRPts * 0.86)) || (rKdA >= 2 && rKdB === 0);
+      const is108B = (shareW >= 0.94 && absGap >= Math.max(265, totalRPts * 0.86)) || (rKdB >= 2 && rKdA === 0);
       let sA = 9, sB = 9, rWin = "A";
       if (gap >= 0) {
-        rWin = "A"; sA = 10; sB = gap >= 32 ? 8 : 9;
+        rWin = "A"; sA = 10; sB = is108A ? 8 : 9;
         A.mentalPenalty = 0;
         const mntB = (B.stats && B.stats.MNT) || 55;
         if (mntB >= 70) {
@@ -1920,7 +2094,7 @@
           logs.push(`[멘탈 동요] ${B.name}(MNT ${mntB}), ${r}R 열세 충격으로 집중력이 떨어집니다 (-${B.mentalPenalty}).`);
         }
       } else {
-        rWin = "B"; sB = 10; sA = gap <= -32 ? 8 : 9;
+        rWin = "B"; sB = 10; sA = is108B ? 8 : 9;
         B.mentalPenalty = 0;
         const mntA = (A.stats && A.stats.MNT) || 55;
         if (mntA >= 70) {
@@ -1934,10 +2108,24 @@
           logs.push(`[멘탈 동요] ${A.name}(MNT ${mntA}), ${r}R 열세 충격으로 집중력이 떨어집니다 (-${A.mentalPenalty}).`);
         }
       }
-      scoreA += sA; scoreB += sB;
+      rawScoreA += sA; rawScoreB += sB;
+      const finalSA = Math.max(7, sA - rDeductA);
+      const finalSB = Math.max(7, sB - rDeductB);
+      scoreA += finalSA; scoreB += finalSB;
+      // Clear non-persistent debuffs at end of round; decrement persistent ones
+      [A, B].forEach((ft) => {
+        if (!ft.foulDebuff) return;
+        if (ft.foulDebuff.persistsNextRound && ft.foulDebuff.roundsLeft > 0) {
+          ft.foulDebuff.roundsLeft -= 1;
+        } else {
+          ft.foulDebuff = null;
+        }
+      });
       roundStaminaEnd.push({ round: r, stamA: round2(A.stamina), stamB: round2(B.stamina) });
-      rounds.push({ round: r, finished: false, roundWinner: rWin, scoreA: sA, scoreB: sB, pointsA: Math.round(rPtsA), pointsB: Math.round(rPtsB), beats: roundBeats });
-      logs.push(`[${r}R 종료] 라운드 채점: ${rWin === "A" ? A.name : B.name} 우세 (${sA}-${sB}) | 공방 ${roundBeats}비트`);
+      rounds.push({ round: r, finished: false, roundWinner: rWin, scoreA: finalSA, scoreB: finalSB, rawScoreA: sA, rawScoreB: sB, deductA: rDeductA, deductB: rDeductB, pointsA: Math.round(rPtsA), pointsB: Math.round(rPtsB), beats: roundBeats });
+      const fmtS = (sc, d) => d > 0 ? `${sc}(-${d})` : `${sc}`;
+      const dedTag = (rDeductA > 0 || rDeductB > 0) ? ` [감점 A:-${rDeductA}, B:-${rDeductB}]` : "";
+      logs.push(`[${r}R 종료] 라운드 채점: ${rWin === "A" ? A.name : B.name} 우세 (${fmtS(finalSA, rDeductA)}-${fmtS(finalSB, rDeductB)})${dedTag} | 공방 ${roundBeats}비트`);
 
       if (r < totalRounds) {
         const recA = clamp(3.5 + (A.stats.CRD - 50) * 0.08, 1.5, 7);
@@ -1980,12 +2168,16 @@
       weightClass, totalRounds, roundSec, winner,
       winnerName: winner === "A" ? A.name : winner === "B" ? B.name : null,
       method, finishRound, finishTime, finishMove,
-      score: { A: scoreA, B: scoreB }, rounds, logs,
+      score: { A: scoreA, B: scoreB },
+      scoreRaw: { A: rawScoreA, B: rawScoreB },
+      deductions: { A: totalDeductionsA, B: totalDeductionsB },
+      fouls,
+      rounds, logs,
       events,
       totalBeats, avgBeatsPerRound, roundStaminaEnd, brawlTriggered,
       fighters: { A: reportA, B: reportB }
     };
   }
 
-  return { POCKETS, POCKET_LABEL, POSITION_LABEL, WEIGHT_RULES, TACTIC_FOCUS, TACTIC_PACE, simulateMatchV2 };
+  return { POCKETS, POCKET_LABEL, POSITION_LABEL, WEIGHT_RULES, TACTIC_FOCUS, TACTIC_PACE, UFC_FOULS_V117, simulateMatchV2 };
 });

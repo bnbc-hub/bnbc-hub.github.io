@@ -344,6 +344,36 @@
     return { played: true, kind: kind || "ROUND_END", strikes };
   }
 
+
+  function playFoulAlert(isDeduction = false) {
+    if (state.prefs.muted || state.prefs.volume <= 0) {
+      return { played: false, reason: "MUTED", isDeduction: Boolean(isDeduction) };
+    }
+    const ctx = ensureContext();
+    if (!ctx) return { played: false, reason: "NO_CTX", isDeduction: Boolean(isDeduction) };
+    const now = ctx.currentTime;
+    try {
+      // Referee short stop tone
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = isDeduction ? "sawtooth" : "triangle";
+      osc.frequency.setValueAtTime(isDeduction ? 620 : 880, now);
+      osc.frequency.exponentialRampToValueAtTime(isDeduction ? 310 : 660, now + 0.22);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(g);
+      g.connect(state.masterGain || ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.30);
+      // Crowd murmur / boo burst
+      triggerCrowd(isDeduction ? 3 : 2, { speed: 1 });
+      return { played: true, isDeduction: Boolean(isDeduction) };
+    } catch (e) {
+      return { played: false, reason: "ERR", isDeduction: Boolean(isDeduction) };
+    }
+  }
+
   function setMuted(flag) {
     state.prefs.muted = Boolean(flag);
     savePrefs(state.prefs);
@@ -393,6 +423,7 @@
     stopAmbient,
     triggerCrowd,
     playBell,
+    playFoulAlert,
     setMuted,
     isMuted,
     setVolume,

@@ -3533,8 +3533,20 @@
     };
   }
 
+  function getFoulGrievancePoseV117(grievanceLevel, foulCode) {
+    const g = String(grievanceLevel || "MID").toUpperCase();
+    if (g === "HIGH") {
+      return { pose: "FOUL_PROTEST", label: "심판 항의 · 충분한 회복", torsoLean: -0.18, handCover: true, shakeHead: false, advance: false, badgeCls: "high" };
+    }
+    if (g === "LOW") {
+      return { pose: "FOUL_GRIT", label: "미회복 강행 · 투혼 전진", torsoLean: 0.22, handCover: false, shakeHead: true, advance: true, badgeCls: "low" };
+    }
+    return { pose: "FOUL_CHECK", label: "침착 확인", torsoLean: -0.04, handCover: false, shakeHead: false, advance: false, badgeCls: "mid" };
+  }
+
   return {
-    VERSION: "v116",
+    VERSION: "v117",
+    getFoulGrievancePoseV117,
     MOTION_STAGES_5,
     easeInCubic,
     easeOutBack,

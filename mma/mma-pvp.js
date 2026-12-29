@@ -1391,26 +1391,48 @@
           continue;
         }
 
+        if (gachaEngine && typeof gachaEngine.ensureFighterV117Fields === "function") {
+          gachaEngine.ensureFighterV117Fields(f);
+        } else {
+          if (!f.statProgress || typeof f.statProgress !== "object") f.statProgress = {};
+        }
         const trainMult = (1 + gym.trainBonus + acc.legacyLevel * 0.05 + (f.traits.includes("T_M01") ? 0.20 : 0) + (hasSparringMentor ? 0.15 : 0)) * sidePenalty;
-        const baseGain = (isHigh ? 3 : 2) + (f.traits.includes("T_F05") ? 1 : 0);
-        const statGain = Math.max(1, Math.round(baseGain * trainMult));
-        const expGain = Math.max(2, Math.round((isHigh ? 7 : 5) * trainMult));
+        const baseProg = isHigh ? (0.55 + rng() * 0.30) : (0.35 + rng() * 0.30);
+        const traitBonusProg = f.traits.includes("T_F05") ? 0.10 : 0;
+        const expGain = Math.max(3, Math.min(5, Math.round((isHigh ? 4.4 : 3.2) * Math.max(0.85, trainMult))));
         const targetPool = f.weeklyPlan === "TRAIN_STR" ? ["STR", "SPD", "POW"] : f.weeklyPlan === "TRAIN_GRP" ? ["WR", "BJJ"] : f.weeklyPlan === "TRAIN_MNT" ? ["MNT", "MNT", "CRD"] : ["CRD", "POW", "CHN", "MNT"];
         const chosenStat = targetPool[Math.floor(rng() * targetPool.length)];
-        const paCap = f.pa || 99;
-
-        f.stats[chosenStat] = Math.min(paCap, (f.stats[chosenStat] || 50) + statGain);
-        if (chosenStat === "MNT") {
-          f.mental = f.stats.MNT;
-          if (f.extStats && typeof f.extStats === "object") f.extStats.MENTAL = f.stats.MNT;
+        const campStats = FOCUS_CAMP_STATS_V117[f.focusCamp] || [];
+        const campMult = campStats.includes(chosenStat) ? 1.25 : 1.00;
+        const curVal = Number((f.stats && f.stats[chosenStat]) || 50);
+        const paCap = Number(f.pa) || 99;
+        let highDecay = 1.0;
+        if (curVal >= paCap - 5) highDecay *= 0.45;
+        if (curVal >= 84) highDecay *= 0.40;
+        const progGain = round2((baseProg + traitBonusProg) * trainMult * campMult * highDecay);
+        const prevProg = Number(f.statProgress[chosenStat]) || 0;
+        let nextProg = round2(prevProg + progGain);
+        let intGain = 0;
+        if (nextProg >= 1.0 && curVal < paCap) {
+          const whole = Math.floor(nextProg);
+          const nextStat = Math.min(paCap, curVal + whole);
+          intGain = nextStat - curVal;
+          f.stats[chosenStat] = nextStat;
+          nextProg = round2(nextProg - whole);
+          if (chosenStat === "MNT") {
+            f.mental = f.stats.MNT;
+            if (f.extStats && typeof f.extStats === "object") f.extStats.MENTAL = f.stats.MNT;
+          }
         }
+        f.statProgress[chosenStat] = clamp(round2(nextProg), 0, 0.99);
+        if (f.sparringAccum && typeof f.sparringAccum === "object") f.sparringAccum[chosenStat] = f.statProgress[chosenStat];
         f.training = Math.min(100, (f.training || 0) + expGain);
         f.condition = clamp(round2((f.condition || 1.0) + (isHigh ? -0.07 : 0.02)), 0.72, 1.05);
 
         if (gachaEngine && typeof gachaEngine.checkPotentialAwakening === "function") {
           gachaEngine.checkPotentialAwakening(f, rng);
         }
-        trainingLogs.push(`${f.name}: ${chosenStat} +${statGain} (PA ${paCap}), 단련도 ${f.training}`);
+        trainingLogs.push(`${f.name}: ${chosenStat} 숙련도 +${progGain}${intGain > 0 ? ` (정수 +${intGain} 승급!)` : ""} (PA ${paCap}), 단련도 +${expGain}→${f.training}`);
       }
 
       const purseIncome = foughtInfo ? foughtInfo.rep.purse.total : 0;
@@ -1643,96 +1665,308 @@
     };
   }
 
-  // 절제된 의미 있는 성장 계산: 승패 + 경기 퍼포먼스(유효타/TD/피니시/동체시력/변칙) + 체감(diminishing) 곡선
-  function computeBbSparringGrowth(fighter, isWin, perf, opts) {
-    if (!fighter) return { expGain: 0, coreDeltas: {}, extDeltas: {}, isWin: Boolean(isWin) };
+  // ==========================================================================
+  // v117-Step1: 완만·지속형 4축 통합 성장 엔진
+  // ==========================================================================
+  const FOCUS_CAMP_STATS_V117 = {
+    STRIKE:   ["STR", "SPD", "POW"],
+    WRESTLE:  ["WR", "CRD"],
+    BJJ:      ["BJJ", "MNT"],
+    PHYSICAL: ["CRD", "POW", "CHN"],
+    MENTAL:   ["MNT", "CHN"]
+  };
+
+  const MILESTONE_RULES_V117 = [
+    { id: "SIG_20",    key: "sigHits",     target: 20,  label: "유효타 20회 달성" },
+    { id: "SIG_50",    key: "sigHits",     target: 50,  label: "유효타 50회 달성" },
+    { id: "SIG_100",   key: "sigHits",     target: 100, label: "유효타 100회 달성" },
+    { id: "TD_15",     key: "tdLanded",    target: 15,  label: "테이크다운 15회 성공" },
+    { id: "TD_40",     key: "tdLanded",    target: 40,  label: "테이크다운 40회 성공" },
+    { id: "SUBDEF_15", key: "subDefended", target: 15,  label: "서브미션 방어 15회" },
+    { id: "SUBDEF_40", key: "subDefended", target: 40,  label: "서브미션 방어 40회" }
+  ];
+
+  const TIER_ORDER_V117 = { STREET: 0, LOCAL: 1, UNDERCARD: 2, MAINCARD: 3, TITLE: 4, BLACK: 5 };
+  const CORE_STAT_KEYS_V117 = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
+  const DAILY_BB_SPARRING_DECAY = [1.00, 0.65, 0.40];
+
+  function getSparringCapV117(pa) {
+    const p = Number(pa) || 99;
+    if (p < 78) return Math.max(p - 3, Math.floor(p * 0.92));
+    return Math.min(p - 6, 86);
+  }
+
+  function getCasualCapV117(pa) {
+    const p = Number(pa) || 99;
+    return Math.min(Math.max(40, p - 14), 68);
+  }
+
+  function getAgeGrowthMultV117(age, statKey) {
+    const a = Number(age) || 26;
+    if (a <= 25) return 1.12;
+    if (a <= 33) return 1.00;
+    const isVeteran = (statKey === "WR" || statKey === "BJJ" || statKey === "MNT");
+    return isVeteran ? 1.22 : 0.50;
+  }
+
+  function getTierTempoMultV117(fighter, mode) {
+    const tier = String((fighter && (fighter.gradeCode || fighter.grade || fighter.tier)) || "UNDERCARD").toUpperCase();
+    if (tier === "STREET" || tier === "LOCAL") return 1.20;
+    if (tier === "TITLE" || tier === "BLACK") {
+      if (mode === "BB_LIVE") return 1.28;
+      return 0.78;
+    }
+    // UNDERCARD / MAINCARD
+    const pa = Number((fighter && fighter.pa) || 75);
+    if (pa >= 85) {
+      return (Number(fighter && fighter.training) || 0) < 40 ? 0.90 : 1.12;
+    }
+    return 1.00;
+  }
+
+  function getPersonalityGrowthMultV117(personality, statKey, isWin, isFinish, perf) {
+    const p = String(personality || "COLD_BLOOD");
+    let m = 1.00;
+    if (p === "COLD_BLOOD" && statKey === "MNT") m *= 1.15;
+    if (p === "PASSIONATE" && !isWin && (statKey === "CHN" || statKey === "MNT")) m *= 1.18;
+    if (p === "SHOWMAN" && isFinish && (statKey === "STR" || statKey === "SPD")) m *= 1.15;
+    if (p === "TRASH_TALKER" && isWin && (statKey === "MNT" || statKey === "STR")) m *= 1.12;
+    if (p === "RESPECTFUL" && (statKey === "CRD" || statKey === "BJJ")) m *= 1.12;
+    if (p === "DIRTY_VETERAN") {
+      if (statKey === "WR" || statKey === "MNT") m *= 1.14;
+      if (perf && perf.foulsCommitted > 0 && statKey === "MNT") m *= 1.06;
+    }
+    return m;
+  }
+
+  function applyUnifiedMatchGrowth(fighter, mode, isWin, perf, opts = {}) {
+    const normMode = String(mode || "BB_SPARRING").toUpperCase();
+    if (!fighter || typeof fighter !== "object") {
+      return { mode: normMode, expGain: 0, trainingGain: 0, coreDeltas: {}, extDeltas: {}, appliedInt: {}, cappedStats: [], milestonesUnlocked: [], limitReached: false, isWin: Boolean(isWin) };
+    }
+    const gachaEngine = opts.gachaEngine || root.MMAGachaEngine || null;
+    if (gachaEngine && typeof gachaEngine.ensureFighterV117Fields === "function") {
+      gachaEngine.ensureFighterV117Fields(fighter);
+    } else {
+      if (!fighter.stats || typeof fighter.stats !== "object") fighter.stats = {};
+      if (typeof fighter.stats.MNT !== "number") fighter.stats.MNT = Number(fighter.mental) || 55;
+      if (!fighter.statProgress || typeof fighter.statProgress !== "object") fighter.statProgress = {};
+      if (!fighter.milestones || typeof fighter.milestones !== "object") {
+        fighter.milestones = { sigHits: 0, tdLanded: 0, subDefended: 0, cleanWins: 0, unlocked: [] };
+      }
+      if (typeof fighter.casualGrowthUsedToday !== "number") fighter.casualGrowthUsedToday = 0;
+      if (typeof fighter.casualGrowthDateKey !== "string") fighter.casualGrowthDateKey = "";
+    }
+
+    const dateKey = opts.dateKey || getKstDateKey();
+    if (normMode === "CASUAL_SPARRING") {
+      if (fighter.casualGrowthDateKey !== dateKey) {
+        fighter.casualGrowthDateKey = dateKey;
+        fighter.casualGrowthUsedToday = 0;
+      }
+      if (fighter.casualGrowthUsedToday >= 1) {
+        return {
+          mode: normMode, expGain: 0, trainingGain: 0,
+          coreDeltas: {}, extDeltas: {}, appliedInt: {},
+          cappedStats: [], milestonesUnlocked: [],
+          limitReached: true, isWin: Boolean(isWin),
+          message: "오늘 평소 스파링 성장 횟수(1/1)를 이미 사용했습니다."
+        };
+      }
+      fighter.casualGrowthUsedToday += 1;
+    }
+
     const p = perf || {};
     const sigLanded = Math.max(0, Number(p.sigLanded || p.strikesLanded) || 0);
     const tdLanded = Math.max(0, Number(p.tdLanded || p.takedownsLanded) || 0);
     const tdDefended = Math.max(0, Number(p.tdDefended) || 0);
+    const subDefended = Math.max(0, Number(p.subDefended) || 0);
     const visionSaves = Math.max(0, Number(p.visionSaves) || 0);
     const visionCounters = Math.max(0, Number(p.visionCounters) || 0);
     const unorthodoxUsed = Math.max(0, Number(p.unorthodoxUsed) || 0);
     const subAttempts = Math.max(0, Number(p.subAttempts) || 0);
     const isFinish = Boolean(p.isFinish);
+    const foulsCommitted = Math.max(0, Number(p.foulsCommitted) || 0);
+    const pa = Number(fighter.pa) || 99;
+    const age = Number(fighter.age) || 26;
 
-    const expGain = (isWin ? BB_SPARRING_CONFIG.EXP_WIN : BB_SPARRING_CONFIG.EXP_LOSS)
-      + (isFinish ? 10 : 0)
-      + Math.min(8, Math.floor(sigLanded / 10))
-      + Math.min(4, tdLanded + tdDefended)
-      + Math.min(4, visionSaves + visionCounters);
+    // Mode weight, cap, and context multiplier
+    let modeWeight = 1.00;
+    let statCap = pa;
+    let contextMult = 1.00;
+    if (normMode === "BB_LIVE") {
+      modeWeight = 1.00;
+      statCap = pa;
+      if (opts.isTitle || opts.isRival) contextMult *= 1.30;
+    } else if (normMode === "BB_SPARRING") {
+      modeWeight = 0.26;
+      statCap = getSparringCapV117(pa);
+      const fightIdx = Math.max(0, Math.min(2, Number(opts.fightIndexToday ?? opts.usedToday ?? 0)));
+      contextMult *= (DAILY_BB_SPARRING_DECAY[fightIdx] ?? 0.40);
+    } else if (normMode === "CASUAL_SPARRING") {
+      modeWeight = 0.10;
+      statCap = getCasualCapV117(pa);
+      const myTier = TIER_ORDER_V117[String(fighter.gradeCode || fighter.grade || "UNDERCARD").toUpperCase()] ?? 2;
+      const aiTier = typeof opts.aiTier === "number"
+        ? opts.aiTier
+        : (TIER_ORDER_V117[String(opts.aiTier || fighter.gradeCode || "UNDERCARD").toUpperCase()] ?? myTier);
+      const diff = (typeof opts.aiTierDiff === "number") ? opts.aiTierDiff : (aiTier - myTier);
+      if (diff >= 1) contextMult *= 1.10;
+      else if (diff === 0) contextMult *= 1.00;
+      else if (diff === -1) contextMult *= 0.70;
+      else contextMult *= 0.05;
+    }
 
-    const dimFactor = (cur) => {
-      if (cur >= 92) return 0.25;
-      if (cur >= 84) return 0.45;
-      if (cur >= 75) return 0.65;
-      if (cur >= 65) return 0.85;
-      return 1.0;
-    };
+    const tierTempo = getTierTempoMultV117(fighter, normMode);
+    const campStats = FOCUS_CAMP_STATS_V117[fighter.focusCamp] || [];
+    const baseResultMult = isWin ? 1.00 : (normMode === "BB_SPARRING" ? 0.55 : 0.60);
 
-    const baseCoreMult = isWin ? 1.0 : 0.45;
     const coreDeltas = {};
+    const appliedInt = {};
     const extDeltas = {};
+    const cappedStats = [];
+
+    const coreRaw = [
+      ["STR", 0.11 + Math.min(0.08, sigLanded * 0.0025)],
+      ["SPD", 0.08 + Math.min(0.06, visionCounters * 0.015)],
+      ["CRD", 0.09 + (isFinish ? 0.03 : 0.04)],
+      ["WR",  0.07 + Math.min(0.08, (tdLanded + tdDefended) * 0.018)],
+      ["BJJ", 0.06 + Math.min(0.07, (subAttempts + subDefended) * 0.020)],
+      ["POW", 0.07 + (isFinish ? 0.06 : 0)],
+      ["CHN", isWin ? 0.05 : 0.09],
+      ["MNT", isWin ? 0.07 : 0.10]
+    ];
 
     if (!fighter.sparringAccum || typeof fighter.sparringAccum !== "object") fighter.sparringAccum = {};
-    const coreCandidates = [
-      ["STR", 0.22 + Math.min(0.18, sigLanded * 0.008)],
-      ["SPD", 0.16 + Math.min(0.12, visionCounters * 0.04)],
-      ["CRD", 0.18 + (isFinish ? 0.04 : 0.08)],
-      ["WR",  0.14 + Math.min(0.20, (tdLanded + tdDefended) * 0.06)],
-      ["BJJ", 0.12 + Math.min(0.18, subAttempts * 0.08)],
-      ["POW", 0.14 + (isFinish ? 0.12 : 0)],
-      ["CHN", isWin ? 0.08 : 0.18]
-    ];
-    for (const [k, rawGain] of coreCandidates) {
+
+    for (const [k, raw] of coreRaw) {
       const cur = Number((fighter.stats && fighter.stats[k]) || 50);
-      const gain = round2(rawGain * baseCoreMult * dimFactor(cur));
-      if (gain <= 0) continue;
-      fighter.sparringAccum[k] = round2((Number(fighter.sparringAccum[k]) || 0) + gain);
-      coreDeltas[k] = gain;
-      if (fighter.sparringAccum[k] >= 1.0 && fighter.stats && typeof fighter.stats[k] === "number" && fighter.stats[k] < BB_SPARRING_CONFIG.MAX_STAT_CAP) {
-        const whole = Math.floor(fighter.sparringAccum[k]);
-        fighter.stats[k] = Math.min(BB_SPARRING_CONFIG.MAX_STAT_CAP, fighter.stats[k] + whole);
-        fighter.sparringAccum[k] = round2(fighter.sparringAccum[k] - whole);
+      if (cur >= statCap) {
+        if (normMode === "BB_SPARRING") cappedStats.push({ stat: k, reason: "CAPPED_BY_SPARRING", cap: statCap, current: cur });
+        else if (normMode === "CASUAL_SPARRING") cappedStats.push({ stat: k, reason: "CAPPED_BY_CASUAL", cap: statCap, current: cur });
+        else cappedStats.push({ stat: k, reason: "CAPPED_BY_PA", cap: statCap, current: cur });
+        continue;
       }
+      let highDecay = 1.00;
+      if (cur >= pa - 5) highDecay *= 0.45;
+      if (cur >= 84) highDecay *= 0.40;
+
+      let lossResilience = 1.00;
+      if (!isWin && normMode === "BB_SPARRING" && (k === "CHN" || k === "MNT")) lossResilience = 1.35;
+
+      const campMult = campStats.includes(k) ? 1.25 : 1.00;
+      const ageMult = getAgeGrowthMultV117(age, k);
+      const persMult = getPersonalityGrowthMultV117(fighter.personality, k, isWin, isFinish, p);
+
+      const gain = Math.round(raw * modeWeight * contextMult * tierTempo * baseResultMult * lossResilience * campMult * ageMult * persMult * highDecay * 1000) / 1000;
+      if (gain <= 0) continue;
+
+      const prevProg = Number(fighter.statProgress[k]) || 0;
+      let nextProg = prevProg + gain;
+      coreDeltas[k] = Math.round(gain * 1000) / 1000;
+
+      if (nextProg >= 1.0) {
+        const whole = Math.floor(nextProg);
+        const nextVal = Math.min(statCap, cur + whole);
+        const deltaInt = nextVal - cur;
+        fighter.stats[k] = nextVal;
+        appliedInt[k] = deltaInt;
+        nextProg = nextProg - whole;
+        if (k === "MNT") {
+          fighter.mental = nextVal;
+          if (fighter.extStats && typeof fighter.extStats === "object") fighter.extStats.MENTAL = nextVal;
+        }
+        if (nextVal >= statCap && normMode === "BB_SPARRING") {
+          cappedStats.push({ stat: k, reason: "CAPPED_BY_SPARRING", cap: statCap, current: nextVal });
+        }
+      }
+      fighter.statProgress[k] = clamp(round2(nextProg), 0, 0.99);
+      fighter.sparringAccum[k] = fighter.statProgress[k];
     }
 
     if (!fighter.extStats || typeof fighter.extStats !== "object") fighter.extStats = {};
-    const extCandidates = [
-      ["TDD",        0.10 + Math.min(0.25, tdDefended * 0.12)],
-      ["SUB_DEF",    0.08 + Math.min(0.18, subAttempts * 0.06)],
-      ["SUB_OFF",    0.08 + Math.min(0.22, subAttempts * 0.09)],
-      ["PWR",        0.10 + (isFinish ? 0.12 : 0)],
-      ["R_HAND",     0.08 + Math.min(0.14, sigLanded * 0.005)],
-      ["L_HAND",     0.08 + Math.min(0.14, sigLanded * 0.005)],
-      ["R_KICK",     0.06 + Math.min(0.12, sigLanded * 0.004)],
-      ["L_KICK",     0.06 + Math.min(0.12, sigLanded * 0.004)],
-      ["VISION",     0.12 + Math.min(0.28, (visionSaves + visionCounters) * 0.08)],
-      ["UNORTHODOX", 0.05 + Math.min(0.25, unorthodoxUsed * 0.09)]
+    const extRaw = [
+      ["TDD",        0.16 + Math.min(0.32, tdDefended * 0.14)],
+      ["SUB_DEF",    0.14 + Math.min(0.28, (subDefended + subAttempts) * 0.08)],
+      ["SUB_OFF",    0.12 + Math.min(0.26, subAttempts * 0.09)],
+      ["PWR",        0.14 + (isFinish ? 0.16 : 0)],
+      ["R_HAND",     0.10 + Math.min(0.16, sigLanded * 0.005)],
+      ["L_HAND",     0.10 + Math.min(0.16, sigLanded * 0.005)],
+      ["R_KICK",     0.08 + Math.min(0.14, sigLanded * 0.004)],
+      ["L_KICK",     0.08 + Math.min(0.14, sigLanded * 0.004)],
+      ["VISION",     0.16 + Math.min(0.32, (visionSaves + visionCounters) * 0.08)],
+      ["UNORTHODOX", 0.08 + Math.min(0.28, unorthodoxUsed * 0.09)]
     ];
-    for (const [k, rawGain] of extCandidates) {
+    for (const [k, raw] of extRaw) {
       const cur = Number(fighter.extStats[k] || 55);
-      const gain = Math.round(rawGain * baseCoreMult * dimFactor(cur) * 10) / 10;
+      if (cur >= statCap) continue;
+      let highDecay = 1.00;
+      if (cur >= pa - 5) highDecay *= 0.45;
+      if (cur >= 84) highDecay *= 0.40;
+      const lossResilience = (!isWin && normMode === "BB_SPARRING" && (k === "TDD" || k === "SUB_DEF")) ? 1.35 : 1.00;
+      const gain = Math.round(raw * modeWeight * contextMult * tierTempo * baseResultMult * lossResilience * highDecay * 100) / 100;
       if (gain <= 0) continue;
-      const next = Math.min(BB_SPARRING_CONFIG.MAX_STAT_CAP, Math.round((cur + gain) * 10) / 10);
-      const applied = Math.round((next - cur) * 10) / 10;
+      const next = Math.min(statCap, round2(cur + gain));
+      const applied = round2(next - cur);
       if (applied > 0) {
         fighter.extStats[k] = next;
         extDeltas[k] = applied;
       }
     }
 
+    // Exp / training gain
+    let expGain = 0;
+    let trainingGain = 0;
+    if (normMode === "BB_LIVE") {
+      expGain = (isWin ? 42 : 26) + (isFinish ? 14 : 0);
+      trainingGain = isWin ? 5 : 3;
+    } else if (normMode === "BB_SPARRING") {
+      expGain = (isWin ? BB_SPARRING_CONFIG.EXP_WIN : BB_SPARRING_CONFIG.EXP_LOSS)
+        + (isFinish ? 10 : 0) + Math.min(8, Math.floor(sigLanded / 10))
+        + Math.min(4, tdLanded + tdDefended) + Math.min(4, visionSaves + visionCounters);
+      trainingGain = isWin ? 3 : 2;
+    } else {
+      expGain = isWin ? 8 : 5;
+      trainingGain = isWin ? 2 : 1;
+    }
+    fighter.training = Math.min(100, (Number(fighter.training) || 0) + trainingGain);
     fighter.sparringExp = (Number(fighter.sparringExp) || 0) + expGain;
-    fighter.sparringFights = (Number(fighter.sparringFights) || 0) + 1;
-    if (isWin) fighter.sparringWins = (Number(fighter.sparringWins) || 0) + 1;
+    if (normMode === "BB_SPARRING") {
+      fighter.sparringFights = (Number(fighter.sparringFights) || 0) + 1;
+      if (isWin) fighter.sparringWins = (Number(fighter.sparringWins) || 0) + 1;
+    }
+
+    // Milestones accumulation & auto-unlock
+    fighter.milestones.sigHits += sigLanded;
+    fighter.milestones.tdLanded += tdLanded;
+    fighter.milestones.subDefended += subDefended;
+    if (isWin && foulsCommitted === 0) fighter.milestones.cleanWins += 1;
+    const newlyUnlocked = [];
+    for (const rule of MILESTONE_RULES_V117) {
+      if (!fighter.milestones.unlocked.includes(rule.id) && fighter.milestones[rule.key] >= rule.target) {
+        fighter.milestones.unlocked.push(rule.id);
+        newlyUnlocked.push(rule);
+      }
+    }
 
     return {
+      mode: normMode,
       expGain,
+      trainingGain,
       totalExp: fighter.sparringExp,
       coreDeltas,
       extDeltas,
-      isWin
+      appliedInt,
+      cappedStats,
+      sparringCap: normMode === "BB_SPARRING" ? statCap : null,
+      milestonesUnlocked: newlyUnlocked,
+      limitReached: false,
+      isWin: Boolean(isWin)
     };
+  }
+
+  function computeBbSparringGrowth(fighter, isWin, perf, opts) {
+    return applyUnifiedMatchGrowth(fighter, "BB_SPARRING", isWin, perf, opts || {});
   }
 
   return {
@@ -1743,7 +1977,7 @@
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
     computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
     findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
-    BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, computeBbSparringGrowth,
+    BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, FOCUS_CAMP_STATS_V117, getSparringCapV117, getCasualCapV117, applyUnifiedMatchGrowth, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, computeBbSparringGrowth,
     validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,
     buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy, getKstSeasonSchedule
   };

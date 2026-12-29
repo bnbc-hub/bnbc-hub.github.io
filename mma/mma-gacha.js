@@ -578,7 +578,8 @@
   const NICK_SUFFIX_BY_PERS = {
     COLD_BLOOD: ["아이시맨", "사일런트", "콜드", "분석가"],
     RESPECTFUL: ["젠틀맨", "기사", "명인", "장인"],
-    SHOWMAN: ["쇼타임", "슈퍼스타", "엔터테이너", "매직"],
+    DIRTY_VETERAN: ["독침의", "비열한", "더티", "노회한", "반칙왕", "어둠의"],
+      SHOWMAN: ["쇼타임", "슈퍼스타", "엔터테이너", "매직"],
     TRASH_TALKER: ["악동", "트러블메이커", "독설가", "마피아"],
     PASSIONATE: ["불꽃", "야수", "투사", "전사"]
   };
@@ -675,13 +676,79 @@
   // v102: 파이터 성향(성격) 태그 & 누적 커리어 스탯 초기화
   // ==========================================================================
   const PERSONALITY_TAGS = {
-    TRASH_TALKER: { code: "TRASH_TALKER", name: "트래쉬토커", badgeCls: "trash", desc: "도발·심리전·노가드 제스처에 능한 악동 스타일", trashW: 0.56, respectW: 0.14, cornerW: 0.30 },
-    RESPECTFUL:   { code: "RESPECTFUL",   name: "리스펙트형", badgeCls: "respect", desc: "글러브 터치와 상대 존중을 중시하는 스포츠맨", trashW: 0.10, respectW: 0.62, cornerW: 0.28 },
-    COLD_BLOOD:   { code: "COLD_BLOOD",   name: "냉혈 승부사", badgeCls: "cold", desc: "감정 흔들림 없이 코너 전술을 수행하는 냉철한 타입", trashW: 0.20, respectW: 0.28, cornerW: 0.52 },
-    PASSIONATE:   { code: "PASSIONATE",   name: "열혈 파이터", badgeCls: "passion", desc: "관장·코치와의 교감과 투지로 관중을 깨우는 타입", trashW: 0.26, respectW: 0.26, cornerW: 0.48 },
-    SHOWMAN:      { code: "SHOWMAN",      name: "쇼맨",       badgeCls: "showman", desc: "화려한 퍼포먼스와 관중 호응을 즐기는 스타 기질", trashW: 0.46, respectW: 0.22, cornerW: 0.32 }
+    TRASH_TALKER:  { code: "TRASH_TALKER",  name: "트래쉬토커",  badgeCls: "trash",   desc: "도발·심리전·노가드 제스처에 능한 악동 스타일", trashW: 0.56, respectW: 0.14, cornerW: 0.30, mntBonus: 0, spawnWeight: 0.19 },
+    RESPECTFUL:    { code: "RESPECTFUL",    name: "리스펙트형",  badgeCls: "respect", desc: "글러브 터치와 상대 존중을 중시하는 스포츠맨", trashW: 0.10, respectW: 0.62, cornerW: 0.28, mntBonus: 0, spawnWeight: 0.18 },
+    COLD_BLOOD:    { code: "COLD_BLOOD",    name: "냉혈 승부사", badgeCls: "cold",    desc: "감정 흔들림 없이 코너 전술을 수행하는 냉철한 타입", trashW: 0.20, respectW: 0.28, cornerW: 0.52, mntBonus: 0, spawnWeight: 0.19 },
+    PASSIONATE:    { code: "PASSIONATE",    name: "열혈 파이터", badgeCls: "passion", desc: "관장·코치와의 교감과 투지로 관중을 깨우는 타입", trashW: 0.26, respectW: 0.26, cornerW: 0.48, mntBonus: 0, spawnWeight: 0.18 },
+    SHOWMAN:       { code: "SHOWMAN",       name: "쇼맨",        badgeCls: "showman", desc: "화려한 퍼포먼스와 관중 호응을 즐기는 스타 기질", trashW: 0.46, respectW: 0.22, cornerW: 0.32, mntBonus: 0, spawnWeight: 0.17 },
+    DIRTY_VETERAN: { code: "DIRTY_VETERAN", name: "반칙형 / 더티 베테랑", badgeCls: "dirty", desc: "교묘한 반칙·심리전과 노련함으로 상대 리듬을 끊는 베테랑", trashW: 0.48, respectW: 0.08, cornerW: 0.44, mntBonus: 1, spawnWeight: 0.09 }
   };
   const PERSONALITY_CODES = Object.keys(PERSONALITY_TAGS);
+  const FOCUS_CAMPS = ["STRIKE", "WRESTLE", "BJJ", "PHYSICAL", "MENTAL"];
+  const FOUL_TENDENCIES = ["CLEAN", "OPPORTUNISTIC", "DIRTY"];
+  const GRIEVANCE_LEVELS = ["HIGH", "MID", "LOW"];
+
+  function pickPersonalityV117(rng = Math.random) {
+    const total = PERSONALITY_CODES.reduce((acc, k) => acc + (PERSONALITY_TAGS[k].spawnWeight || 0.15), 0);
+    let roll = rng() * total;
+    for (const k of PERSONALITY_CODES) {
+      roll -= (PERSONALITY_TAGS[k].spawnWeight || 0.15);
+      if (roll <= 0) return k;
+    }
+    return "COLD_BLOOD";
+  }
+
+  function makeDetRngV117(seedStr) {
+    let h = hashFighterSeedV102(seedStr);
+    return () => {
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+      return h / 4294967296;
+    };
+  }
+
+  function computeFoulProfileV117(fighter) {
+    const pCode = (fighter && fighter.personality) || "COLD_BLOOD";
+    const traits = Array.isArray(fighter && fighter.traits) ? fighter.traits : [];
+    const hasDirtyTrait = traits.includes("T_F07");
+    const rng = makeDetRngV117(`v117foul|${(fighter && fighter.id) || ""}|${(fighter && fighter.name) || ""}|${pCode}`);
+    const rTend = rng();
+    let foulTendency = "CLEAN";
+    if (pCode === "DIRTY_VETERAN") {
+      foulTendency = rTend < 0.72 ? "DIRTY" : (rTend < 0.94 ? "OPPORTUNISTIC" : "CLEAN");
+    } else if (pCode === "TRASH_TALKER" || hasDirtyTrait) {
+      foulTendency = rTend < 0.13 ? "DIRTY" : (rTend < 0.43 ? "OPPORTUNISTIC" : "CLEAN");
+    } else {
+      foulTendency = rTend < 0.006 ? "DIRTY" : (rTend < 0.085 ? "OPPORTUNISTIC" : "CLEAN");
+    }
+    const rGr = rng();
+    let grievanceLevel = "MID";
+    if (foulTendency === "DIRTY") {
+      grievanceLevel = rGr < 0.48 ? "HIGH" : (rGr < 0.84 ? "MID" : "LOW");
+    } else if (pCode === "PASSIONATE" || pCode === "RESPECTFUL") {
+      grievanceLevel = rGr < 0.30 ? "LOW" : (rGr < 0.70 ? "MID" : "HIGH");
+    } else {
+      grievanceLevel = rGr < 0.25 ? "HIGH" : (rGr < 0.72 ? "MID" : "LOW");
+    }
+    return { foulTendency, grievanceLevel };
+  }
+
+  function assignDefaultFocusCampV117(fighter) {
+    const arch = String((fighter && (fighter.archetypeCode || fighter.archetype)) || "").toUpperCase();
+    if (arch.includes("WRESTL") || arch.includes("GRAPPL_TD")) return "WRESTLE";
+    if (arch.includes("BJJ") || arch.includes("SUB") || arch.includes("JIU")) return "BJJ";
+    if (arch.includes("STRIK") || arch.includes("BOX") || arch.includes("KICK") || arch.includes("SNIPER")) return "STRIKE";
+    if (arch.includes("MENTAL") || arch.includes("IQ") || arch.includes("VETERAN")) return "MENTAL";
+    const s = (fighter && fighter.stats) || {};
+    const pairs = [
+      ["STRIKE", (s.STR || 50) + (s.SPD || 50)],
+      ["WRESTLE", (s.WR || 50) * 2],
+      ["BJJ", (s.BJJ || 50) * 2],
+      ["PHYSICAL", (s.CRD || 50) + (s.POW || 50)],
+      ["MENTAL", (s.MNT || 50) + (s.CHN || 50)]
+    ];
+    pairs.sort((a, b) => b[1] - a[1]);
+    return pairs[0] ? pairs[0][0] : "STRIKE";
+  }
 
   function getPersonalityMeta(code) {
     return PERSONALITY_TAGS[code] || PERSONALITY_TAGS.COLD_BLOOD;
@@ -1124,8 +1191,76 @@
     return fighter;
   }
 
+  function ensureFighterV117Fields(fighter) {
+    if (!fighter || typeof fighter !== "object") return fighter;
+    ensureFighterV116Fields(fighter);
+    if (!fighter._v117MntBonusApplied) {
+      if (fighter.personality === "DIRTY_VETERAN" && fighter.stats && typeof fighter.stats.MNT === "number") {
+        fighter.stats.MNT = Math.round(clamp(fighter.stats.MNT + 1, 20, 99));
+        fighter.mental = fighter.stats.MNT;
+        if (fighter.extStats && typeof fighter.extStats === "object") {
+          fighter.extStats.MENTAL = fighter.stats.MNT;
+        }
+      }
+      fighter._v117MntBonusApplied = true;
+    }
+    if (!fighter.foulProfile || typeof fighter.foulProfile !== "object"
+        || !FOUL_TENDENCIES.includes(fighter.foulProfile.foulTendency)
+        || !GRIEVANCE_LEVELS.includes(fighter.foulProfile.grievanceLevel)) {
+      fighter.foulProfile = computeFoulProfileV117(fighter);
+    }
+    if (!fighter.focusCamp || !FOCUS_CAMPS.includes(fighter.focusCamp)) {
+      fighter.focusCamp = assignDefaultFocusCampV117(fighter);
+    }
+    if (!fighter.statProgress || typeof fighter.statProgress !== "object") {
+      fighter.statProgress = {};
+    }
+    const prevAccum = (fighter.sparringAccum && typeof fighter.sparringAccum === "object") ? fighter.sparringAccum : {};
+    STAT_KEYS.forEach((k) => {
+      const existing = Number(fighter.statProgress[k]);
+      const migrated = Number(prevAccum[k]);
+      let val = Number.isFinite(existing) && existing >= 0 ? existing : (Number.isFinite(migrated) && migrated > 0 ? migrated : 0);
+      if (val >= 1.0 && fighter.stats && typeof fighter.stats[k] === "number") {
+        const cap = Number(fighter.pa) || 99;
+        const whole = Math.floor(val);
+        if (fighter.stats[k] < cap) {
+          fighter.stats[k] = Math.min(cap, fighter.stats[k] + whole);
+          if (k === "MNT") {
+            fighter.mental = fighter.stats.MNT;
+            if (fighter.extStats && typeof fighter.extStats === "object") fighter.extStats.MENTAL = fighter.stats.MNT;
+          }
+        }
+        val = val - whole;
+      }
+      fighter.statProgress[k] = Math.round(clamp(val, 0, 0.999) * 100) / 100;
+    });
+    if (!fighter.milestones || typeof fighter.milestones !== "object") {
+      const cs = fighter.careerStats || {};
+      fighter.milestones = {
+        sigHits: Math.max(0, Number(cs.sigLanded) || 0),
+        tdLanded: Math.max(0, Number(cs.tdLanded) || 0),
+        subDefended: 0,
+        cleanWins: Math.max(0, Number(cs.wins) || 0),
+        unlocked: []
+      };
+    } else {
+      ["sigHits", "tdLanded", "subDefended", "cleanWins"].forEach((mk) => {
+        if (typeof fighter.milestones[mk] !== "number" || !Number.isFinite(fighter.milestones[mk])) {
+          fighter.milestones[mk] = 0;
+        }
+      });
+      if (!Array.isArray(fighter.milestones.unlocked)) fighter.milestones.unlocked = [];
+    }
+    if (typeof fighter.casualGrowthUsedToday !== "number" || !Number.isFinite(fighter.casualGrowthUsedToday)) {
+      fighter.casualGrowthUsedToday = 0;
+    }
+    if (typeof fighter.casualGrowthDateKey !== "string") fighter.casualGrowthDateKey = "";
+    fighter._v117Migrated = true;
+    return fighter;
+  }
+
   function ensureFighterV109Fields(fighter) {
-    return ensureFighterV116Fields(fighter);
+    return ensureFighterV117Fields(fighter);
   }
 
   function ensureFighterV95Fields(fighter) {
@@ -1366,17 +1501,14 @@
       inheritedAccum: { STR: 0, SPD: 0, CRD: 0, BJJ: 0, WR: 0, POW: 0, CHN: 0, MNT: 0 },
       inheritCount: 0,
       isAiSparring: Boolean(isAiSparring),
-      personality: (() => {
-        const idx = Math.floor(rng() * PERSONALITY_CODES.length);
-        return PERSONALITY_CODES[idx] || "COLD_BLOOD";
-      })(),
+      personality: pickPersonalityV117(rng),
       careerStats: createEmptyCareerStatsV102(),
       createdAt: nowIso
     };
     __created.stats.MNT = computeMentalV116(__created, rng);
     __created.mental = __created.stats.MNT;
     __created.nickname = generateNicknameV116(__created, rng);
-    return ensureFighterV116Fields(__created);
+    return ensureFighterV117Fields(__created);
   }
 
   // ==========================================================================
@@ -1973,9 +2105,9 @@
   return {
     CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER, getTierMetaV110,
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
-    PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
+    PERSONALITY_TAGS, PERSONALITY_CODES, FOCUS_CAMPS, pickPersonalityV117, computeFoulProfileV117, assignDefaultFocusCampV117, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
     EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
-    computeMentalV109, computeMentalV116, getMentalLabelV109, ensureFighterV109Fields, ensureFighterV116Fields, generateNicknameV116,
+    computeMentalV109, computeMentalV116, getMentalLabelV109, ensureFighterV109Fields, ensureFighterV116Fields, ensureFighterV117Fields, generateNicknameV116,
     ensureFighterModeRecords, ensureFighterAppearanceV112, pickWeightedCountry,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
