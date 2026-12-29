@@ -1051,66 +1051,85 @@
     // 다리 리치 105cm 기준 0px, 1cm당 0.40px 가감 (범위 [-3, +9])
     const legExtraPx = Math.round(Math.max(-3, Math.min(9, (legReachCm - 105) * 0.40)));
 
+    // v112: Ensure 12-axis physique + appearance (auto-migrates v111 saves cleanly)
+    const gachaEng = (typeof window !== "undefined" && window.MMAGachaEngine) ? window.MMAGachaEngine : null;
+    if (gachaEng && typeof gachaEng.ensureFighterAppearanceV112 === "function") {
+      try { gachaEng.ensureFighterAppearanceV112(f); } catch (_) {}
+    }
+    const v112Phys = (f && f.physique) || {};
+    const v112App = (f && f.appearance) || {};
+    const hairColors10 = [
+      { base: "#1a1820", hi: "#3a3545" }, // 0: black
+      { base: "#3a2518", hi: "#5c3c28" }, // 1: dark brown
+      { base: "#684125", hi: "#915f3a" }, // 2: chestnut
+      { base: "#c99b44", hi: "#f0cf78" }, // 3: blonde
+      { base: "#9b3822", hi: "#cb583c" }, // 4: auburn/red
+      { base: "#7e8490", hi: "#b4bcc8" }, // 5: silver-gray
+      { base: "#f5f5f4", hi: "#ffffff" }, // 6: platinum
+      { base: "#1e3a8a", hi: "#3b82f6" }, // 7: midnight blue
+      { base: "#581c87", hi: "#a855f7" }, // 8: royal violet
+      { base: "#065f46", hi: "#10b981" }  // 9: emerald dye
+    ];
+    const resolvedHairCol = Number.isInteger(v112App.hairColorIdx)
+      ? hairColors10[Math.abs(v112App.hairColorIdx) % hairColors10.length]
+      : hairCol;
+    const resolvedHairStyle = v112App.hairStyle || hairStyle;
+    const resolvedBeardStyle = v112App.beardStyle || beard;
+    const resolvedBrowStyle = v112App.browStyle || browStyle;
+    const resolvedFaceShape = v112App.faceShape || "OVAL";
+    const resolvedEyeStyle = v112App.eyeStyle || "SHARP";
+    const resolvedNoseStyle = v112App.noseStyle || "STRAIGHT";
+    const resolvedScar = v112App.scarType || "NONE";
+    const resolvedTattooType = v112App.tattooType || (tattoo !== "NONE" ? "TRIBAL_ARM" : "NONE");
+    const resolvedAccessory = v112App.accessory || "NONE";
+    const resolvedShortsStyle = v112App.shortsStyle || "UFC_BLACK";
+    const resolvedCauliEar = Boolean(v112App.cauliflowerEar);
+
+    const effHeightCm = Number.isFinite(Number(v112Phys.heightCm)) ? Number(v112Phys.heightCm) : heightCm;
+    const effReachCm = Number.isFinite(Number(v112Phys.armReachCm)) ? Number(v112Phys.armReachCm) : reachCm;
+    const effLegReachCm = Number.isFinite(Number(v112Phys.legReachCm)) ? Number(v112Phys.legReachCm) : legReachCm;
+    const effHeightScale = Math.max(0.76, Math.min(1.28, Math.round((1 + (effHeightCm - 180) * 0.018) * 1000) / 1000));
+    const effReachExtraPx = Math.round(Math.max(-6, Math.min(16, (effReachCm - 182) * 0.50)));
+    const effLegExtraPx = Math.round(Math.max(-3, Math.min(9, (effLegReachCm - 105) * 0.40)));
+    const torsoRatio = Number.isFinite(Number(v112Phys.torsoRatio)) ? Number(v112Phys.torsoRatio) : 0.44;
+    const legRatio = Number.isFinite(Number(v112Phys.legRatio)) ? Number(v112Phys.legRatio) : 0.48;
+    const armRatio = Number.isFinite(Number(v112Phys.armRatio)) ? Number(v112Phys.armRatio) : 1.02;
+    const frameWidth = v112Phys.frameWidth || (isHeavy ? "BROAD" : "ATHLETIC");
+    const limbThickness = Number.isFinite(Number(v112Phys.limbThickness)) ? Number(v112Phys.limbThickness) : (isHeavy ? 1.15 : 1.0);
+    const neckThickness = Number.isFinite(Number(v112Phys.neckThickness)) ? Number(v112Phys.neckThickness) : (isHeavy ? 1.18 : 1.0);
+
     return {
       countryCode: cc || "XX",
-      skin, skinIdx, hairCol, hairStyle, beard, browStyle,
+      skin, skinIdx, hairCol: resolvedHairCol, hairStyle: resolvedHairStyle, beard: resolvedBeardStyle, browStyle: resolvedBrowStyle,
+      faceShape: resolvedFaceShape, eyeStyle: resolvedEyeStyle, noseStyle: resolvedNoseStyle,
+      scarType: resolvedScar, tattooType: resolvedTattooType, accessory: resolvedAccessory,
+      shortsStyle: resolvedShortsStyle, cauliflowerEar: resolvedCauliEar,
       shortsBase, shortsAccent, shortsPattern,
       gloveBase, gloveTape, tattoo, build, seed,
-      heightCm, reachCm, legReachCm, heightScale, reachExtraPx, reachScale, legExtraPx
+      heightCm: effHeightCm, reachCm: effReachCm, legReachCm: effLegReachCm,
+      heightScale: effHeightScale, reachExtraPx: effReachExtraPx, reachScale, legExtraPx: effLegExtraPx,
+      torsoRatio, legRatio, armRatio, frameWidth, limbThickness, neckThickness,
+      archetype: f.archetype || f.style || "",
+      archetypeName: f.archetypeName || ""
     };
   }
 
   function mapMoveToPoseV96(move, fallbackIdx) {
-    if (!move) {
-      const defaults = ["JAB", "CROSS", "LOW_KICK", "HOOK", "UPPERCUT", "KNEE"];
-      return { actionType: defaults[fallbackIdx % defaults.length], zone: "안면", pos: "스탠딩 타격전", callout: "HIT!" };
+    const choreo = (typeof window !== "undefined" && window.MMAChoreoEngine) ? window.MMAChoreoEngine : null;
+    if (choreo && move && move.id) {
+      const meta = choreo.mapMoveToActionMeta(move.id);
+      return { actionType: meta.actionType, zone: meta.zone, category: meta.category, groundPos: meta.groundPos, subLock: meta.subLock, moveId: meta.moveId };
     }
-    const cat = String(move.category || "").toUpperCase();
-    const nm = String(move.name || "");
-    const target = String(move.targetPart || "");
-    let zone = "안면";
-    if (target.includes("BODY") || nm.includes("바디") || nm.includes("복부") || nm.includes("리버")) zone = "바디";
-    else if (target.includes("LEG") || nm.includes("로우") || nm.includes("카프") || nm.includes("오블릭")) zone = "하체";
-    else if (target.includes("NECK") || nm.includes("초크") || nm.includes("길로틴")) zone = "목";
-    else if (target.includes("ARM") || nm.includes("암바") || nm.includes("기무라")) zone = "팔";
-
-    if (cat === "SUBMISSION" || /초크|암바|트라이앵글|기무라|힐훅|니바|아메리카나|오모플라타/.test(nm)) {
-      return { actionType: "SUB", zone: zone || "관절", pos: "서브미션 공방", callout: "SUBMISSION!" };
-    }
-    if (cat === "GROUND" || /파운딩|그라운드|엘보우 그라운드|마운트/.test(nm)) {
-      return { actionType: "GNP", zone: "안면", pos: "그라운드 파운딩", callout: "GnP!" };
-    }
-    if (cat === "TAKEDOWN" || /테이크다운|태클|더블렉|싱글렉|쓰로우|슬램|트립|스윕/.test(nm)) {
-      return { actionType: "TAKEDOWN", zone: "하체", pos: "테이크다운 시도", callout: "TAKEDOWN!" };
-    }
-    if (cat === "CLINCH" || /클린치|더티 복싱|케이지/.test(nm)) {
-      return { actionType: "CLINCH", zone: "몸통", pos: "클린치 공방", callout: "CLINCH!" };
-    }
-    if (cat === "ELBOW" || /엘보우|엘보/.test(nm)) {
-      return { actionType: "ELBOW", zone: "안면", pos: "근거리 타격전", callout: "ELBOW!" };
-    }
-    if (cat === "KNEE" || /니킥|플라잉 니|니 /.test(nm)) {
-      if (/플라잉/.test(nm)) return { actionType: "FLYING_KNEE", zone: "안면", pos: "플라잉 니 공방", callout: "FLYING KNEE!" };
-      return { actionType: "KNEE", zone: zone === "하체" ? "바디" : zone, pos: "근거리 타격전", callout: "KNEE!" };
-    }
-    if (/스피닝 백피스트|백피스트/.test(nm)) {
-      return { actionType: "SPIN_BACKFIST", zone: "안면", pos: "회전 타격전", callout: "BACKFIST!" };
-    }
-    if (cat === "KICK" || /킥/.test(nm)) {
-      if (/하이|헤드|스피닝|힐|스위치/.test(nm) && zone !== "하체") {
-        return { actionType: "HIGH_KICK", zone: "안면", pos: "스탠딩 킥 공방", callout: "HIGH KICK!" };
+    if (choreo) {
+      const keys = Object.keys(choreo.MOVE_CHOREO_150 || {});
+      const pickKey = keys[(Number(fallbackIdx) || 0) % Math.max(1, keys.length)];
+      if (pickKey) {
+        const meta = choreo.mapMoveToActionMeta(pickKey);
+        return { actionType: meta.actionType, zone: meta.zone, category: meta.category, groundPos: meta.groundPos, subLock: meta.subLock, moveId: meta.moveId };
       }
-      if (/미들|바디|리버|프론트|티프/.test(nm) || zone === "바디") {
-        return { actionType: "MIDDLE_KICK", zone: "바디", pos: "스탠딩 킥 공방", callout: "BODY KICK!" };
-      }
-      return { actionType: "LOW_KICK", zone: zone === "안면" ? "하체" : zone, pos: "스탠딩 킥 공방", callout: "LOW KICK!" };
     }
-    if (/어퍼/.test(nm)) return { actionType: "UPPERCUT", zone: "턱", pos: "근거리 타격전", callout: "UPPERCUT!" };
-    if (/훅|오버핸드|스윙/.test(nm)) return { actionType: "HOOK", zone, pos: "스탠딩 타격전", callout: "HOOK!" };
-    if (/스트레이트|크로스|원투/.test(nm)) return { actionType: "CROSS", zone, pos: "스탠딩 타격전", callout: "CLEAN HIT!" };
-    return { actionType: "JAB", zone, pos: "스탠딩 거리전", callout: "JAB!" };
+    return { actionType: "JAB", zone: "안면", category: "PUNCH", groundPos: null, subLock: null, moveId: (move && move.id) || "M001_PUNCH_JAB_STD" };
   }
-
   function getFighterMoveListV96(fighter, movesDb) {
     const db = Array.isArray(movesDb) ? movesDb : (window.MMA_MOVES_150 || []);
     const byId = new Map(db.map(m => [m.id, m]));
@@ -1961,6 +1980,111 @@
 
   function buildViewerTimeline(match) {
     const movesDb = (typeof window !== "undefined" && window.MMA_MOVES_150) ? window.MMA_MOVES_150 : [];
+    const choreo = (typeof window !== "undefined" && window.MMAChoreoEngine) ? window.MMAChoreoEngine : null;
+    if (match && Array.isArray(match.combatEvents) && match.combatEvents.length >= 20) {
+      const totalRounds = Number(match.totalRounds) || 3;
+      const roundSec = getActiveRoundSecV105(match);
+      const emptySide = () => ({ sigLanded: 0, sigAtt: 0, totalLanded: 0, totalAtt: 0, head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0, ctrlSec: 0, subAtt: 0, kd: 0, evade: 0 });
+      const buckets = {};
+      for (let rr = 1; rr <= totalRounds; rr++) buckets[rr] = { A: emptySide(), B: emptySide(), elapsedSec: 0, started: false };
+      const cloneS = (o) => ({ ...o });
+      const addS = (d, s) => {
+        d.sigLanded += s.sigLanded; d.sigAtt += s.sigAtt; d.totalLanded += s.totalLanded; d.totalAtt += s.totalAtt;
+        d.head += s.head; d.body += s.body; d.leg += s.leg; d.tdLanded += s.tdLanded; d.tdAtt += s.tdAtt;
+        d.ctrlSec += s.ctrlSec; d.subAtt += s.subAtt; d.kd += s.kd; d.evade += s.evade;
+      };
+      const snap = () => {
+        const allA = emptySide(), allB = emptySide(), byRound = {};
+        for (let rr = 1; rr <= totalRounds; rr++) {
+          const rb = buckets[rr];
+          addS(allA, rb.A); addS(allB, rb.B);
+          byRound[rr] = { A: cloneS(rb.A), B: cloneS(rb.B), elapsedSec: rb.elapsedSec, started: rb.started };
+        }
+        return {
+          sigA: allA.sigLanded, sigB: allB.sigLanded,
+          tdA: allA.tdLanded, tdB: allB.tdLanded, tdAttA: allA.tdAtt, tdAttB: allB.tdAtt,
+          evadeA: allA.evade, evadeB: allB.evade,
+          ctrlSecA: allA.ctrlSec, ctrlSecB: allB.ctrlSec,
+          kdA: allA.kd, kdB: allB.kd,
+          all: { A: allA, B: allB }, byRound, totalRounds
+        };
+      };
+      let prevTimeSec = 0;
+      const out = match.combatEvents.map((ev, idx) => {
+        const r = Math.max(1, Math.min(totalRounds, Number(ev.round) || 1));
+        const rClock = Math.max(0, Number(ev.timeSec) || 0);
+        const tSec = (r - 1) * roundSec + rClock;
+        const dtEv = Math.max(0, Math.min(18, tSec - prevTimeSec));
+        prevTimeSec = tSec;
+        const rb = buckets[r];
+        if (rb) { rb.started = true; rb.elapsedSec = Math.max(rb.elapsedSec, rClock); }
+        const actor = ev.actor === "B" ? "B" : "A";
+        const target = actor === "A" ? "B" : "A";
+        const meta = (choreo && ev.moveId) ? choreo.mapMoveToActionMeta(ev.moveId) : { actionType: "JAB", category: "PUNCH", zone: "안면", groundPos: null, subLock: null };
+        const rx = choreo ? choreo.resolveDefenseReaction(ev) : null;
+        const outcome = String(ev.outcome || "").toUpperCase();
+        const isHit = outcome === "HIT" || outcome === "LANDED" || outcome === "CRITICAL" || outcome === "KNOCKDOWN" || (Number(ev.damage) || 0) > 0;
+        const isEvade = /EVADE|DODGE|MISS|SLIP|WEAVE|PULL|BACKSTEP|PARRY/.test(outcome + " " + (ev.defenseType || ""));
+        const isTd = meta.category === "CLINCH_TD" && meta.actionType === "TAKEDOWN";
+        const isSub = meta.category === "SUBMISSION";
+        const isGr = Boolean(ev.groundPos) || ev.state === "GROUND" || Boolean(meta.groundPos);
+        if (rb) {
+          const sa = rb[actor], sd = rb[target];
+          if (isTd) { sa.tdAtt++; if (isHit) sa.tdLanded++; }
+          else if (isSub) { sa.subAtt++; }
+          else if (ev.moveId) {
+            sa.totalAtt++; sa.sigAtt++;
+            if (isHit) {
+              sa.totalLanded++; sa.sigLanded++;
+              const tp = String(ev.targetPart || "").toUpperCase();
+              if (tp === "BODY") sa.body++;
+              else if (/THIGH|CALF|KNEE|LEG/.test(tp)) sa.leg++;
+              else sa.head++;
+            }
+          }
+          if (isEvade) sd.evade++;
+          if (outcome === "KNOCKDOWN" || outcome === "KO") sa.kd++;
+          if (isGr) sa.ctrlSec += Math.round(dtEv * 0.6);
+        }
+        const isCrit = Boolean(ev.slowMo || ev.sigTriggered || outcome === "KNOCKDOWN" || outcome === "KO" || outcome === "FINISH");
+        const groundPosCode = ev.groundPos || meta.groundPos || (isGr ? "FULL_GUARD" : null);
+        const posLabel = isGr
+          ? (choreo ? choreo.resolveGroundPosition(groundPosCode).label : "그라운드")
+          : (ev.pocket === "P1_CLINCH" ? "케이지 클린치" : "스탠딩 거리전");
+        return {
+          tSec, round: r, clockSec: rClock, seq: ev.seq || idx + 1,
+          actor, target,
+          moveId: ev.moveId || "M001_PUNCH_JAB_STD",
+          moveName: ev.moveName || (meta.choreo && meta.choreo.name) || "원투 콤비네이션",
+          category: meta.category,
+          actionType: isCrit && !isGr && !isSub ? "CRITICAL" : meta.actionType,
+          outcome,
+          defenseType: ev.defenseType || (rx ? rx.code : ""),
+          defenseLabel: rx ? rx.label : "",
+          groundPos: groundPosCode,
+          subLock: meta.subLock || null,
+          zone: meta.zone,
+          damage: Number(ev.damage) || 0,
+          hpA: Number.isFinite(Number(ev.hpA)) ? Number(ev.hpA) : 100,
+          hpB: Number.isFinite(Number(ev.hpB)) ? Number(ev.hpB) : 100,
+          stA: Number.isFinite(Number(ev.stamA)) ? Number(ev.stamA) : 100,
+          stB: Number.isFinite(Number(ev.stamB)) ? Number(ev.stamB) : 100,
+          bleedA: Number(ev.bleedA) || 0,
+          bleedB: Number(ev.bleedB) || 0,
+          sigTriggered: Boolean(ev.sigTriggered),
+          slowMo: Boolean(ev.slowMo),
+          position: isGr ? String(groundPosCode || "ground").toLowerCase() : (ev.pocket === "P1_CLINCH" ? "cage" : "standing"),
+          cageZone: ev.pocket === "P1_CLINCH" ? (idx % 2 === 0 ? "left" : "right") : "center",
+          isCritical: isCrit,
+          statsSnap: snap(),
+          pos: posLabel,
+          callout: ev.sigTriggered ? "SIGNATURE!" : (outcome === "KNOCKDOWN" ? "KNOCKDOWN!" : (isSub ? "SUB DANGER!" : (ev.slowMo ? "HIGHLIGHT!" : ""))),
+          kind: isSub ? "sub" : (ev.sigTriggered ? "sig" : (isCrit ? "ko" : "hit")),
+          text: ev.text || `[${r}R ${ev.timeStr || fmtMMSS(rClock)}] ${ev.moveName || "공방"}`
+        };
+      });
+      return out;
+    }
     return buildRichTimelineV96(match, movesDb);
   }
 
@@ -2006,21 +2130,33 @@
     const hairExtra = (a.hairStyle === "PAPAKHA" || a.hairStyle === "AFRO") ? 11 : (a.hairStyle === "SPIKY" ? 7 : 5);
     // 발바닥 기준선(py+19)에서 정수리(헤어 포함)까지의 실제 스케일 높이(px)
     const visualTopOffset = Math.round((48 + hairExtra) * heightScale);
-    return { heightCm, reachCm, legReachCm, heightScale, reachExtraPx, legExtraPx, hairExtra, visualTopOffset };
+    const torsoRatio = Number.isFinite(Number(a.torsoRatio)) ? Number(a.torsoRatio) : 0.44;
+    const legRatio = Number.isFinite(Number(a.legRatio)) ? Number(a.legRatio) : 0.48;
+    const armRatio = Number.isFinite(Number(a.armRatio)) ? Number(a.armRatio) : 1.02;
+    const frameWidth = a.frameWidth || (isHeavy ? "BROAD" : "ATHLETIC");
+    const frameMultMap = { SLIM: 0.84, LEAN: 0.92, ATHLETIC: 1.0, BROAD: 1.12, TANK: 1.24, BARREL: 1.30 };
+    const frameMult = frameMultMap[frameWidth] || 1.0;
+    const limbThickness = Number.isFinite(Number(a.limbThickness)) ? Number(a.limbThickness) : (isHeavy ? 1.14 : 1.0);
+    const neckThickness = Number.isFinite(Number(a.neckThickness)) ? Number(a.neckThickness) : (isHeavy ? 1.18 : 1.0);
+    return { heightCm, reachCm, legReachCm, heightScale, reachExtraPx, legExtraPx, hairExtra, visualTopOffset, torsoRatio, legRatio, armRatio, frameWidth, frameMult, limbThickness, neckThickness };
   }
 
   // === v111: 고해상도 둥근 메이플스토리 감성 치비 픽셀 파이터 + 키·리치 비율/그라운드 온전성 완벽 유지 ===
-  function drawPixelFighter(ctx, px, py, app, pose, facing, animPhase, hitFlash, isWinnerCelebrate) {
+  function drawPixelFighter(ctx, px, py, app, pose, facing, animPhase, hitFlash, isWinnerCelebrate, opts) {
     const s = facing >= 0 ? 1 : -1;
+    const vOpts = opts || {};
     const isHeavy = app.build === "HEAVY";
     const phys = computeFighterPhysique(app);
     const hScale = phys.heightScale;
     const rExt = phys.reachExtraPx;
     const lExt = phys.legExtraPx;
-    const torsoW = isHeavy ? 20 : 16;
+    const torsoW = Math.round(((isHeavy ? 20 : 16) * (phys.frameMult || 1)) * 10) / 10;
     const torsoX = -torsoW / 2;
-    const legW = isHeavy ? 7 : 5.4;
+    const legW = Math.round(((isHeavy ? 7 : 5.4) * (phys.limbThickness || 1)) * 10) / 10;
     const OL = "#0d111a";
+    const choreoSample = vOpts.choreoSample || null;
+    const rx = vOpts.reaction || null;
+    const expr = vOpts.expression || (pose === "KO_BODY" ? "KO" : (isWinnerCelebrate || pose === "WIN_CELEBRATE" ? "WIN" : (hitFlash ? "STUN" : (vOpts.bleed > 2 ? "FATIGUE" : "IDLE"))));
 
     // 그라운드 포즈는 실제 키 스케일에 맞춰 그림자와 회전 축을 보정해 매트에 자연스럽게 안착 (원본 형태 유지)
     if (pose === "GROUND_BOT" || pose === "KO_DOWN") {
@@ -2133,10 +2269,13 @@
       }
     };
 
+    const choreoLean = choreoSample ? Math.max(-6, Math.min(7, choreoSample.torsoLean * 8)) : 0;
+    const rxLean = rx ? (rx.torsoOffset || 0) * 6 : 0;
+    const choreoJump = choreoSample ? (choreoSample.jumpOffsetY || 0) * 0.65 : 0;
     const bob = isGroundReused ? 0 : Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" || pose === "CORNER_WALK" ? 1.4 : 0.65);
-    const lean = (pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 2.6
-      : (pose === "DODGE" || pose === "SPRAWL" ? -3.4 : (pose === "GNP_BODY" || pose === "SUB_BODY" ? 2.5 : 0));
-    const crouchY = (pose === "TAKEDOWN" || pose === "DODGE" || pose === "SPRAWL") ? 4.4 : (pose === "FLYING_KNEE" ? -5.5 : 0);
+    const lean = choreoSample ? choreoLean : ((pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 2.6
+      : (pose === "DODGE" || pose === "SPRAWL" ? -3.4 : (pose === "GNP_BODY" || pose === "SUB_BODY" ? 2.5 : 0))) + rxLean;
+    const crouchY = (rx && rx.crouchY ? rx.crouchY * 0.6 : 0) + choreoJump + ((pose === "TAKEDOWN" || pose === "DODGE" || pose === "SPRAWL") ? 4.4 : (pose === "FLYING_KNEE" ? -5.5 : 0));
     const baseY = bob + crouchY;
 
     // 1. 둥글고 탄탄한 다리 + 발
@@ -2215,10 +2354,37 @@
     rEllipse(hx + 4.2, headCy + 1.0, 2.8, 6.2, app.skin.shade);
     rEllipse(headCx + 0.5, hy + hh - 2.6, 7.6, 1.8, app.skin.shade);
     rEllipse(headCx + 1.4, hy + 4.0, 5.2, 1.9, app.skin.hi);
-    // 은은한 볼터치 (귀여운 생기 포인트)
+    // 은은한 볼터치 (귀여운 생기 포인트) + v112 개성 디테일 (콜리플라워 이어·흉터·액세서리·실시간 출혈/땀)
     if (!hitFlash && pose !== "KO_BODY") {
       rEllipse(hx + 6.4, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
       rEllipse(hx + 16.8, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
+    }
+    if (app.cauliflowerEar) {
+      rEllipse(hx - 0.8, hy + 11.4, 3.2, 3.4, shadeHexV96(app.skin.shade, -16), OL, 0.9);
+    }
+    if (app.scarType && app.scarType !== "NONE") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(185, 28, 28, 0.55)";
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      if (app.scarType === "BROW_CUT") { ctx.moveTo(mcx(hx + 6.0), hy + 5.6); ctx.lineTo(mcx(hx + 8.6), hy + 8.2); }
+      else if (app.scarType === "CHEEK_LINE") { ctx.moveTo(mcx(hx + 15.6), hy + 12.6); ctx.lineTo(mcx(hx + 19.2), hy + 14.2); }
+      else if (app.scarType === "NOSE_BRIDGE") { ctx.moveTo(mcx(hx + 10.6), hy + 10.8); ctx.lineTo(mcx(hx + 13.8), hy + 11.4); }
+      else { ctx.moveTo(mcx(hx + 8.5), hy + 16.8); ctx.lineTo(mcx(hx + 12.5), hy + 17.6); }
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (app.accessory === "HEADBAND") {
+      rFill(hx - 0.6, hy + 3.4, hw + 1.2, 2.8, 1.1, app.gloveTape || "#ef4444");
+    } else if (app.accessory === "NOSE_BAND") {
+      rFill(hx + 9.8, hy + 11.0, 4.8, 1.9, 0.8, "#f8fafc");
+    }
+    if ((vOpts.bleed || 0) >= 1) {
+      rEllipse(hx + 7.2, hy + 8.0, 1.6, 1.2, "#dc2626");
+      rFill(hx + 6.8, hy + 8.2, 0.9, Math.min(6, 2 + (vOpts.bleed || 1)), 0.4, "#b91c1c");
+    }
+    if ((vOpts.sweat || 0) > 0 || expr === "FATIGUE") {
+      rEllipse(hx + 19.6, hy + 7.4, 1.0, 1.5, "#38bdf8");
     }
 
     // 헤어스타일 (11종 + 푹신한 구름형 베이지 양털 파파카!)
@@ -2469,6 +2635,8 @@
       fighter.body ? `${fighter.body.height}x${fighter.body.armReach}` : "",
       fighter.hairStyle || "",
       fighter.beard || "",
+      fighter.appearance ? `${fighter.appearance.faceShape}:${fighter.appearance.hairStyle}:${fighter.appearance.beardStyle}:${fighter.appearance.hairColorIdx}` : "",
+      fighter.physique ? `${fighter.physique.heightCm}:${fighter.physique.frameWidth}` : "",
       mode, w, h, corner, pose
     ].join("|");
     if (_avatarCacheV111.has(fKey)) return _avatarCacheV111.get(fKey);
@@ -2731,12 +2899,38 @@
       bctx.fillRect(0, 0, lw, lh);
     }
 
+    const choreoEng = (typeof window !== "undefined" && window.MMAChoreoEngine) ? window.MMAChoreoEngine : null;
+    const phase01 = Math.max(0, Math.min(1, tickAge / 1.4));
+    const actSample = (choreoEng && frame && frame.moveId)
+      ? choreoEng.sampleMotionPose(frame.moveId, phase01, actor === "A" ? physA : physB)
+      : null;
+    const defReaction = (choreoEng && frame) ? choreoEng.resolveDefenseReaction(frame) : null;
+    const grPosObj = (choreoEng && isGroundState && frame && frame.groundPos) ? choreoEng.resolveGroundPosition(frame.groundPos) : null;
+    const subLockObj = (choreoEng && frame && frame.subLock) ? choreoEng.resolveSubmissionLock(frame.subLock) : null;
+    const optsA = actor === "A"
+      ? { choreoSample: actSample, bleed: (frame && frame.bleedA) || 0, sweat: (frame && frame.stA < 55) ? 1 : 0, groundPos: grPosObj, subLock: subLockObj }
+      : { reaction: defReaction, bleed: (frame && frame.bleedA) || 0, sweat: (frame && frame.stA < 55) ? 1 : 0, groundPos: grPosObj, subLock: subLockObj };
+    const optsB = actor === "B"
+      ? { choreoSample: actSample, bleed: (frame && frame.bleedB) || 0, sweat: (frame && frame.stB < 55) ? 1 : 0, groundPos: grPosObj, subLock: subLockObj }
+      : { reaction: defReaction, bleed: (frame && frame.bleedB) || 0, sweat: (frame && frame.stB < 55) ? 1 : 0, groundPos: grPosObj, subLock: subLockObj };
+
+    // 7대 서브미션 락 오라 표시
+    if (subLockObj && !complete) {
+      bctx.save();
+      bctx.strokeStyle = subLockObj.color || "#ef4444";
+      bctx.lineWidth = 2.2;
+      bctx.beginPath();
+      bctx.arc(cx, baseY + 4, 24 + Math.sin(elapsedSec * 12) * 3, 0, Math.PI * 2);
+      bctx.stroke();
+      bctx.restore();
+    }
+
     if (actor === "A") {
-      drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, false);
-      drawPixelFighter(bctx, ax, ay, appA, poseA, 1, phase, flashA, false);
+      drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, false, optsB);
+      drawPixelFighter(bctx, ax, ay, appA, poseA, 1, phase, flashA, complete && winnerSide === "A", optsA);
     } else {
-      drawPixelFighter(bctx, ax, ay, appA, poseA, 1, phase, flashA, false);
-      drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, false);
+      drawPixelFighter(bctx, ax, ay, appA, poseA, 1, phase, flashA, complete && winnerSide === "A", optsA);
+      drawPixelFighter(bctx, bx, by, appB, poseB, -1, phase + 1.2, flashB, complete && winnerSide === "B", optsB);
     }
 
     // 임팩트 픽셀 스타 / 스파크 / 충격파 링 / 땀방울
@@ -2884,6 +3078,18 @@
     if (clockEl) clockEl.textContent = rInfo.clockText;
     if (posEl) posEl.textContent = frame.pos || "스탠딩 거리전";
     if (tickerEl) tickerEl.textContent = (frame.text || "").split("\n")[0];
+    const hMove = containerEl.querySelector("#mma-v112-hud-move");
+    const hCat = containerEl.querySelector("#mma-v112-hud-cat");
+    const hDef = containerEl.querySelector("#mma-v112-hud-def");
+    const hCnt = containerEl.querySelector("#mma-v112-hud-counters");
+    if (hMove) hMove.textContent = frame.moveName || "탐색 스텝";
+    if (hCat) hCat.textContent = frame.category || "READY";
+    if (hDef) hDef.textContent = frame.defenseLabel || frame.defenseType || "가드 유지";
+    if (hCnt && frame.statsSnap) {
+      const ss = frame.statsSnap;
+      const evA = ss.evadeA || 0, evB = ss.evadeB || 0;
+      hCnt.textContent = `유효 ${ss.sigA || 0}:${ss.sigB || 0} · 회피 ${evA}:${evB} · TD ${ss.tdA || 0}:${ss.tdB || 0}`;
+    }
     if (hpAEl) hpAEl.style.width = `${frame.hpA}%`;
     if (hpBEl) hpBEl.style.width = `${frame.hpB}%`;
     if (stAEl) stAEl.style.width = `${frame.stA}%`;
@@ -3052,7 +3258,14 @@
       if (!isViewerTabV105(activeSubTab)) return;
       if (typeof document !== "undefined" && document.hidden) return;
       if (viewerState.mode === "REPLAY" && !viewerState.paused && viewerState.timeline.length) {
-        viewerState.elapsedSec = Math.min(viewerState.durationSec, viewerState.elapsedSec + dt * viewerState.speed);
+        const curF = getActiveViewerFrame(viewerState.elapsedSec);
+        if (curF && (curF.slowMo || curF.isCritical) && viewerState._lastHitstopSeq !== curF.seq) {
+          viewerState._lastHitstopSeq = curF.seq;
+          viewerState._hitstopUntilMs = now + 350;
+        }
+        const inHitstop = viewerState._hitstopUntilMs && now < viewerState._hitstopUntilMs;
+        const stepMult = inHitstop ? 0.18 : 1.0;
+        viewerState.elapsedSec = Math.min(viewerState.durationSec, viewerState.elapsedSec + dt * viewerState.speed * stepMult);
       }
       updateViewerDom();
     }, 120);
@@ -4336,7 +4549,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-card">
         <div class="mma-card-head">
           <div>
-            <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 16개국 인명 풀)</h2>
+            <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 20개국 인명 풀)</h2>
             <div class="mma-scout-rates">
               <span class="c-muted">확률 100.0%:</span>
               ${renderTierBadgeV110("STREET", { sm: true, suffix: " 47.8%" })}
@@ -4365,6 +4578,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <button class="mma-btn" data-act="pull" data-mode="SINGLE" data-pay="CASH" ${remQuota < 1 || cashLocked || me.cash < 800 ? "disabled" : ""}>현금 1회 (800만)</button>
           <button class="mma-btn" data-act="pull" data-mode="TEN_PLUS_ONE" data-pay="CASH" ${!can10 || cashLocked || me.cash < 8000 ? "disabled" : ""}>현금 10+1 (8,000만 → 11명)</button>
         </div>
+        <details class="mma-v112-country-details">
+          <summary>🌍 20개국 파이터 등장 확률표 (합계 100.0%)</summary>
+          <div class="mma-v112-country-table"><div class="mma-v112-ct-item"><span>🇺🇸 미국 (US)</span><strong>18.0%</strong></div><div class="mma-v112-ct-item"><span>🇧🇷 브라질 (BR)</span><strong>13.0%</strong></div><div class="mma-v112-ct-item"><span>🇷🇺 러시아 (RU)</span><strong>10.5%</strong></div><div class="mma-v112-ct-item"><span>🇰🇷 대한민국 (KR)</span><strong>9.5%</strong></div><div class="mma-v112-ct-item"><span>🇬🇧 영국 (GB)</span><strong>6.0%</strong></div><div class="mma-v112-ct-item"><span>🇲🇽 멕시코 (MX)</span><strong>5.5%</strong></div><div class="mma-v112-ct-item"><span>🇦🇺 호주 (AU)</span><strong>4.5%</strong></div><div class="mma-v112-ct-item"><span>🇬🇪 조지아 (GE)</span><strong>4.0%</strong></div><div class="mma-v112-ct-item"><span>🇯🇵 일본 (JP)</span><strong>4.0%</strong></div><div class="mma-v112-ct-item"><span>🇫🇷 프랑스 (FR)</span><strong>3.5%</strong></div><div class="mma-v112-ct-item"><span>🇨🇳 중국 (CN)</span><strong>3.0%</strong></div><div class="mma-v112-ct-item"><span>🇨🇦 캐나다 (CA)</span><strong>3.0%</strong></div><div class="mma-v112-ct-item"><span>🇮🇪 아일랜드 (IE)</span><strong>2.5%</strong></div><div class="mma-v112-ct-item"><span>🇵🇱 폴란드 (PL)</span><strong>2.5%</strong></div><div class="mma-v112-ct-item"><span>🇳🇿 뉴질랜드 (NZ)</span><strong>2.5%</strong></div><div class="mma-v112-ct-item"><span>🇳🇬 나이지리아 (NG)</span><strong>2.0%</strong></div><div class="mma-v112-ct-item"><span>🇿🇦 남아공 (ZA)</span><strong>2.0%</strong></div><div class="mma-v112-ct-item"><span>🇰🇿 카자흐스탄 (KZ)</span><strong>1.5%</strong></div><div class="mma-v112-ct-item"><span>🇵🇹 포르투갈 (PT)</span><strong>1.5%</strong></div><div class="mma-v112-ct-item"><span>🇲🇳 몽골 (MN)</span><strong>1.0%</strong></div></div>
+        </details>
       </div>${trayHtml}`;
   }
 
@@ -4702,6 +4919,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <div class="mma-row">
             <button class="mma-btn sm ${soundEnabled ? "sound-on" : ""}" data-act="toggleSound">${soundEnabled ? "🔔 소리 ON" : "🔕 무음"}</button>
             <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 1 ? "primary" : ""}" data-act="viewerSpeed" data-spd="1">1x</button>
+            <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 2 ? "primary" : ""}" data-act="viewerSpeed" data-spd="2">2x</button>
             <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 5 ? "primary" : ""}" data-act="viewerSpeed" data-spd="5">5x</button>
             <button class="mma-btn sm ${viewerState.mode === "REPLAY" && viewerState.speed === 15 ? "primary" : ""}" data-act="viewerSpeed" data-spd="15">15x</button>
             <button class="mma-btn sm" data-act="viewerPause">${viewerState.paused ? "재생" : "정지"}</button>
@@ -4741,6 +4959,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>
         </div>
         <div class="mma-oct-ticker" id="mma-oct-ticker">대기 중 · BB LIVE (수요일 20:00 KST) 자동 경기 시 접속 즉시 현재 라운드 경과 시점으로 자동 동기화됩니다.</div>
+        <div class="mma-v112-hud-strip" id="mma-v112-hud-strip">
+          <span class="mma-v112-badge move" id="mma-v112-hud-move">기술 대기</span>
+          <span class="mma-v112-badge cat" id="mma-v112-hud-cat">-</span>
+          <span class="mma-v112-badge def" id="mma-v112-hud-def">방어 대기</span>
+          <span class="mma-v112-counter" id="mma-v112-hud-counters">유효 0:0 · 회피 0:0 · TD 0:0</span>
+        </div>
         <div class="mma-ufc-stats" aria-label="실시간 상세 경기 스탯">
           <div class="mma-us-head">
             <span class="mma-us-title">📊 LIVE FIGHT STATS</span>

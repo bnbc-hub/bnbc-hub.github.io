@@ -99,103 +99,169 @@
 
   const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
 
-  // 16개국 글로벌 국적 & 현실적 인명 풀 (한국·일본·중국·호주·미국·러시아·조지아·프랑스·영국·브라질·캐나다·몽골·포르투갈·멕시코·폴란드·뉴질랜드)
+  // v112: 20개국 글로벌 국적 가중치 테이블 (합계 정확히 100.0%) & 국적 DNA
+  // US 18.0 | BR 13.0 | RU 10.5 | KR 9.5 | GB 6.0 | MX 5.5 | AU 4.5 | GE 4.0 | JP 4.0 | FR 3.5
+  // CN 3.0  | CA 3.0  | IE 2.5  | PL 2.5 | NZ 2.5 | NG 2.0 | ZA 2.0 | KZ 1.5 | PT 1.5 | MN 1.0
   const COUNTRIES = [
     {
-      code: "KR", name: "대한민국", flag: "🇰🇷", color: "#3b82f6",
+      code: "US", name: "미국", flag: "🇺🇸", color: "#2563eb", weight: 18.0,
       order: "FL",
-      first: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황"],
-      last:  ["태산", "도현", "준호", "민수", "진우", "혁준", "승우", "건우", "재원", "지훈", "성민", "호진", "우석", "현우", "대호", "찬혁"]
-    },
-    {
-      code: "JP", name: "일본", flag: "🇯🇵", color: "#ef4444",
-      order: "LF",
-      first: ["켄타", "타쿠야", "유토", "렌", "하루토", "카즈마", "료", "신지", "다이스케", "히로키", "소타", "케이"],
-      last:  ["타카하시", "사토", "스즈키", "와타나베", "이토", "야마모토", "나카무라", "코바야시", "호리구치", "아사쿠라", "모리", "오카다"]
-    },
-    {
-      code: "CN", name: "중국", flag: "🇨🇳", color: "#dc2626",
-      order: "LF",
-      first: ["웨일", "하오", "진", "리", "펑", "준", "밍", "웨이", "타오", "카이", "보", "샤오"],
-      last:  ["장", "왕", "리", "류", "천", "양", "자오", "황", "송", "저우", "우", "쉬"]
-    },
-    {
-      code: "AU", name: "호주", flag: "🇦🇺", color: "#eab308",
-      order: "FL",
-      first: ["잭", "리암", "라클란", "타이슨", "딜런", "알렉스", "댄", "조쉬", "벤", "샘", "코너", "네이선"],
-      last:  ["볼카노프스키", "휘태커", "델라 마달레나", "후커", "튜이바사", "머피", "크레이그", "매디슨", "켈리", "브라운", "밀러", "스미스"]
-    },
-    {
-      code: "US", name: "미국", flag: "🇺🇸", color: "#2563eb",
-      order: "FL",
+      dna: { statBias: { WR: 2, STR: 1 }, archBoost: ["HEX_ATHLETE", "BLUE_COLLAR", "CARDIO_MACHINE"] },
+      skinWeights: [0.22, 0.20, 0.16, 0.14, 0.10, 0.08, 0.06, 0.04],
       first: ["저스틴", "더스틴", "콜비", "션", "맥스", "라이언", "마이크", "크리스", "케빈", "데릭", "브라이언", "토니"],
-      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", "Sandhagen".trim(), "힐", "번즈", "커티스"]
+      last:  ["게이치", "포이리에", "스트릭랜드", "오말리", "할로웨이", "블레이즈", "루이스", "벨랄", "샌드하겐", "힐", "번즈", "커티스"]
     },
     {
-      code: "RU", name: "러시아", flag: "🇷🇺", color: "#0ea5e9",
+      code: "BR", name: "브라질", flag: "🇧🇷", color: "#22c55e", weight: 13.0,
       order: "FL",
-      first: ["이슬람", "마고메드", "샤밀", "표트르", "알렉산더", "드미트리", "니키타", "세르게이", "우마르", "아르만", "무슬림", "이브라힘"],
-      last:  ["마카체프", "안칼라예프", "얀", "볼코프", "파블로비치", "누르마고메도프", "차루키안", "치마예프", "모블로예프", "크릴로프", "아스카로프", "살리호프"]
-    },
-    {
-      code: "GE", name: "조지아", flag: "🇬🇪", color: "#f43f5e",
-      order: "FL",
-      first: ["일리아", "메랍", "기가", "로만", "구람", "알렉산드레", "바노", "기오르기", "다비트", "레반"],
-      last:  ["토푸리아", "드발리쉬빌리", "치카제", "돌리제", "쿠타텔라제", "마카샤라", "벨라키아", "바라미제", "조지아니", "아브라미아"]
-    },
-    {
-      code: "FR", name: "프랑스", flag: "🇫🇷", color: "#6366f1",
-      order: "FL",
-      first: ["시릴", "브누아", "나수르딘", "앙투안", "루카", "마티유", "플로리안", "쥘리앙", "케빈", "테오"],
-      last:  ["간", "생드니", "이마보프", "라파", "르클레르", "로랑", "디알로", "모렐", "뒤부아", "베르나르"]
-    },
-    {
-      code: "GB", name: "영국", flag: "🇬🇧", color: "#1d4ed8",
-      order: "FL",
-      first: ["톰", "리온", "패디", "아놀드", "마이클", "대런", "폴", "루크", "해리", "조지"],
-      last:  ["아스피날", "에드워즈", "핌블렛", "앨런", "페이지", "틸", "크레이그", "모카예프", "우드", "쇼어"]
-    },
-    {
-      code: "BR", name: "브라질", flag: "🇧🇷", color: "#22c55e",
-      order: "FL",
+      dna: { statBias: { BJJ: 2, POW: 1 }, archBoost: ["STONE_KICKBOXER", "WILD_CHAOS", "PRIMAL_GRAPPLER"] },
+      skinWeights: [0.08, 0.14, 0.20, 0.24, 0.16, 0.10, 0.05, 0.03],
       first: ["찰스", "알렉스", "알레샨드리", "데이비슨", "카를로스", "제앙", "루카스", "마테우스", "페드루", "브루누"],
       last:  ["올리베이라", "페레이라", "판토자", "피게이레두", "프라치스", "실바", "보할류", "모이카노", "번즈", "코스타"]
     },
     {
-      code: "CA", name: "캐나다", flag: "🇨🇦", color: "#ef4444",
+      code: "RU", name: "러시아", flag: "🇷🇺", color: "#0ea5e9", weight: 10.5,
       order: "FL",
-      first: ["조르주", "마이크", "찰스", "카일", "에릭", "제이슨", "마크", "타일러", "브랜든", "노아"],
-      last:  ["생피에르", "맬롯", "주르댕", "넬슨", "로버트슨", "클라크", "트렘블레이", "가뇽", "부샤르", "고티에"]
+      dna: { statBias: { WR: 2, CRD: 1 }, archBoost: ["CARDIO_MACHINE", "PRIMAL_GRAPPLER", "HEX_ATHLETE"] },
+      skinWeights: [0.28, 0.30, 0.22, 0.12, 0.05, 0.02, 0.01, 0.00],
+      first: ["이슬람", "마고메드", "샤밀", "표트르", "알렉산더", "드미트리", "니키타", "세르게이", "우마르", "아르만", "무슬림", "이브라힘"],
+      last:  ["마카체프", "안칼라예프", "얀", "볼코프", "파블로비치", "누르마고메도프", "차루키안", "치마예프", "모블로예프", "크릴로프", "아스카로프", "살리호프"]
     },
     {
-      code: "MN", name: "몽골", flag: "🇲🇳", color: "#f59e0b",
+      code: "KR", name: "대한민국", flag: "🇰🇷", color: "#3b82f6", weight: 9.5,
       order: "FL",
-      first: ["바트", "에르데네", "간볼드", "템울렌", "수흐", "바야르", "오치르", "뭉크", "나랑", "투무르"],
-      last:  ["바타르", "볼드", "도르지", "에르덴", "간투가", "하스바타르", "체렌", "자르갈", "오트곤", "수렌"]
+      dna: { statBias: { CRD: 2, CHN: 1 }, archBoost: ["VOLUME_STRIKER", "FLASH_POCKET", "BLUE_COLLAR"] },
+      skinWeights: [0.24, 0.36, 0.26, 0.11, 0.03, 0.00, 0.00, 0.00],
+      first: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황"],
+      last:  ["태산", "도현", "준호", "민수", "진우", "혁준", "승우", "건우", "재원", "지훈", "성민", "호진", "우석", "현우", "대호", "찬혁"]
     },
     {
-      code: "PT", name: "포르투갈", flag: "🇵🇹", color: "#16a34a",
+      code: "GB", name: "영국", flag: "🇬🇧", color: "#1d4ed8", weight: 6.0,
       order: "FL",
-      first: ["마넬", "주앙", "디에구", "티아구", "안드레", "페드루", "하파엘", "곤살루", "미겔", "루이스"],
-      last:  ["카페", "페레이라", "실바", "산투스", "올리베이라", "코스타", "멘데스", "알메이다", "로페스", "피레이"]
+      dna: { statBias: { STR: 2, SPD: 1 }, archBoost: ["SNIPER_SOUTHPAW", "NEO_FOOTWORK", "HEX_ATHLETE"] },
+      skinWeights: [0.30, 0.28, 0.18, 0.10, 0.06, 0.04, 0.03, 0.01],
+      first: ["톰", "리온", "패디", "아놀드", "마이클", "대런", "폴", "루크", "해리", "조지"],
+      last:  ["아스피날", "에드워즈", "핌블렛", "앨런", "페이지", "틸", "크레이그", "모카예프", "우드", "쇼어"]
     },
     {
-      code: "MX", name: "멕시코", flag: "🇲🇽", color: "#10b981",
+      code: "MX", name: "멕시코", flag: "🇲🇽", color: "#10b981", weight: 5.5,
       order: "FL",
+      dna: { statBias: { CHN: 2, CRD: 1 }, archBoost: ["VOLUME_STRIKER", "COMPACT_BOMBER", "LANKY_ZOMBIE"] },
+      skinWeights: [0.06, 0.14, 0.26, 0.30, 0.16, 0.06, 0.02, 0.00],
       first: ["브랜든", "야이르", "라울", "디에고", "에드가", "마누엘", "카를로스", "오스카", "페르난도", "마리오"],
       last:  ["모레노", "로드리게스", "로사스", "로페스", "차이레스", "토레스", "에르난데스", "가르시아", "라미레스", "셀라야"]
     },
     {
-      code: "PL", name: "폴란드", flag: "🇵🇱", color: "#e11d48",
+      code: "AU", name: "호주", flag: "🇦🇺", color: "#eab308", weight: 4.5,
       order: "FL",
+      dna: { statBias: { CRD: 1, STR: 1, WR: 1 }, archBoost: ["APE_TANK", "BLUE_COLLAR", "VOLUME_STRIKER"] },
+      skinWeights: [0.30, 0.30, 0.20, 0.10, 0.05, 0.03, 0.01, 0.01],
+      first: ["잭", "리암", "라클란", "타이슨", "딜런", "알렉스", "댄", "조쉬", "벤", "샘", "코너", "네이선"],
+      last:  ["볼카노프스키", "휘태커", "델라 마달레나", "후커", "튜이바사", "머피", "크레이그", "매디슨", "켈리", "브라운", "밀러", "스미스"]
+    },
+    {
+      code: "GE", name: "조지아", flag: "🇬🇪", color: "#f43f5e", weight: 4.0,
+      order: "FL",
+      dna: { statBias: { CRD: 2, WR: 1 }, archBoost: ["CARDIO_MACHINE", "COMPACT_BOMBER", "APE_TANK"] },
+      skinWeights: [0.22, 0.32, 0.26, 0.14, 0.05, 0.01, 0.00, 0.00],
+      first: ["일리아", "메랍", "기가", "로만", "구람", "알렉산드레", "바노", "기오르기", "다비트", "레반"],
+      last:  ["토푸리아", "드발리쉬빌리", "치카제", "돌리제", "쿠타텔라제", "마카샤라", "벨라키아", "바라미제", "조지아니", "아브라미아"]
+    },
+    {
+      code: "JP", name: "일본", flag: "🇯🇵", color: "#ef4444", weight: 4.0,
+      order: "LF",
+      dna: { statBias: { SPD: 2, BJJ: 1 }, archBoost: ["FLASH_POCKET", "NEO_FOOTWORK", "COMPACT_KICKER"] },
+      skinWeights: [0.26, 0.36, 0.24, 0.11, 0.03, 0.00, 0.00, 0.00],
+      first: ["켄타", "타쿠야", "유토", "렌", "하루토", "카즈마", "료", "신지", "다이스케", "히로키", "소타", "케이"],
+      last:  ["타카하시", "사토", "스즈키", "와타나베", "이토", "야마모토", "나카무라", "코바야시", "호리구치", "아사쿠라", "모리", "오카다"]
+    },
+    {
+      code: "FR", name: "프랑스", flag: "🇫🇷", color: "#6366f1", weight: 3.5,
+      order: "FL",
+      dna: { statBias: { STR: 1, SPD: 2 }, archBoost: ["TOWER_SNIPER", "STONE_KICKBOXER", "NEO_FOOTWORK"] },
+      skinWeights: [0.20, 0.22, 0.16, 0.12, 0.10, 0.10, 0.06, 0.04],
+      first: ["시릴", "브누아", "나수르딘", "앙투안", "루카", "마티유", "플로리안", "쥘리앙", "케빈", "테오"],
+      last:  ["간", "생드니", "이마보프", "라파", "르클레르", "로랑", "디알로", "모렐", "뒤부아", "베르나르"]
+    },
+    {
+      code: "CN", name: "중국", flag: "🇨🇳", color: "#dc2626", weight: 3.0,
+      order: "LF",
+      dna: { statBias: { SPD: 1, POW: 1, CRD: 1 }, archBoost: ["COMPACT_BOMBER", "COMPACT_KICKER", "FLASH_POCKET"] },
+      skinWeights: [0.22, 0.34, 0.28, 0.12, 0.04, 0.00, 0.00, 0.00],
+      first: ["웨일", "하오", "진", "리", "펑", "준", "밍", "웨이", "타오", "카이", "보", "샤오"],
+      last:  ["장", "왕", "리", "류", "천", "양", "자오", "황", "송", "저우", "우", "쉬"]
+    },
+    {
+      code: "CA", name: "캐나다", flag: "🇨🇦", color: "#ef4444", weight: 3.0,
+      order: "FL",
+      dna: { statBias: { WR: 1, STR: 1, BJJ: 1 }, archBoost: ["HEX_ATHLETE", "BLUE_COLLAR", "STANDARD_ALLROUNDER"] },
+      skinWeights: [0.30, 0.30, 0.18, 0.10, 0.05, 0.04, 0.02, 0.01],
+      first: ["조르주", "마이크", "찰스", "카일", "에릭", "제이슨", "마크", "타일러", "브랜든", "노아"],
+      last:  ["생피에르", "맬롯", "주르댕", "넬슨", "로버트슨", "클라크", "트렘블레이", "가뇽", "부샤르", "고티에"]
+    },
+    {
+      code: "IE", name: "아일랜드", flag: "🇮🇪", color: "#16a34a", weight: 2.5,
+      order: "FL",
+      dna: { statBias: { STR: 2, POW: 1 }, archBoost: ["SNIPER_SOUTHPAW", "NEO_FOOTWORK", "VOLUME_STRIKER"] },
+      skinWeights: [0.42, 0.34, 0.16, 0.06, 0.02, 0.00, 0.00, 0.00],
+      first: ["코너", "이안", "리암", "셰인", "패트릭", "킬리언", "데클란", "에이든", "핀", "로리"],
+      last:  ["맥그리거", "개리", "오코너", "갤러거", "머피", "번", "월시", "케네디", "브레넌", "도일"]
+    },
+    {
+      code: "PL", name: "폴란드", flag: "🇵🇱", color: "#e11d48", weight: 2.5,
+      order: "FL",
+      dna: { statBias: { CHN: 1, WR: 2 }, archBoost: ["BLUE_COLLAR", "STONE_KICKBOXER", "BARREL_BRAWLER"] },
+      skinWeights: [0.36, 0.34, 0.20, 0.08, 0.02, 0.00, 0.00, 0.00],
       first: ["얀", "마테우스", "마르친", "야쿠브", "바르토시", "토마시", "카밀", "피오트르", "미하우", "파벨"],
       last:  ["블라코비츠", "감롯", "티부라", "렌보츠키", "파비안스키", "코발스키", "노박", "비엔코프스키", "카롤라크", "브조조프스키"]
     },
     {
-      code: "NZ", name: "뉴질랜드", flag: "🇳🇿", color: "#06b6d4",
+      code: "NZ", name: "뉴질랜드", flag: "🇳🇿", color: "#06b6d4", weight: 2.5,
       order: "FL",
+      dna: { statBias: { STR: 2, SPD: 1 }, archBoost: ["TOWER_SNIPER", "STONE_KICKBOXER", "NEO_FOOTWORK"] },
+      skinWeights: [0.18, 0.20, 0.18, 0.18, 0.12, 0.08, 0.04, 0.02],
       first: ["이스라엘", "댄", "카이", "카를로스", "브래드", "저스틴", "셰인", "마크", "루크", "핀"],
       last:  ["아데산야", "후커", "카라프랑스", "울버그", "리델", "타파", "영", "헌트", "네이선", "브룩스"]
+    },
+    {
+      code: "NG", name: "나이지리아", flag: "🇳🇬", color: "#15803d", weight: 2.0,
+      order: "FL",
+      dna: { statBias: { POW: 2, SPD: 1 }, archBoost: ["EXPLOSIVE_FREAK", "TOWER_SNIPER", "HEX_ATHLETE"] },
+      skinWeights: [0.00, 0.00, 0.02, 0.06, 0.16, 0.28, 0.30, 0.18],
+      first: ["카마루", "이스라엘", "소디크", "치디", "케네디", "에제", "치부이케", "톨루", "올루와", "엠마누엘"],
+      last:  ["우스만", "아데산야", "유수프", "은조쿠아니", "은제추쿠", "오카포", "아데바요", "발로군", "오그부", "아킨"]
+    },
+    {
+      code: "ZA", name: "남아공", flag: "🇿🇦", color: "#ca8a04", weight: 2.0,
+      order: "FL",
+      dna: { statBias: { POW: 2, CHN: 1 }, archBoost: ["EXPLOSIVE_FREAK", "WILD_CHAOS", "BLUE_COLLAR"] },
+      skinWeights: [0.18, 0.18, 0.14, 0.10, 0.10, 0.12, 0.10, 0.08],
+      first: ["드리커스", "카메론", "테무", "마크", "데인", "시포", "졸라", "키건", "조안", "타보"],
+      last:  ["뒤 플레시", "사이만", "보타", "달비", "프레토리우스", "모코에나", "엔코시", "드 비어", "반 더 메르베", "음발루"]
+    },
+    {
+      code: "KZ", name: "카자흐스탄", flag: "🇰🇿", color: "#0284c7", weight: 1.5,
+      order: "FL",
+      dna: { statBias: { WR: 1, BJJ: 1, CHN: 1 }, archBoost: ["HEX_ATHLETE", "STONE_KICKBOXER", "COMPACT_BOMBER"] },
+      skinWeights: [0.14, 0.26, 0.30, 0.20, 0.08, 0.02, 0.00, 0.00],
+      first: ["샤브캇", "아수", "세르게이", "아자트", "누르란", "예르잔", "다리야르", "알마스", "다미르", "베크자트"],
+      last:  ["라흐모노프", "알마바예프", "모로조프", "막숨", "이스마굴로프", "아바카로프", "카세노프", "눌르갈리", "투르순", "아흐메토프"]
+    },
+    {
+      code: "PT", name: "포르투갈", flag: "🇵🇹", color: "#16a34a", weight: 1.5,
+      order: "FL",
+      dna: { statBias: { SPD: 1, STR: 1, POW: 1 }, archBoost: ["FLASH_POCKET", "WILD_CHAOS", "SNIPER_SOUTHPAW"] },
+      skinWeights: [0.14, 0.24, 0.26, 0.20, 0.10, 0.04, 0.02, 0.00],
+      first: ["마넬", "주앙", "디에구", "티아구", "안드레", "페드루", "하파엘", "곤살루", "미겔", "루이스"],
+      last:  ["카페", "페레이라", "실바", "산투스", "올리베이라", "코스타", "멘데스", "알메이다", "로페스", "피레이"]
+    },
+    {
+      code: "MN", name: "몽골", flag: "🇲🇳", color: "#f59e0b", weight: 1.0,
+      order: "FL",
+      dna: { statBias: { POW: 1, CHN: 2 }, archBoost: ["COMPACT_BOMBER", "BARREL_BRAWLER", "APE_TANK"] },
+      skinWeights: [0.10, 0.22, 0.30, 0.26, 0.10, 0.02, 0.00, 0.00],
+      first: ["바트", "에르데네", "간볼드", "템울렌", "수흐", "바야르", "오치르", "뭉크", "나랑", "투무르"],
+      last:  ["바타르", "볼드", "도르지", "에르덴", "간투가", "하스바타르", "체렌", "자르갈", "오트곤", "수렌"]
     }
   ];
 
@@ -308,8 +374,20 @@
     };
   }
 
+  function pickWeightedCountry(rng, pool) {
+    const arr = Array.isArray(pool) && pool.length > 0 ? pool : COUNTRIES;
+    let total = 0;
+    for (let i = 0; i < arr.length; i++) total += Number(arr[i].weight) || 1;
+    let r = rng() * total;
+    for (let i = 0; i < arr.length; i++) {
+      r -= Number(arr[i].weight) || 1;
+      if (r <= 0) return arr[i];
+    }
+    return arr[arr.length - 1];
+  }
+
   function generateGlobalName(rng, preferredCode = null) {
-    const c = (preferredCode && COUNTRY_MAP[preferredCode]) ? COUNTRY_MAP[preferredCode] : pick(rng, COUNTRIES);
+    const c = (preferredCode && COUNTRY_MAP[preferredCode]) ? COUNTRY_MAP[preferredCode] : pickWeightedCountry(rng, COUNTRIES);
     const fn = pick(rng, c.first);
     const ln = pick(rng, c.last);
     let name;
@@ -617,6 +695,135 @@
       fighter.mental = mVal;
       fighter.extStats.MENTAL = mVal;
     }
+    ensureFighterAppearanceV112(fighter);
+    return fighter;
+  }
+
+  // v112: 시드 기반 체형(physique) & 외형(appearance) 메타데이터 (비파괴 보충)
+  const V112_FACE_SHAPES = ["OVAL", "SQUARE", "DIAMOND", "ROUND", "HEART", "OBLONG", "TRIANGLE", "CHISELED"];
+  const V112_EYE_STYLES = ["SHARP", "ALMOND", "DEEP_SET", "ROUND", "NARROW", "FIERCE", "CALM", "WIDE"];
+  const V112_BROW_STYLES = ["THICK", "STRAIGHT", "ARCHED", "FURROWED", "SLANTED", "SCARRED"];
+  const V112_NOSE_STYLES = ["STRAIGHT", "BROAD", "CROOKED", "BUTTON", "ROMAN"];
+  const V112_HAIR_STYLES = [
+    "BUZZ", "BALD", "CREW", "FADE_LOW", "FADE_HIGH", "UNDERCUT", "SLICK_BACK", "POMPADOUR",
+    "QUIFF", "CURLY_SHORT", "AFRO", "CORNROWS", "DREADS", "BRAIDS", "MOHAWK", "MULLET",
+    "TOP_KNOT", "MAN_BUN", "SHAGGY", "SIDE_PART", "SPIKY", "CAESAR", "TAPER", "LONG_FLOW",
+    "PONYTAIL", "BOX_CUT"
+  ];
+  const V112_BEARD_STYLES = [
+    "NONE", "STUBBLE", "FULL_TRIM", "FULL_BUSHY", "DAGESTAN_CHINSTRAP", "GOATEE",
+    "VAN_DYKE", "MUSTACHE", "HANDLEBAR", "SIDEBURNS", "SOUL_PATCH", "BEARD_NO_MUSTACHE"
+  ];
+  const V112_SCAR_TYPES = ["NONE", "BROW_CUT", "CHEEK_LINE", "NOSE_BRIDGE", "JAW_MARK"];
+  const V112_TATTOO_TYPES = ["NONE", "TRIBAL_ARM", "SLEEVE", "CHEST_CREST", "RIB_SCRIPT", "BACK_PIECE"];
+  const V112_ACCESSORIES = ["NONE", "NOSE_BAND", "HEADBAND", "ANKLE_WRAP", "MOUTHGUARD_FLASH"];
+  const V112_SHORTS_STYLES = [
+    "UFC_BLACK", "COUNTRY_FLAG", "CHAMP_GOLD", "FIRE_RED", "ICE_BLUE", "VENOM_GREEN", "CAMO_DESERT", "RETRO_STRIPE"
+  ];
+  const V112_FRAME_WIDTHS = ["SLIM", "LEAN", "ATHLETIC", "BROAD", "TANK", "BARREL"];
+
+  function ensureFighterAppearanceV112(fighter) {
+    if (!fighter) return fighter;
+    const seedStr = `${fighter.id || ""}|${fighter.name || ""}|${fighter.countryCode || ""}|${fighter.archetypeCode || ""}|v112`;
+    const seedNum = (typeof hashFighterSeedV102 === "function") ? hashFighterSeedV102(seedStr) : 1122026;
+    const rng = createRng(seedNum);
+
+    const wc = WEIGHT_BASE[fighter.weightClass] ? fighter.weightClass : "LIGHT";
+    const baseBody = WEIGHT_BASE[wc];
+    const body = fighter.body && typeof fighter.body === "object" ? fighter.body : {};
+    const arch = String(fighter.archetypeCode || "");
+    const cMeta = COUNTRY_MAP[fighter.countryCode] || null;
+
+    // Archetype-linked frame & proportion defaults
+    let framePool = ["LEAN", "ATHLETIC", "BROAD"];
+    let torsoRange = [0.95, 1.06], legRange = [0.95, 1.06], armRange = [0.95, 1.06];
+    let limbRange = [0.92, 1.08], neckRange = [0.94, 1.08];
+    if (/TOWER|LANKY|SNIPER/.test(arch)) {
+      framePool = ["SLIM", "LEAN"];
+      torsoRange = [0.88, 1.00]; legRange = [1.04, 1.16]; armRange = [1.05, 1.16];
+      limbRange = [0.82, 0.96]; neckRange = [0.85, 0.98];
+    } else if (/TANK|BARREL|BOMBER|EXPLOSIVE/.test(arch)) {
+      framePool = ["BROAD", "TANK", "BARREL"];
+      torsoRange = [1.04, 1.16]; legRange = [0.86, 0.98]; armRange = [0.92, 1.06];
+      limbRange = [1.08, 1.24]; neckRange = [1.10, 1.25];
+    } else if (/PRIMAL|CARDIO|BLUE_COLLAR/.test(arch)) {
+      framePool = ["ATHLETIC", "BROAD", "TANK"];
+      torsoRange = [1.00, 1.12]; legRange = [0.92, 1.04]; armRange = [0.96, 1.08];
+      limbRange = [1.00, 1.18]; neckRange = [1.04, 1.20];
+    } else if (/FLASH|NEO|COMPACT_KICKER/.test(arch)) {
+      framePool = ["SLIM", "LEAN", "ATHLETIC"];
+      torsoRange = [0.90, 1.02]; legRange = [0.98, 1.12]; armRange = [0.92, 1.04];
+      limbRange = [0.86, 1.02]; neckRange = [0.90, 1.04];
+    }
+
+    const randF = (a, b) => Math.round((a + rng() * (b - a)) * 100) / 100;
+    const heightCm = Number.isFinite(Number(body.height)) ? Number(body.height) : baseBody.height;
+    const legReachCm = Number.isFinite(Number(body.legReach)) ? Number(body.legReach) : baseBody.legReach;
+    const armReachCm = Number.isFinite(Number(body.armReach)) ? Number(body.armReach) : baseBody.armReach;
+
+    const genPhys = {
+      heightCm,
+      torsoRatio: clamp(randF(torsoRange[0], torsoRange[1]), 0.86, 1.16),
+      legReachCm,
+      legRatio: clamp(randF(legRange[0], legRange[1]), 0.86, 1.16),
+      armReachCm,
+      armRatio: clamp(randF(armRange[0], armRange[1]), 0.86, 1.16),
+      frameWidth: pick(rng, framePool),
+      limbThickness: clamp(randF(limbRange[0], limbRange[1]), 0.82, 1.24),
+      neckThickness: clamp(randF(neckRange[0], neckRange[1]), 0.85, 1.25)
+    };
+
+    if (!fighter.physique || typeof fighter.physique !== "object") {
+      fighter.physique = genPhys;
+    } else {
+      for (const k of Object.keys(genPhys)) {
+        if (fighter.physique[k] === undefined || fighter.physique[k] === null) {
+          fighter.physique[k] = genPhys[k];
+        }
+      }
+      if (!V112_FRAME_WIDTHS.includes(fighter.physique.frameWidth)) {
+        fighter.physique.frameWidth = genPhys.frameWidth;
+      }
+    }
+
+    // Skin index weighted by country realism
+    let skinIdx = Math.floor(rng() * 8);
+    if (cMeta && Array.isArray(cMeta.skinWeights) && cMeta.skinWeights.length === 8) {
+      let r = rng();
+      let sum = 0;
+      for (let i = 0; i < 8; i++) {
+        sum += cMeta.skinWeights[i];
+        if (r <= sum) { skinIdx = i; break; }
+      }
+    }
+    const isGrappler = /WRESTL|GRAPPL|CARDIO|APE|BLUE_COLLAR/.test(arch) || (fighter.countryCode === "RU" || fighter.countryCode === "GE");
+    const isDagestanLike = fighter.countryCode === "RU" || fighter.countryCode === "GE" || fighter.countryCode === "KZ";
+
+    const genApp = {
+      skinIdx,
+      faceShape: pick(rng, V112_FACE_SHAPES),
+      eyeStyle: pick(rng, V112_EYE_STYLES),
+      browStyle: pick(rng, V112_BROW_STYLES),
+      noseStyle: pick(rng, V112_NOSE_STYLES),
+      hairStyle: pick(rng, V112_HAIR_STYLES),
+      hairColorIdx: Math.floor(rng() * 10),
+      beardStyle: (isDagestanLike && rng() < 0.45) ? "DAGESTAN_CHINSTRAP" : pick(rng, V112_BEARD_STYLES),
+      cauliflowerEar: rng() < (isGrappler ? 0.58 : 0.22),
+      scarType: rng() < 0.42 ? pick(rng, V112_SCAR_TYPES.slice(1)) : "NONE",
+      tattooType: rng() < 0.55 ? pick(rng, V112_TATTOO_TYPES.slice(1)) : "NONE",
+      accessory: rng() < 0.28 ? pick(rng, V112_ACCESSORIES.slice(1)) : "NONE",
+      shortsStyle: fighter.grade === "TITLE" || fighter.grade === "BLACK" ? (rng() < 0.5 ? "CHAMP_GOLD" : pick(rng, V112_SHORTS_STYLES)) : pick(rng, V112_SHORTS_STYLES)
+    };
+
+    if (!fighter.appearance || typeof fighter.appearance !== "object") {
+      fighter.appearance = genApp;
+    } else {
+      for (const k of Object.keys(genApp)) {
+        if (fighter.appearance[k] === undefined || fighter.appearance[k] === null) {
+          fighter.appearance[k] = genApp[k];
+        }
+      }
+    }
     return fighter;
   }
 
@@ -760,8 +967,15 @@
     const wc = WEIGHT_BASE[weightClass] ? weightClass : "LIGHT";
     const grade = GRADES[gradeCode] || GRADES.STREET;
     const baseBody = WEIGHT_BASE[wc];
-    const archetype = pick(rng, ARCHETYPES);
     const identity = generateGlobalName(rng, countryCode);
+    const cMeta = COUNTRY_MAP[identity.countryCode] || null;
+    let archetype;
+    if (cMeta && cMeta.dna && Array.isArray(cMeta.dna.archBoost) && rng() < 0.28) {
+      const boosted = ARCHETYPES.filter(a => cMeta.dna.archBoost.includes(a.code));
+      archetype = boosted.length > 0 ? pick(rng, boosted) : pick(rng, ARCHETYPES);
+    } else {
+      archetype = pick(rng, ARCHETYPES);
+    }
 
     const height = baseBody.height + randInt(rng, archetype.h[0], archetype.h[1]);
     const armReach = baseBody.armReach + randInt(rng, archetype.arm[0], archetype.arm[1]);
@@ -772,7 +986,8 @@
     for (const k of STAT_KEYS) {
       const baseVal = randInt(rng, grade.statRange[0], grade.statRange[1]);
       const bias = (archetype.statBias && archetype.statBias[k]) || 0;
-      stats[k] = clamp(baseVal + bias, 25, 85);
+      const countryBias = (cMeta && cMeta.dna && cMeta.dna.statBias && cMeta.dna.statBias[k]) || 0;
+      stats[k] = clamp(baseVal + bias + countryBias, 25, 85);
     }
 
     let pa = grade.basePA;
@@ -1182,9 +1397,9 @@
     let lastCountryCode = null;
     for (let i = 0; i < spawnCount; i++) {
       const { gradeCode, pityTriggered } = rollGradeWithPity(account, rng);
-      const eligible = COUNTRIES.filter((c) => c.code !== lastCountryCode && (countryCounts[c.code] || 0) < 2);
-      const pool = eligible.length > 0 ? eligible : COUNTRIES;
-      const chosenCountry = pool[Math.floor(rng() * pool.length)];
+      const eligible = COUNTRIES.filter((c) => c.code !== lastCountryCode && (countryCounts[c.code] || 0) < 3);
+      const pool = eligible.length > 0 ? eligible : COUNTRIES.filter((c) => c.code !== lastCountryCode);
+      const chosenCountry = pickWeightedCountry(rng, pool.length > 0 ? pool : COUNTRIES);
       const fighter = generateFighter({ weightClass, gradeCode, pityTriggered, movesDb, rng, countryCode: chosenCountry ? chosenCountry.code : undefined });
       if (fighter && fighter.countryCode) {
         countryCounts[fighter.countryCode] = (countryCounts[fighter.countryCode] || 0) + 1;
@@ -1459,7 +1674,7 @@
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
     PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
     EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
-    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields,
+    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields, ensureFighterAppearanceV112, pickWeightedCountry,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,

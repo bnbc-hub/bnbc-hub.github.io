@@ -1503,3 +1503,69 @@
   gap: 7px;
   vertical-align: middle;
 }
+
+/* === v112 === */
+.mma-v112-hud-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-top: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  font-size: 0.75rem;
+}
+.mma-v112-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mma-v112-badge.move { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+.mma-v112-badge.cat { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+.mma-v112-badge.def { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+.mma-v112-counter {
+  margin-left: auto;
+  color: #e2e8f0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mma-v112-country-details {
+  margin-top: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.35);
+}
+.mma-v112-country-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+.mma-v112-country-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.mma-v112-ct-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.7);
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+.mma-v112-ct-item strong { color: #fbbf24; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .mma-v112-hud-strip { font-size: 0.7rem; gap: 4px; padding: 5px 7px; }
+  .mma-v112-counter { margin-left: 0; width: 100%; }
+  .mma-v112-country-table { grid-template-columns: repeat(2, 1fr); }
+}

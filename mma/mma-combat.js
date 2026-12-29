@@ -874,24 +874,53 @@
     };
   }
 
+  // ============================================================================
+  // v112: 5배 공방 엔진 (라운드당 48~72비트, 7대 멀티비트 시스템, 9종 능동 방어)
+  // ============================================================================
+  const V112_DEFENSE_TYPES = [
+    "HIGH_GUARD", "BODY_GUARD", "PARRY", "SLIP", "WEAVE",
+    "PULL_BACK", "BACKSTEP", "SHIN_CHECK", "KICK_CATCH"
+  ];
+
+  const V112_SUB_NAMES = [
+    { id: "SUB_RNC", name: "리어네이키드 초크", type: "CHOKE", pos: ["BACK_CONTROL", "TURTLE"] },
+    { id: "SUB_ARMBAR", name: "암바", type: "ARM_LOCK", pos: ["MOUNT", "FULL_GUARD", "SIDE_CONTROL"] },
+    { id: "SUB_TRIANGLE", name: "트라이앵글 초크", type: "CHOKE", pos: ["FULL_GUARD", "HALF_GUARD"] },
+    { id: "SUB_DARCE", name: "다스 초크", type: "CHOKE", pos: ["TURTLE", "SIDE_CONTROL", "HALF_GUARD"] },
+    { id: "SUB_GUILLOTINE", name: "길로틴 초크", type: "CHOKE", pos: ["FULL_GUARD", "TURTLE"] },
+    { id: "SUB_KIMURA", name: "키무라 락", type: "ARM_LOCK", pos: ["SIDE_CONTROL", "HALF_GUARD"] },
+    { id: "SUB_HEELHOOK", name: "힐훅", type: "LEG_LOCK", pos: ["LEG_ENTANGLEMENT"] },
+    { id: "SUB_ARM_TRIANGLE", name: "암 트라이앵글 초크", type: "CHOKE", pos: ["MOUNT", "SIDE_CONTROL", "HALF_GUARD"] }
+  ];
+
+  function formatSecV112(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function pickMoveByCategoryV112(rng, actor, pocket, categories, state) {
+    const pool = actor.moves.filter(m => {
+      if (!m) return false;
+      const inState = state === "GROUND"
+        ? (m.state === "GROUND" || m.category === "GNP" || m.category === "SUB" || m.category === "PASS" || m.category === "ESCAPE")
+        : (m.state !== "GROUND");
+      if (!inState) return false;
+      if (categories && categories.length > 0 && !categories.includes(m.category)) return false;
+      if (pocket && Array.isArray(m.pockets) && m.pockets.length > 0 && !m.pockets.includes(pocket)) return false;
+      return true;
+    });
+    if (pool.length > 0) return pick(rng, pool);
+    // Fallback ignoring pocket
+    const pool2 = actor.moves.filter(m => m && (!categories || categories.includes(m.category)));
+    if (pool2.length > 0) return pick(rng, pool2);
+    return actor.moves.length > 0 ? pick(rng, actor.moves) : { id: "M_JAB", name: "잽", category: "STRIKE", target: "HEAD", limb: "ARM", power: 1.0, acc: 0.72, sigEligible: false };
+  }
+
   function simulateMatchV2(rawA, rawB, options = {}) {
     const weightClass = WEIGHT_RULES[options.weightClass] ? options.weightClass : (rawA.weightClass || "LIGHT");
     const wcRule = WEIGHT_RULES[weightClass];
     const totalRounds = options.totalRounds || 3;
     const roundSec = Math.max(60, Number(options.roundSec) || 300);
-    const __archPaceV102 = (raw) => {
-      const ac = String((raw && raw.archetypeCode) || "");
-      const st = (raw && raw.stats) || {};
-      let p = 0;
-      if (/VOLUME_STRIKER|CARDIO_MACHINE|WILD_CHAOS/.test(ac)) p += 2;
-      else if (/BARREL_BRAWLER|COMPACT_BOMBER|EXPLOSIVE_FREAK|HEX_ATHLETE/.test(ac)) p += 1;
-      else if (/PRIMAL_GRAPPLER/.test(ac)) p += 0.5;
-      if ((Number(st.CRD) || 65) >= 78) p += 1;
-      if ((Number(st.SPD) || 65) >= 78) p += 0.5;
-      return p;
-    };
-    const __autoTurnsV102 = Math.max(8, Math.min(14, Math.round(8 + (__archPaceV102(rawA) + __archPaceV102(rawB)) * 0.75 + (((options.seed ? ((Number(options.seed) * 1664525 + 1013904223) >>> 0) / 4294967296 : Math.random())) * 2 - 0.5))));
-    const turnsPerRound = options.turnsPerRound || __autoTurnsV102;
     const isRivalMatch = Boolean(options.isRivalMatch);
     const isTitleMatch = totalRounds === 5;
     const movesDb = Array.isArray(options.movesDb) ? options.movesDb : (root.MMA_MOVES_150 || []);
@@ -906,10 +935,88 @@
     const A = createRuntimeFighter(rawA, "A", movesMap, movesDb, isBigMatch);
     const B = createRuntimeFighter(rawB, "B", movesMap, movesDb, isBigMatch);
 
+    // Link v112 physique if present (non-destructive)
+    const physA = (rawA && rawA.physique && typeof rawA.physique === "object") ? rawA.physique : null;
+    const physB = (rawB && rawB.physique && typeof rawB.physique === "object") ? rawB.physique : null;
+    if (physA && Number.isFinite(Number(physA.armReachCm))) A.body.armReach = Number(physA.armReachCm);
+    if (physA && Number.isFinite(Number(physA.legReachCm))) A.body.legReach = Number(physA.legReachCm);
+    if (physB && Number.isFinite(Number(physB.armReachCm))) B.body.armReach = Number(physB.armReachCm);
+    if (physB && Number.isFinite(Number(physB.legReachCm))) B.body.legReach = Number(physB.legReachCm);
+
+    // Dynamic HP pool scaled by weight class & CHN
+    const maxHpA = wcRule.damageToKoThreshold + (A.stats.CHN - 50) * 0.45 + (A.traits.has("T_C01") ? 12 : 0) - (A.glassJaw ? 14 : 0);
+    const maxHpB = wcRule.damageToKoThreshold + (B.stats.CHN - 50) * 0.45 + (B.traits.has("T_C01") ? 12 : 0) - (B.glassJaw ? 14 : 0);
+    A.hp = 100; B.hp = 100;
+    A.maxHp = Math.max(70, maxHpA);
+    B.maxHp = Math.max(70, maxHpB);
+    A.calfHits = 0; B.calfHits = 0;
+    A.bodyHits = 0; B.bodyHits = 0;
+    A.headHits = 0; B.headHits = 0;
+    A.bleedLevel = 0; B.bleedLevel = 0;
+
+    // Frame width subtle modifier (physique linkage)
+    const framePowMod = (p) => {
+      if (!p) return 1.0;
+      if (p.frameWidth === "TANK" || p.frameWidth === "BARREL") return 1.03;
+      if (p.frameWidth === "SLIM") return 0.98;
+      return 1.0;
+    };
+    const powModA = framePowMod(physA);
+    const powModB = framePowMod(physB);
+
     const logs = [];
+    const events = [];
     const rounds = [];
+    const roundStaminaEnd = [];
+    let seq = 0;
+    let brawlTriggered = false;
     let scoreA = 0, scoreB = 0;
-    let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = `${Math.floor(roundSec / 60)}:${String(roundSec % 60).padStart(2, "0")}`, finishMove = null, finishSubType = null;
+    let winner = "DRAW", method = "DEC", finishRound = totalRounds, finishTime = formatSecV112(roundSec), finishMove = null, finishSubType = null;
+
+    // Calibrated per-round base stamina drain so 3R ends ~ R1 75% / R2 51% / R3 28%
+    const getStamDrainPerBeat = (f, round, baseCost) => {
+      const crdFactor = clamp(1.16 - (f.stats.CRD - 40) * 0.0055, 0.78, 1.24);
+      const paceMod = TACTIC_PACE[f.tactic.paceKey] ? TACTIC_PACE[f.tactic.paceKey].stamCostMod : 1.0;
+      const flawMod = f.traits.has("T_F04") ? 1.15 : 1.0;
+      const wcStam = weightClass === "HEAVY" ? 1.12 : 0.96;
+      const roundScale = totalRounds >= 5 ? 0.72 : 1.32;
+      return baseCost * crdFactor * paceMod * flawMod * wcStam * roundScale;
+    };
+
+    const pushEvent = (payload) => {
+      seq += 1;
+      const ev = {
+        seq,
+        round: payload.round,
+        timeSec: Math.round(payload.timeSec * 10) / 10,
+        timeStr: formatSecV112(payload.timeSec),
+        phase: payload.phase,
+        state: payload.state,
+        pocket: payload.pocket,
+        groundPos: payload.groundPos || null,
+        actor: payload.actor,
+        defender: payload.defender,
+        moveId: payload.moveId || null,
+        moveName: payload.moveName || "",
+        outcome: payload.outcome,
+        defenseType: payload.defenseType || null,
+        comboStep: payload.comboStep || 0,
+        damage: Math.round((payload.damage || 0) * 10) / 10,
+        targetPart: payload.targetPart || null,
+        hpA: Math.round(clamp(A.hp, 0, 100) * 10) / 10,
+        hpB: Math.round(clamp(B.hp, 0, 100) * 10) / 10,
+        stamA: Math.round(clamp(A.stamina, 0, 100) * 10) / 10,
+        stamB: Math.round(clamp(B.stamina, 0, 100) * 10) / 10,
+        bleedA: A.bleeding,
+        bleedB: B.bleeding,
+        sigTriggered: Boolean(payload.sigTriggered),
+        slowMo: Boolean(payload.slowMo),
+        text: payload.text || ""
+      };
+      events.push(ev);
+      if (ev.text) logs.push(`[${ev.round}R ${ev.timeStr}] ${ev.text}`);
+      return ev;
+    };
 
     logs.push(`=== [${wcRule.label} ${totalRounds}R] ${A.name} (${A.archetypeCode} / ${POCKET_LABEL[A.specialtyPocket]}) vs ${B.name} (${B.archetypeCode} / ${POCKET_LABEL[B.specialtyPocket]}) ===`);
     logs.push(`신체: ${A.name}[팔 ${A.body.armReach}cm·다리 ${A.body.legReach}cm·${A.body.stance}] vs ${B.name}[팔 ${B.body.armReach}cm·다리 ${B.body.legReach}cm·${B.body.stance}]`);
@@ -917,84 +1024,667 @@
     if (B.blackPerk) logs.push(`★ ${B.name} 블랙 특전 발동: ${B.blackPerk}`);
     if (isRivalMatch) logs.push("라이벌 매치 성사! 출전·승리 수당 1.5배가 적용됩니다.");
 
-    const combat = { state: "STANDING", pocket: "P3_MID_SHORT", ground: null };
+    const combat = { state: "STANDING", pocket: "P3_MID_SHORT", ground: null, cagePress: 0 };
+
+    const applyDamage = (target, part, rawDmg, isHeadKOEligible) => {
+      const dmg = Math.max(0, rawDmg);
+      target.damage[part] = (target.damage[part] || 0) + dmg;
+      const hpLoss = (dmg / target.maxHp) * 100;
+      target.hp = clamp(target.hp - hpLoss, 0, 100);
+      if (part === "HEAD") target.headHits += 1;
+      if (part === "BODY") target.bodyHits += 1;
+      if (part === "CALF") target.calfHits += 1;
+      return hpLoss;
+    };
 
     for (let r = 1; r <= totalRounds; r++) {
       combat.state = "STANDING";
       combat.pocket = "P3_MID_SHORT";
       combat.ground = null;
+      combat.cagePress = 0;
 
       if (r >= 3) {
-        if (A.traits.has("T_C03")) A.stamina = clamp(A.stamina + 10, 0, 100);
-        if (B.traits.has("T_C03")) B.stamina = clamp(B.stamina + 10, 0, 100);
+        if (A.traits.has("T_C03")) A.stamina = clamp(A.stamina + 8, 0, 100);
+        if (B.traits.has("T_C03")) B.stamina = clamp(B.stamina + 8, 0, 100);
       }
 
+      // Target beats per round: 52 ~ 66 (comfortably inside 48~72)
+      const targetBeats = randInt(rng, 52, 64);
+      const isFinalRound = r === totalRounds;
+      const triggerLast10Brawl = isFinalRound && rng() < 0.18;
+      if (triggerLast10Brawl) brawlTriggered = true;
+      const regularEndTime = triggerLast10Brawl ? roundSec - 12 : roundSec - 2;
+      const regularBeats = triggerLast10Brawl ? targetBeats - 4 : targetBeats;
+
       let rPtsA = 0, rPtsB = 0;
+      let roundBeats = 0;
+      let roundFinished = false;
+      let currentTime = 2;
+
       logs.push(`\n--- ${r}라운드 시작 (${A.name} 체력 ${Math.round(A.stamina)}% vs ${B.name} 체력 ${Math.round(B.stamina)}%) ---`);
 
-      let roundFinished = false;
-      for (let t = 1; t <= turnsPerRound; t++) {
-        const turnTime = formatTurnTime(t, turnsPerRound, rng, roundSec);
+      // Round tempo parameters
+      const feintBaseProb = r === 1 ? 0.24 : (r === 2 ? 0.18 : 0.13);
+      const urgencyMod = r === 1 ? 0.90 : (r === 2 ? 1.02 : 1.12);
+      const maxComboCap = r === 1 ? 2 : (r === 2 ? 3 : 4);
 
-        if (combat.state === "STANDING") {
-          const pRes = resolvePocketControl(rng, A, B, combat, r, logs);
-          if (pRes.counterPointsTo === "A") rPtsA += pRes.counterDmg;
-          if (pRes.counterPointsTo === "B") rPtsB += pRes.counterDmg;
-        }
+      while (roundBeats < regularBeats && !roundFinished) {
+        const timeStep = Math.max(2.2, (regularEndTime - currentTime) / Math.max(1, regularBeats - roundBeats));
+        currentTime = Math.min(regularEndTime, currentTime + timeStep * (0.75 + rng() * 0.5));
 
-        let initA = getEffectiveStat(A, "SPD", r) + (A.blackPerk === "APEX_FOOTWORK" ? 10 : 0) - (A.stunTurns > 0 ? 18 : 0);
-        let initB = getEffectiveStat(B, "SPD", r) + (B.blackPerk === "APEX_FOOTWORK" ? 10 : 0) - (B.stunTurns > 0 ? 18 : 0);
+        // Initiative
+        let initA = getEffectiveStat(A, "SPD", r) + (A.blackPerk === "APEX_FOOTWORK" ? 10 : 0) - (A.stunTurns > 0 ? 14 : 0) - A.calfHits * 1.6;
+        let initB = getEffectiveStat(B, "SPD", r) + (B.blackPerk === "APEX_FOOTWORK" ? 10 : 0) - (B.stunTurns > 0 ? 14 : 0) - B.calfHits * 1.6;
         if (combat.state === "GROUND" && combat.ground) {
-          if (combat.ground.topSide === "A") initA += 14;
-          else initB += 14;
+          if (combat.ground.topSide === "A") initA += 18;
+          else initB += 18;
         }
         const actor = rng() < (initA / Math.max(1, initA + initB)) ? A : B;
-        const target = actor === A ? B : A;
-
-        const move = selectMoveForTurn(rng, actor, target, combat, r);
-        const turnOut = executeMove(rng, actor, target, move, combat, r, turnTime, wcRule, logs);
+        const defender = actor === A ? B : A;
+        const isActorA = actor === A;
 
         if (A.stunTurns > 0) A.stunTurns -= 1;
         if (B.stunTurns > 0) B.stunTurns -= 1;
 
-        if (turnOut.finished) {
-          roundFinished = true;
-          winner = turnOut.winner;
-          method = turnOut.method;
-          finishRound = r;
-          finishTime = turnOut.finishTime;
-          finishMove = turnOut.finishMove;
-          finishSubType = turnOut.finishSubType || null;
-          rounds.push({ round: r, finished: true, winner, method, finishTime, finishMove });
-          break;
+        // ============================================================
+        // SYSTEM 6 & 7: GROUND (7 positions, scrambles, 3-stage SUB)
+        // ============================================================
+        if (combat.state === "GROUND" && combat.ground) {
+          const isTop = combat.ground.topSide === actor.side;
+          const pos = combat.ground.pos;
+          const topF = combat.ground.topSide === "A" ? A : B;
+          const botF = topF === A ? B : A;
+          topF.statsLog.ctrlSec += Math.round(timeStep);
+          topF.stamina = clamp(topF.stamina - getStamDrainPerBeat(topF, r, 0.42), 5, 100);
+          botF.stamina = clamp(botF.stamina - getStamDrainPerBeat(botF, r, 0.50), 5, 100);
+
+          if (isTop) {
+            const subReadyPos = (pos === "BACK_CONTROL" || pos === "MOUNT" || pos === "SIDE_CONTROL" || pos === "TURTLE" || pos === "LEG_ENTANGLEMENT" || pos === "FULL_GUARD");
+            const roll = rng();
+
+            // 3-Stage Submission Attempt
+            if (subReadyPos && roll < (0.07 + (pos === "BACK_CONTROL" || pos === "MOUNT" ? 0.05 : 0) + (actor.stats.BJJ - 45) * 0.0020) * urgencyMod) {
+              const candSubs = V112_SUB_NAMES.filter(s => s.pos.includes(pos));
+              const subMeta = candSubs.length > 0 ? pick(rng, candSubs) : V112_SUB_NAMES[0];
+              actor.statsLog.subAttempts += 1;
+              actor.nextTurnBonusSub = 0;
+
+              // Stage 1: SUB_SETUP
+              roundBeats += 1;
+              const setupOk = rng() < clamp(0.62 + (actor.stats.BJJ - defender.stats.BJJ) * 0.008 + (100 - defender.stamina) * 0.0025 + actor.nextTurnBonusTd, 0.30, 0.88);
+              pushEvent({
+                round: r, timeSec: currentTime, phase: "SUB_SETUP", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                actor: actor.side, defender: defender.side, moveId: subMeta.id, moveName: subMeta.name,
+                outcome: setupOk ? "LOCK_SETUP" : "STUFFED", defenseType: setupOk ? null : "PARRY",
+                damage: setupOk ? 1.5 : 0, targetPart: subMeta.type === "LEG_LOCK" ? "KNEE" : "NECK",
+                text: setupOk
+                  ? `${actor.name}, ${POSITION_LABEL[pos]}에서 ${subMeta.name} 셋업을 잡습니다!`
+                  : `${actor.name}의 ${subMeta.name} 시도를 ${defender.name}가 손목 컨트롤로 차단합니다.`
+              });
+
+              if (setupOk && roundBeats < regularBeats) {
+                // Stage 2: SUB_FIGHT
+                roundBeats += 1;
+                currentTime = Math.min(regularEndTime, currentTime + 2.4);
+                const subOff = (actor.extStats.SUB_OFF || actor.stats.BJJ) + (actor.traits.has("T_C07") && defender.hp < 70 ? 12 : 0);
+                const subDef = (defender.extStats.SUB_DEF || defender.stats.BJJ) - (defender.traits.has("T_F09") ? 8 : 0);
+                const finishChance = clamp(0.05 + (subOff - subDef) * 0.005 + (100 - defender.stamina) * 0.0012 + (pos === "BACK_CONTROL" ? 0.06 : pos === "MOUNT" ? 0.04 : 0), 0.03, 0.28) * wcRule.subScale;
+                const fightDeep = rng() < 0.72;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "SUB_FIGHT", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                  actor: actor.side, defender: defender.side, moveId: subMeta.id, moveName: subMeta.name,
+                  outcome: fightDeep ? "DEEP_LOCK" : "SCRAMBLE_DEF",
+                  damage: fightDeep ? 3.5 : 1.0, targetPart: subMeta.type === "LEG_LOCK" ? "KNEE" : "NECK", slowMo: fightDeep,
+                  text: fightDeep
+                    ? `${actor.name}, ${subMeta.name} 각도를 깊게 파고듭니다! ${defender.name} 위험합니다!`
+                    : `${defender.name}가 침착하게 턱을 당기고 각도를 비틀어 압박을 늦춥니다.`
+                });
+                if (fightDeep) {
+                  if (isActorA) rPtsA += 9; else rPtsB += 9;
+                }
+
+                // Stage 3: FINISH or SUB_ESCAPE
+                if (fightDeep && roundBeats < regularBeats) {
+                  roundBeats += 1;
+                  currentTime = Math.min(regularEndTime, currentTime + 2.2);
+                  if (rng() < finishChance) {
+                    applyDamage(defender, "NECK", 18, false);
+                    roundFinished = true;
+                    winner = actor.side;
+                    method = "SUB";
+                    finishRound = r;
+                    finishTime = formatSecV112(currentTime);
+                    finishMove = subMeta.name;
+                    finishSubType = subMeta.type;
+                    pushEvent({
+                      round: r, timeSec: currentTime, phase: "FINISH", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                      actor: actor.side, defender: defender.side, moveId: subMeta.id, moveName: subMeta.name,
+                      outcome: "SUB_FINISH", damage: 18, targetPart: subMeta.type === "LEG_LOCK" ? "KNEE" : "NECK", slowMo: true,
+                      text: `탭아웃! ${actor.name}가 ${subMeta.name}(으)로 ${defender.name}를 피니시합니다!`
+                    });
+                    rounds.push({ round: r, finished: true, winner, method, finishTime, finishMove, beats: roundBeats });
+                    break;
+                  } else {
+                    defender.statsLog.subDefended += 1;
+                    combat.ground.pos = pos === "BACK_CONTROL" ? "HALF_GUARD" : "FULL_GUARD";
+                    pushEvent({
+                      round: r, timeSec: currentTime, phase: "SUB_ESCAPE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: combat.ground.pos,
+                      actor: defender.side, defender: actor.side, moveId: subMeta.id, moveName: subMeta.name,
+                      outcome: "SUB_ESCAPE", damage: 0,
+                      text: `극적인 탈출! ${defender.name}가 ${subMeta.name}에서 벗어나며 포지션을 회복합니다!`
+                    });
+                  }
+                }
+              }
+              continue;
+            }
+
+            // Guard pass / position advance
+            if (roll < 0.56) {
+              const passMap = {
+                FULL_GUARD: "HALF_GUARD",
+                HALF_GUARD: rng() < 0.55 ? "SIDE_CONTROL" : "MOUNT",
+                SIDE_CONTROL: rng() < 0.55 ? "MOUNT" : "BACK_CONTROL",
+                TURTLE: "BACK_CONTROL",
+                LEG_ENTANGLEMENT: "FULL_GUARD"
+              };
+              const nextPos = passMap[pos];
+              roundBeats += 1;
+              if (nextPos && rng() < clamp(0.42 + (actor.stats.WR + actor.stats.BJJ - defender.stats.WR - defender.stats.BJJ) * 0.005, 0.22, 0.72)) {
+                combat.ground.pos = nextPos;
+                if (isActorA) rPtsA += 4.5; else rPtsB += 4.5;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "GROUND_PASS", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: nextPos,
+                  actor: actor.side, defender: defender.side, moveId: "G_PASS", moveName: "가드 패스",
+                  outcome: "PASS", damage: 0,
+                  text: `${actor.name}, 압박으로 ${POSITION_LABEL[pos]} → ${POSITION_LABEL[nextPos]} 포지션 점령!`
+                });
+              } else {
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "GROUND_SCRAMBLE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                  actor: actor.side, defender: defender.side, moveId: "G_HOLD", moveName: "탑 컨트롤",
+                  outcome: "HOLD", damage: 0,
+                  text: `${actor.name}가 탑에서 체중을 실어 눌러놓지만 ${defender.name}가 프레임을 세워 버팁니다.`
+                });
+              }
+              continue;
+            }
+
+            // Ground and Pound (GnP)
+            const gnpDmg = (2.1 + (actor.stats.POW - 40) * 0.05) * (pos === "MOUNT" || pos === "BACK_CONTROL" ? 1.38 : 1.0) * (defender.traits.has("T_C12") ? 0.75 : 1.0);
+            roundBeats += 1;
+            const gnpLanded = rng() < 0.68;
+            if (gnpLanded) {
+              applyDamage(defender, "HEAD", gnpDmg, true);
+              actor.statsLog.strikesLanded += 1;
+              actor.statsLog.head += 1;
+              if (isActorA) rPtsA += gnpDmg * 1.1; else rPtsB += gnpDmg * 1.1;
+              if (!defender.bleeding && rng() < 0.06) defender.bleeding = true;
+            }
+            actor.statsLog.strikesAttempted += 1;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "GNP", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+              actor: actor.side, defender: defender.side, moveId: "G_GNP", moveName: "파운딩",
+              outcome: gnpLanded ? "HIT" : "BLOCK", defenseType: gnpLanded ? null : "HIGH_GUARD",
+              damage: gnpLanded ? gnpDmg : 0, targetPart: "HEAD",
+              text: gnpLanded
+                ? `${actor.name}, ${POSITION_LABEL[pos]}에서 묵직한 파운딩 적중! (${gnpDmg.toFixed(1)} 피해)`
+                : `${defender.name}가 높은 가드로 ${actor.name}의 파운딩을 막아냅니다.`
+            });
+
+            // TKO check from heavy GnP
+            if (gnpLanded && defender.hp <= 14 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.24 * wcRule.koScale) {
+              roundFinished = true; winner = actor.side; method = "KO/TKO";
+              finishRound = r; finishTime = formatSecV112(currentTime); finishMove = "파운딩 TKO";
+              pushEvent({
+                round: r, timeSec: currentTime, phase: "FINISH", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                actor: actor.side, defender: defender.side, moveId: "G_GNP_TKO", moveName: "파운딩 TKO",
+                outcome: "KO_FINISH", damage: gnpDmg, targetPart: "HEAD", slowMo: true,
+                text: `심판 스톱! ${actor.name}의 연속 파운딩에 ${defender.name}가 방어 불능 상태가 됩니다! (TKO)`
+              });
+              rounds.push({ round: r, finished: true, winner, method, finishTime, finishMove, beats: roundBeats });
+              break;
+            }
+            continue;
+          } else {
+            // Bottom fighter: scramble / sweep / stand-up
+            roundBeats += 1;
+            const escChance = clamp(0.26 + (actor.stats.WR + actor.stats.SPD - defender.stats.WR) * 0.004 - (actor.traits.has("T_F09") ? 0.12 : 0) + (actor.traits.has("T_C08") ? 0.10 : 0), 0.14, 0.58);
+            if (rng() < escChance) {
+              if (rng() < 0.25) {
+                combat.ground.topSide = actor.side;
+                combat.ground.pos = "HALF_GUARD";
+                if (isActorA) rPtsA += 4; else rPtsB += 4;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "GROUND_SCRAMBLE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: "HALF_GUARD",
+                  actor: actor.side, defender: defender.side, moveId: "G_SWEEP", moveName: "스윕",
+                  outcome: "SWEEP", damage: 0,
+                  text: `역전 스윕! ${actor.name}가 스크램블 끝에 탑 포지션을 뒤집습니다!`
+                });
+              } else {
+                combat.state = "STANDING";
+                combat.ground = null;
+                combat.pocket = "P2_CLOSE";
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "STAND_UP", state: "STANDING", pocket: combat.pocket, groundPos: null,
+                  actor: actor.side, defender: defender.side, moveId: "G_GETUP", moveName: "스케이프 & 스탠드업",
+                  outcome: "ESCAPE", damage: 0,
+                  text: `${actor.name}, 케이지 월을 짚고 일어나 스탠딩으로 복귀합니다.`
+                });
+              }
+            } else {
+              pushEvent({
+                round: r, timeSec: currentTime, phase: "GROUND_SCRAMBLE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
+                actor: actor.side, defender: defender.side, moveId: "G_ESCAPE_FAIL", moveName: "언더훅 탈출 시도",
+                outcome: "STUFFED", damage: 0,
+                text: `${actor.name}가 일어서려 하지만 ${defender.name}가 힙을 낮춰 눌러둡니다.`
+              });
+            }
+            continue;
+          }
         }
 
-        rPtsA += turnOut.pointsA || 0;
-        rPtsB += turnOut.pointsB || 0;
+        // ============================================================
+        // SYSTEM 4: FOOTWORK & 4-POCKET CONTROL (incl. APEX_FOOTWORK)
+        // ============================================================
+        if (rng() < 0.22) {
+          roundBeats += 1;
+          const prevPocket = combat.pocket;
+          const prefIdx = POCKETS.indexOf(actor.specialtyPocket);
+          const curIdx = POCKETS.indexOf(combat.pocket);
+          let nextPocket = combat.pocket;
+          if (curIdx !== prefIdx && prefIdx >= 0) {
+            nextPocket = POCKETS[curIdx + (prefIdx > curIdx ? 1 : -1)];
+          } else {
+            const alt = clamp(curIdx + (rng() < 0.5 ? -1 : 1), 0, POCKETS.length - 1);
+            nextPocket = POCKETS[alt];
+          }
+          const footBonus = actor.blackPerk === "APEX_FOOTWORK" ? 0.22 : 0;
+          const wonPocket = rng() < clamp(0.52 + (actor.stats.SPD - defender.stats.SPD) * 0.006 + footBonus, 0.28, 0.85);
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, 0.22), 5, 100);
+          defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.20), 5, 100);
+
+          if (wonPocket) {
+            combat.pocket = nextPocket;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "FOOTWORK", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: "FW_SHIFT", moveName: "스텝 & 거리 조절",
+              outcome: "POCKET_WIN", damage: 0,
+              text: `${actor.name}, 풋워크로 ${POCKET_LABEL[prevPocket]} → ${POCKET_LABEL[nextPocket]} 주도권 확보.`
+            });
+          } else if (defender.blackPerk === "APEX_FOOTWORK" && rng() < 0.45) {
+            const ctrDmg = 2.6;
+            applyDamage(actor, "HEAD", ctrDmg, true);
+            defender.statsLog.strikesLanded += 1;
+            defender.statsLog.strikesAttempted += 1;
+            if (isActorA) rPtsB += 3.5; else rPtsA += 3.5;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "FOOTWORK", state: "STANDING", pocket: combat.pocket,
+              actor: defender.side, defender: actor.side, moveId: "FW_APEX_CTR", moveName: "엘리트 스텝 카운터",
+              outcome: "COUNTER", defenseType: "BACKSTEP", damage: ctrDmg, targetPart: "HEAD", slowMo: true,
+              text: `★ ${defender.name}의 엘리트 스텝 회피! 진입하는 ${actor.name}에게 반격 1타 적중!`
+            });
+          } else {
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "FOOTWORK", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: "FW_RESET", moveName: "거리 탐색",
+              outcome: "RESET", damage: 0,
+              text: `${actor.name}와 ${defender.name}, ${POCKET_LABEL[combat.pocket]} 거리에서 스텝을 주고받으며 각을 잽니다.`
+            });
+          }
+          continue;
+        }
+
+        // ============================================================
+        // SYSTEM 5: CLINCH & CAGE WALL WRESTLING (P1_ULTRA_CLOSE)
+        // ============================================================
+        if (combat.pocket === "P1_ULTRA_CLOSE" && rng() < 0.34) {
+          roundBeats += 1;
+          const cageWin = rng() < clamp(0.48 + (actor.stats.WR - defender.stats.WR) * 0.007 + (actor.traits.has("T_C06") ? 0.12 : 0), 0.25, 0.78);
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, 0.56), 5, 100);
+          defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.68), 5, 100);
+          if (cageWin) {
+            combat.cagePress += 1;
+            const cDmg = (1.6 + (actor.stats.POW - 40) * 0.04) * (actor.traits.has("T_C14") ? 1.18 : 1.0);
+            const targetPart = rng() < 0.55 ? "BODY" : "HEAD";
+            applyDamage(defender, targetPart, cDmg, targetPart === "HEAD");
+            if (isActorA) rPtsA += 3.0; else rPtsB += 3.0;
+            if (targetPart === "HEAD" && !defender.bleeding && rng() < (actor.traits.has("T_C14") ? 0.12 : 0.05)) {
+              defender.bleeding = true;
+            }
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "CLINCH_CAGE", state: "STANDING", pocket: "P1_ULTRA_CLOSE",
+              actor: actor.side, defender: defender.side, moveId: "CL_DIRTY", moveName: targetPart === "HEAD" ? "더티 복싱·엘보우" : "클린치 니킥",
+              outcome: "HIT", damage: cDmg, targetPart,
+              text: `${actor.name}, 케이지에 ${defender.name}를 몰아넣고 ${targetPart === "HEAD" ? "쇼트 엘보우" : "바디 니킥"} 적중!`
+            });
+            // Takedown blend from clinch
+            if (rng() < 0.36 && roundBeats < regularBeats) {
+              roundBeats += 1;
+              const tdOk = rng() < clamp(0.38 + (actor.stats.WR - (defender.extStats.TDD || defender.stats.WR)) * 0.008, 0.18, 0.72);
+              if (tdOk) {
+                combat.state = "GROUND";
+                combat.ground = { topSide: actor.side, pos: rng() < 0.4 ? "HALF_GUARD" : "FULL_GUARD" };
+                actor.statsLog.takedownsLanded += 1;
+                if (isActorA) rPtsA += 5; else rPtsB += 5;
+                pushEvent({
+                  round: r, timeSec: currentTime + 1.5, phase: "CLINCH_CAGE", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: combat.ground.pos,
+                  actor: actor.side, defender: defender.side, moveId: "CL_TD", moveName: "월 레슬링 테이크다운",
+                  outcome: "TD_SUCCESS", damage: 1.5, targetPart: "BODY",
+                  text: `테이크다운 성공! ${actor.name}, 케이지에서 ${defender.name}를 끌어내려 ${POSITION_LABEL[combat.ground.pos]} 확보!`
+                });
+              } else {
+                defender.statsLog.tdDefended += 1;
+                pushEvent({
+                  round: r, timeSec: currentTime + 1.2, phase: "CLINCH_CAGE", state: "STANDING", pocket: "P1_ULTRA_CLOSE",
+                  actor: actor.side, defender: defender.side, moveId: "CL_TD_DEF", moveName: "테이크다운 방어",
+                  outcome: "TD_DEFEND", defenseType: "BODY_GUARD", damage: 0,
+                  text: `${defender.name}, 위저와 언더훅으로 ${actor.name}의 테이크다운을 막아냅니다.`
+                });
+              }
+              actor.statsLog.takedownsAttempted += 1;
+            }
+          } else {
+            combat.pocket = "P2_CLOSE";
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "CLINCH_CAGE", state: "STANDING", pocket: combat.pocket,
+              actor: defender.side, defender: actor.side, moveId: "CL_BREAK", moveName: "클린치 이탈",
+              outcome: "ESCAPE", damage: 0,
+              text: `${defender.name}가 프레임을 밀어내며 클린치에서 빠져나옵니다.`
+            });
+          }
+          continue;
+        }
+
+        // ============================================================
+        // SYSTEM 1: FEINT & SETUP (acc +10% or TD +12% next beat)
+        // ============================================================
+        if (rng() < feintBaseProb) {
+          roundBeats += 1;
+          const feintType = rng() < 0.45 ? "잽 페인트" : (rng() < 0.55 ? "레벨 체인지 페인트" : "킥 페인트");
+          const readChance = clamp(0.22 + ((defender.extStats.VISION || 50) - 50) * 0.006, 0.14, 0.42);
+          const wasRead = rng() < readChance;
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, 0.18), 5, 100);
+          if (!wasRead) {
+            if (feintType === "레벨 체인지 페인트") actor.nextTurnBonusTd = 0.12;
+            else actor.nextTurnBonusAcc = 0.10;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "FEINT", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: "FEINT_SETUP", moveName: feintType,
+              outcome: "SETUP", damage: 0,
+              text: `${actor.name}, ${feintType}로 ${defender.name}의 중심을 흔듭니다.`
+            });
+          } else {
+            // Read feint -> intercept counter
+            const ctrDmg = 2.4;
+            applyDamage(actor, "HEAD", ctrDmg, true);
+            defender.statsLog.visionCounters += 1;
+            if (isActorA) rPtsB += 3.0; else rPtsA += 3.0;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "FEINT", state: "STANDING", pocket: combat.pocket,
+              actor: defender.side, defender: actor.side, moveId: "FEINT_CTR", moveName: "인터셉트 카운터",
+              outcome: "COUNTER", defenseType: "PARRY", damage: ctrDmg, targetPart: "HEAD",
+              text: `간파! ${defender.name}가 ${actor.name}의 ${feintType}에 속지 않고 즉시 카운터를 꽂습니다!`
+            });
+          }
+          continue;
+        }
+
+        // Open-space takedown attempt (level-change blending)
+        const tdPref = actor.tactic.focusKey === "GRAPPLE" ? 0.24 : (actor.tactic.focusKey === "STRIKE" ? 0.07 : 0.13);
+        if (rng() < tdPref + (actor.nextTurnBonusTd > 0 ? 0.22 : 0)) {
+          roundBeats += 1;
+          actor.statsLog.takedownsAttempted += 1;
+          const tdAcc = clamp(0.32 + (actor.stats.WR - (defender.extStats.TDD || defender.stats.WR)) * 0.009 + actor.nextTurnBonusTd, 0.14, 0.72);
+          actor.nextTurnBonusTd = 0;
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, 0.72), 5, 100);
+          defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.45), 5, 100);
+          if (rng() < tdAcc) {
+            combat.state = "GROUND";
+            const startPos = actor.stats.BJJ > defender.stats.BJJ + 6 && rng() < 0.3 ? "HALF_GUARD" : "FULL_GUARD";
+            combat.ground = { topSide: actor.side, pos: startPos };
+            actor.statsLog.takedownsLanded += 1;
+            if (isActorA) rPtsA += 5.5; else rPtsB += 5.5;
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "TAKEDOWN", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: startPos,
+              actor: actor.side, defender: defender.side, moveId: "TD_DBL", moveName: "더블렉 테이크다운",
+              outcome: "TD_SUCCESS", damage: 1.5, targetPart: "BODY",
+              text: `테이크다운 성공! ${actor.name}의 타이밍 태클로 ${defender.name}가 매트에 눕습니다 (${POSITION_LABEL[startPos]}).`
+            });
+          } else {
+            defender.statsLog.tdDefended += 1;
+            combat.pocket = "P2_CLOSE";
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "TAKEDOWN", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: "TD_STUFF", moveName: "더블렉 테이크다운",
+              outcome: "TD_DEFEND", defenseType: "BACKSTEP", damage: 0,
+              text: `${defender.name}, 빠른 스프롤로 ${actor.name}의 테이크다운을 방어합니다!`
+            });
+          }
+          continue;
+        }
+
+        // ============================================================
+        // SYSTEM 2 & 3: 2~4 HIT COMBO + 9 ACTIVE DEFENSES + COUNTER
+        // ============================================================
+        const comboLen = Math.min(maxComboCap, rng() < 0.34 ? 1 : (rng() < 0.56 ? 2 : (rng() < 0.72 ? 3 : 4)));
+        const pocketModA = getPocketModifiers(actor, combat.pocket);
+        const pocketModD = getPocketModifiers(defender, combat.pocket);
+        const edge = getStyleTacticEdge(actor, defender, r);
+        const powModActor = isActorA ? powModA : powModB;
+
+        for (let step = 1; step <= comboLen && roundBeats < regularBeats && !roundFinished; step++) {
+          roundBeats += 1;
+          if (step > 1) currentTime = Math.min(regularEndTime, currentTime + 0.7 + rng() * 0.6);
+
+          const move = pickMoveByCategoryV112(rng, actor, combat.pocket, ["STRIKE", "KICK", "ELBOW", "KNEE"], "STANDING");
+          const isSig = Boolean(actor.signatureMoveSet && actor.signatureMoveSet.has(move.id) && rng() < 0.14);
+          if (isSig) actor.statsLog.sigUsed += 1;
+          const isKick = /KICK|CALF|TEEP|LOW/i.test(String(move.name || "") + " " + String(move.category || ""));
+          let targetPart = move.target || (isKick ? (rng() < 0.55 ? "CALF" : "BODY") : (rng() < 0.66 ? "HEAD" : "BODY"));
+          if (!["HEAD", "BODY", "CALF", "THIGH", "KNEE"].includes(targetPart)) targetPart = "HEAD";
+
+          const reachDelta = getReachAccuracyDelta(actor, move, combat.pocket);
+          const bodyGuardDrop = defender.bodyHits >= 3 ? 0.05 : 0;
+          const calfSlow = defender.calfHits >= 2 ? 0.04 : 0;
+          const bleedPenalty = actor.bleeding ? -0.04 : 0;
+
+          const baseHit = clamp(
+            0.52 + (actor.stats.STR - defender.stats.SPD) * 0.0055
+            + pocketModA.acc - pocketModD.evade + reachDelta
+            + edge * 0.02 + actor.nextTurnBonusAcc
+            + bodyGuardDrop + calfSlow + bleedPenalty
+            - (step - 1) * 0.04,
+            0.22, 0.84
+          );
+          actor.nextTurnBonusAcc = 0;
+
+          actor.statsLog.strikesAttempted += 1;
+          actor.stamina = clamp(actor.stamina - getStamDrainPerBeat(actor, r, isKick ? 0.52 : 0.36), 5, 100);
+          defender.stamina = clamp(defender.stamina - getStamDrainPerBeat(defender, r, 0.18), 5, 100);
+
+          if (rng() < baseHit) {
+            const rawDmg = (2.35 + (actor.stats.POW - 40) * 0.056 + (isSig ? 1.8 : 0))
+              * (move.power ? clamp(move.power, 0.8, 1.35) : 1.0)
+              * pocketModA.dmg * powModActor * (step === 1 ? 1.0 : 0.90)
+              * (r === 1 && actor.traits.has("T_C02") ? 1.12 : 1.0)
+              * (targetPart === "HEAD" ? 1.12 : 0.92);
+
+            applyDamage(defender, targetPart, rawDmg, targetPart === "HEAD");
+            actor.statsLog.strikesLanded += 1;
+            if (targetPart === "HEAD") actor.statsLog.head += 1;
+            else if (targetPart === "BODY") {
+              actor.statsLog.body += 1;
+              defender.stamina = clamp(defender.stamina - (actor.traits.has("T_C09") ? 1.4 : 0.7), 5, 100);
+            } else {
+              actor.statsLog.leg += 1;
+            }
+            if (isActorA) rPtsA += rawDmg * 1.15; else rPtsB += rawDmg * 1.15;
+
+            let cutTriggered = false;
+            if (targetPart === "HEAD" && !defender.bleeding && /ELBOW|엘보우/.test(String(move.name || "")) && rng() < 0.28) {
+              defender.bleeding = true;
+              cutTriggered = true;
+            }
+
+            const isHeavyRock = rawDmg >= 4.2 || isSig;
+            if (isHeavyRock && targetPart === "HEAD") defender.stunTurns = Math.min(2, defender.stunTurns + 1);
+
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "COMBO", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: move.id, moveName: move.name,
+              outcome: isSig ? "SIG_HIT" : "HIT", comboStep: step,
+              damage: rawDmg, targetPart, sigTriggered: isSig, slowMo: isHeavyRock || cutTriggered,
+              text: `${isSig ? "★시그니처! " : ""}${actor.name}의 ${step > 1 ? step + "타 " : ""}${move.name} 적중! (${targetPart} ${rawDmg.toFixed(1)})${cutTriggered ? " — 출혈 발생!" : ""}`
+            });
+
+            // KO / TKO Check
+            if (targetPart === "HEAD" && (defender.hp <= 26 || isSig || (defender.glassJaw && defender.hp <= 36))) {
+              const baseKo = (defender.hp <= 10 ? 0.34 : defender.hp <= 20 ? 0.14 : 0.045)
+                * wcRule.koScale * (isSig ? 1.55 : 1.0) * (defender.glassJaw ? 1.35 : 1.0)
+                * (actor.traits.has("T_C10") && actor.hp < defender.hp ? 1.18 : 1.0)
+                * (defender.traits.has("T_C01") ? 0.80 : 1.0);
+              if (rng() < clamp(baseKo, 0.0, 0.65)) {
+                actor.statsLog.knockdowns += 1;
+                roundFinished = true;
+                winner = actor.side;
+                method = "KO/TKO";
+                finishRound = r;
+                finishTime = formatSecV112(currentTime);
+                finishMove = move.name;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "FINISH", state: "STANDING", pocket: combat.pocket,
+                  actor: actor.side, defender: defender.side, moveId: move.id, moveName: move.name,
+                  outcome: "KO_FINISH", comboStep: step, damage: rawDmg, targetPart: "HEAD",
+                  sigTriggered: isSig, slowMo: true,
+                  text: `다운! ${actor.name}의 결정적인 ${move.name}! ${defender.name}가 쓰러지며 경기가 종료됩니다! (KO/TKO)`
+                });
+                rounds.push({ round: r, finished: true, winner, method, finishTime, finishMove, beats: roundBeats });
+                break;
+              }
+            }
+          } else {
+            // Active Defense (9 types)
+            let defType;
+            if (isKick) {
+              defType = rng() < 0.42 ? "SHIN_CHECK" : (rng() < 0.40 ? "KICK_CATCH" : "BACKSTEP");
+            } else if (targetPart === "BODY") {
+              defType = rng() < 0.55 ? "BODY_GUARD" : "BACKSTEP";
+            } else {
+              defType = pick(rng, ["HIGH_GUARD", "PARRY", "SLIP", "WEAVE", "PULL_BACK", "BACKSTEP"]);
+            }
+            pushEvent({
+              round: r, timeSec: currentTime, phase: "DEFENSE_EVADE", state: "STANDING", pocket: combat.pocket,
+              actor: actor.side, defender: defender.side, moveId: move.id, moveName: move.name,
+              outcome: "EVADE", defenseType: defType, comboStep: step, damage: 0, targetPart,
+              text: `${defender.name}, ${defType}로 ${actor.name}의 ${move.name}을(를) 흘려냅니다.`
+            });
+
+            // Immediate 2nd-beat counter on evade/parry/check/catch
+            const canCounter = ["PARRY", "SLIP", "WEAVE", "PULL_BACK", "SHIN_CHECK", "KICK_CATCH"].includes(defType);
+            if (canCounter && roundBeats < regularBeats && rng() < 0.46) {
+              roundBeats += 1;
+              currentTime = Math.min(regularEndTime, currentTime + 0.5);
+              if (defType === "SHIN_CHECK") {
+                actor.shinCheckDamage += 1;
+                applyDamage(actor, "CALF", 1.8, false);
+                if (isActorA) rPtsB += 2.2; else rPtsA += 2.2;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "DEFENSE_EVADE", state: "STANDING", pocket: combat.pocket,
+                  actor: defender.side, defender: actor.side, moveId: "CTR_CHECK", moveName: "정강이 체크 데미지",
+                  outcome: "COUNTER", defenseType: "SHIN_CHECK", damage: 1.8, targetPart: "CALF",
+                  text: `아픈 체크! ${actor.name}의 정강이에 충격이 그대로 되돌아갑니다.`
+                });
+              } else {
+                const ctrDmg = 2.0 + (defender.stats.POW - 40) * 0.04;
+                applyDamage(actor, "HEAD", ctrDmg, true);
+                defender.statsLog.strikesLanded += 1;
+                defender.statsLog.strikesAttempted += 1;
+                defender.statsLog.visionCounters += 1;
+                if (isActorA) rPtsB += ctrDmg * 1.25; else rPtsA += ctrDmg * 1.25;
+                pushEvent({
+                  round: r, timeSec: currentTime, phase: "DEFENSE_EVADE", state: "STANDING", pocket: combat.pocket,
+                  actor: defender.side, defender: actor.side, moveId: "CTR_STRIKE", moveName: defType === "KICK_CATCH" ? "킥 캐치 카운터" : "리턴 카운터",
+                  outcome: "COUNTER", defenseType: defType, damage: ctrDmg, targetPart: "HEAD", slowMo: ctrDmg >= 3.2,
+                  text: `즉시 반격! ${defender.name}, ${defType} 직후 카운터 적중! (${ctrDmg.toFixed(1)})`
+                });
+              }
+              break; // combo interrupted by counter
+            }
+          }
+        }
       }
 
-      if (roundFinished) break;
+      // ============================================================
+      // LAST 10 SECONDS "POINT TO THE CENTER" BRAWL (18% in final R)
+      // ============================================================
+      if (!roundFinished && triggerLast10Brawl) {
+        logs.push(`[${r}R 4:50] ★ 옥타곤 중앙 손가락질! 마지막 10초 난타전(Point to the Center) 개시!`);
+        for (let b = 0; b < 4 && !roundFinished; b++) {
+          roundBeats += 1;
+          const bTime = roundSec - 10 + b * 2.4;
+          const actor = b % 2 === 0 ? A : B;
+          const defender = actor === A ? B : A;
+          const isActorA = actor === A;
+          const bDmg = 3.2 + rng() * 2.4 + (actor.stats.POW - 40) * 0.06;
+          actor.stamina = clamp(actor.stamina - 1.2, 5, 100);
+          const landed = rng() < 0.72;
+          if (landed) {
+            applyDamage(defender, "HEAD", bDmg, true);
+            actor.statsLog.strikesLanded += 1;
+            actor.statsLog.strikesAttempted += 1;
+            if (isActorA) rPtsA += bDmg * 1.2; else rPtsB += bDmg * 1.2;
+          }
+          pushEvent({
+            round: r, timeSec: bTime, phase: "LAST10_BRAWL", state: "STANDING", pocket: "P2_CLOSE",
+            actor: actor.side, defender: defender.side, moveId: "BRAWL_SWING", moveName: "종료 10초 풀스윙",
+            outcome: landed ? "HIT" : "EVADE", defenseType: landed ? null : "SLIP",
+            comboStep: b + 1, damage: landed ? bDmg : 0, targetPart: "HEAD", slowMo: true,
+            text: landed
+              ? `난타전! ${actor.name}의 종료 직전 풀스윙 적중! (${bDmg.toFixed(1)})`
+              : `${actor.name}의 폭풍 스윙을 ${defender.name}가 간발의 차로 피합니다!`
+          });
+          if (landed && defender.hp <= 15 && rng() < 0.25 * wcRule.koScale) {
+            roundFinished = true; winner = actor.side; method = "KO/TKO";
+            finishRound = r; finishTime = formatSecV112(bTime); finishMove = "종료 10초 버저비터 KO";
+            pushEvent({
+              round: r, timeSec: bTime, phase: "FINISH", state: "STANDING", pocket: "P2_CLOSE",
+              actor: actor.side, defender: defender.side, moveId: "BRAWL_KO", moveName: finishMove,
+              outcome: "KO_FINISH", damage: bDmg, targetPart: "HEAD", slowMo: true,
+              text: `버저비터 KO!! 종료 직전 ${actor.name}가 ${defender.name}를 쓰러뜨립니다!`
+            });
+            rounds.push({ round: r, finished: true, winner, method, finishTime, finishMove, beats: roundBeats });
+            break;
+          }
+        }
+      }
+
+      if (roundFinished) {
+        roundStaminaEnd.push({ round: r, stamA: round2(A.stamina), stamB: round2(B.stamina) });
+        break;
+      }
 
       const gap = rPtsA - rPtsB;
       let sA = 9, sB = 9, rWin = "A";
       if (gap >= 0) {
-        rWin = "A"; sA = 10; sB = gap >= 28 ? 8 : 9;
+        rWin = "A"; sA = 10; sB = gap >= 32 ? 8 : 9;
         if (B.traits.has("T_F03")) B.mentalPenalty = 4;
         A.mentalPenalty = 0;
       } else {
-        rWin = "B"; sB = 10; sA = gap <= -28 ? 8 : 9;
+        rWin = "B"; sB = 10; sA = gap <= -32 ? 8 : 9;
         if (A.traits.has("T_F03")) A.mentalPenalty = 4;
         B.mentalPenalty = 0;
       }
       scoreA += sA; scoreB += sB;
-      rounds.push({ round: r, finished: false, roundWinner: rWin, scoreA: sA, scoreB: sB, pointsA: Math.round(rPtsA), pointsB: Math.round(rPtsB) });
-      logs.push(`[${r}R 종료] 라운드 채점: ${rWin === "A" ? A.name : B.name} 우세 (${sA}-${sB})`);
+      roundStaminaEnd.push({ round: r, stamA: round2(A.stamina), stamB: round2(B.stamina) });
+      rounds.push({ round: r, finished: false, roundWinner: rWin, scoreA: sA, scoreB: sB, pointsA: Math.round(rPtsA), pointsB: Math.round(rPtsB), beats: roundBeats });
+      logs.push(`[${r}R 종료] 라운드 채점: ${rWin === "A" ? A.name : B.name} 우세 (${sA}-${sB}) | 공방 ${roundBeats}비트`);
 
       if (r < totalRounds) {
-        const recA = clamp(12 + (A.stats.CRD - 50) * 0.25 - wcRule.fatigueAlpha * 40, 4, 24);
-        const recB = clamp(12 + (B.stats.CRD - 50) * 0.25 - wcRule.fatigueAlpha * 40, 4, 24);
-        A.stamina = clamp(A.stamina + recA, 10, 100);
-        B.stamina = clamp(B.stamina + recB, 10, 100);
+        const recA = clamp(3.5 + (A.stats.CRD - 50) * 0.08, 1.5, 7);
+        const recB = clamp(3.5 + (B.stats.CRD - 50) * 0.08, 1.5, 7);
+        A.stamina = clamp(A.stamina + recA, 8, 100);
+        B.stamina = clamp(B.stamina + recB, 8, 100);
       }
     }
 
@@ -1024,11 +1714,16 @@
       logs.push(`- ${rep.name}: 수당 ${rep.purse.total}만 원 | ${inj}${drops ? " | 영구 하락: " + drops : ""}`);
     }
 
+    const totalBeats = events.length;
+    const avgBeatsPerRound = rounds.length > 0 ? round2(totalBeats / rounds.length) : 0;
+
     return {
       weightClass, totalRounds, roundSec, winner,
       winnerName: winner === "A" ? A.name : winner === "B" ? B.name : null,
       method, finishRound, finishTime, finishMove,
       score: { A: scoreA, B: scoreB }, rounds, logs,
+      events,
+      totalBeats, avgBeatsPerRound, roundStaminaEnd, brawlTriggered,
       fighters: { A: reportA, B: reportB }
     };
   }
