@@ -3368,7 +3368,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v136",
+      VERSION: "v137",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3384,7 +3384,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v136",
+      VERSION: "v137",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4388,7 +4388,8 @@
       me.checkedInThisWeek = true;
       saveWeeklyPullLedgerV98(me);
       persist(); render();
-      const top = res.pulled.some(f => f.grade === "BLACK") ? "★ BLACK(0.2%) 등장!!" :
+      const top = res.pulled.some(f => f.grade === "LEGEND") ? "👑 LEGEND(0.001%) 전설 등장!!" :
+                  res.pulled.some(f => f.grade === "BLACK") ? "★ BLACK(0.2%) 등장!!" :
                   res.pulled.some(f => f.potentialTag === "BLACK_POTENTIAL") ? "★ 메인카드 [블랙급 잠재력(1.0%)] 등장!" :
                   `${res.pulled.length}명 스카우트 완료!`;
       showToast(top);
@@ -5177,7 +5178,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-hud-grid">
           <div class="mma-kpi"><div class="k">시즌 / 주차 (KST)</div><div class="v c-blue">시즌 ${getKstScheduleV98().season} · ${getKstScheduleV98().weekNumber}주차</div></div>
           <div class="mma-kpi"><div class="k">체육관 잔고 (한도 ${gym.debtLimit}만)</div><div class="v ${me.cash < 0 ? "c-red" : "c-mint"}">${me.cash.toLocaleString()}만 원</div></div>
-          <div class="mma-kpi" title="보유 티켓과 이번 주 통합 뽑기 한도(현금+티켓 총 20회) 잔여 횟수"><div class="k">뽑기권 / 주간 잔여</div><div class="v c-gold">보유 ${me.tickets}장 · ${Math.max(0, gacha.CONFIG.WEEKLY_PULL_LIMIT - me.weeklyPullUsed)}/${gacha.CONFIG.WEEKLY_PULL_LIMIT}회</div></div>
+          <div class="mma-kpi" title="매주 월요일 00:00 KST 리셋되는 주간 무료 뽑기 잔여 횟수와 보유 티켓(무제한 사용 가능)"><div class="k">무료 뽑기 / 티켓</div><div class="v c-gold">무료 ${Math.max(0, gacha.CONFIG.WEEKLY_PULL_LIMIT - (me.weeklyPullUsed || 0))}/${gacha.CONFIG.WEEKLY_PULL_LIMIT} · 티켓 ${me.tickets}장</div></div>
           <div class="mma-kpi" title="200회 도달 시 메인카드 1장 + 언더카드 2장(총 3장) 확정 지급"><div class="k">천장 (200회: 메인1+언더2)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">명예의 전당(HOF)</div><div class="v c-gold">${(me.hallOfFame || []).length} / ${gacha.CONFIG.HOF_MAX_SLOTS}명</div></div>
           <div class="mma-kpi"><div class="k">단련 교재</div><div class="v c-mint">${me.trainingManualExp || 0} EXP</div></div>
@@ -5563,7 +5564,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   function renderGachaTab() {
     const { gacha } = getEngines();
     const me = getMe();
-    const remQuota = gacha.CONFIG.WEEKLY_PULL_LIMIT - me.weeklyPullUsed;
+    const remQuota = Math.max(0, gacha.CONFIG.WEEKLY_PULL_LIMIT - (me.weeklyPullUsed || 0));
     const can10 = remQuota >= 10;
     const cashLocked = me.cash < 0;
 
@@ -5601,16 +5602,21 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>
         </div>
         ${renderTierLegendV110()}<div class="mma-grid-4" style="margin-bottom:12px;">
-          <div class="mma-kpi"><div class="k">이번 주 잔여 한도</div><div class="v c-mint">${remQuota} / 20회</div></div>
-          <div class="mma-kpi"><div class="k">메인카드 천장</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
+          <div class="mma-kpi"><div class="k">주간 무료 잔여</div><div class="v c-mint">${remQuota} / 20회</div></div>
+          <div class="mma-kpi"><div class="k">메인카드 천장 (200회: 메인1+언더2)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">10회 언더카드 보장</div><div class="v c-gold">${me.pityMaincard} / 10</div></div>
           <div class="mma-kpi"><div class="k">보유 뽑기권 / 현금</div><div class="v">${me.tickets}장 / ${me.cash.toLocaleString()}만</div></div>
         </div>
+        <div class="mma-row" style="margin-bottom:6px;">
+          <button class="mma-btn primary" data-act="pull" data-mode="SINGLE" data-pay="FREE" ${remQuota < 1 ? "disabled" : ""}>무료 1회 뽑기 (${remQuota}회 남음)</button>
+          <button class="mma-btn gold" data-act="pull" data-mode="TEN" data-pay="FREE" ${!can10 ? "disabled" : ""}>무료 10회 뽑기 (잔여 ≥10)</button>
+          <span class="c-muted" style="font-size:0.74rem;">매주 월요일 00:00 KST 20회 충전 · 티켓/현금은 20회 초과 자유 사용</span>
+        </div>
         <div class="mma-row">
-          <button class="mma-btn primary" data-act="pull" data-mode="SINGLE" data-pay="TICKET" ${remQuota < 1 || me.tickets < 1 ? "disabled" : ""}>티켓 1회 뽑기 (1장)</button>
-          <button class="mma-btn gold" data-act="pull" data-mode="TEN_PLUS_ONE" data-pay="TICKET" ${!can10 || me.tickets < 10 ? "disabled" : ""}>티켓 10+1 일괄 뽑기 (10장 → 11명)</button>
-          <button class="mma-btn" data-act="pull" data-mode="SINGLE" data-pay="CASH" ${remQuota < 1 || cashLocked || me.cash < 800 ? "disabled" : ""}>현금 1회 (800만)</button>
-          <button class="mma-btn" data-act="pull" data-mode="TEN_PLUS_ONE" data-pay="CASH" ${!can10 || cashLocked || me.cash < 8000 ? "disabled" : ""}>현금 10+1 (8,000만 → 11명)</button>
+          <button class="mma-btn primary" data-act="pull" data-mode="SINGLE" data-pay="TICKET" ${me.tickets < 1 ? "disabled" : ""}>티켓 1회 뽑기 (1장)</button>
+          <button class="mma-btn gold" data-act="pull" data-mode="TEN_PLUS_ONE" data-pay="TICKET" ${me.tickets < 10 ? "disabled" : ""}>티켓 10+1 일괄 뽑기 (10장 → 11명)</button>
+          <button class="mma-btn" data-act="pull" data-mode="SINGLE" data-pay="CASH" ${cashLocked || me.cash < 800 ? "disabled" : ""}>현금 1회 (800만)</button>
+          <button class="mma-btn" data-act="pull" data-mode="TEN_PLUS_ONE" data-pay="CASH" ${cashLocked || me.cash < 8000 ? "disabled" : ""}>현금 10+1 (8,000만 → 11명)</button>
         </div>
         <details class="mma-v112-country-details">
           <summary>🌍 20개국 파이터 등장 확률표 (합계 100.0%)</summary>
@@ -5774,8 +5780,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const wcLbl = m.weightClass === "HEAVY" ? "중량급" : "경량급";
           const fAObj = (((store.accounts[m.sideA.userId] && store.accounts[m.sideA.userId].roster && store.accounts[m.sideA.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideA.fighterId)) || m.sideA.fighter || null;
           const fBObj = (m.isAiRookieMatch && m.sideB.npcSnapshot) ? m.sideB.npcSnapshot : ((((store.accounts[m.sideB.userId] && store.accounts[m.sideB.userId].roster && store.accounts[m.sideB.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideB.fighterId)) || m.sideB.fighter || null);
-          const fAName = (m.sideA.fighterName) || (fAObj && fAObj.name) || m.sideA.gymName;
-          const fBName = (fBObj && fBObj.name) || m.sideB.gymName;
+          const fAName = normalizeFighterNameV122((m.sideA.fighterName) || (fAObj && fAObj.name) || m.sideA.gymName);
+          const fBName = normalizeFighterNameV122((m.sideB.fighterName) || (fBObj && fBObj.name) || m.sideB.gymName);
           const fAGrade = fAObj ? (fAObj.effectiveGrade || fAObj.grade) : null;
           const fBGrade = fBObj ? (fBObj.effectiveGrade || fBObj.grade) : null;
           return `<button type="button" class="mma-bout-card ${isSel ? "active" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">

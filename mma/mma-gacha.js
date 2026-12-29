@@ -1940,30 +1940,33 @@
 
   function pullFighters(account, gymState, options = {}) {
     ensureAccountV95Fields(account);
-    const mode = options.mode === "TEN_PLUS_ONE" ? "TEN_PLUS_ONE" : "SINGLE";
-    const payMode = options.payMode === "CASH" ? "CASH" : "TICKET";
+    const mode = options.mode === "TEN_PLUS_ONE" ? "TEN_PLUS_ONE" : (options.mode === "TEN" ? "TEN" : "SINGLE");
+    const payMode = options.payMode === "FREE" ? "FREE" : (options.payMode === "CASH" ? "CASH" : "TICKET");
     const weightClass = WEIGHT_BASE[options.weightClass] ? options.weightClass : "LIGHT";
     const rng = createRng(options.seed);
     const movesDb = options.movesDb || null;
 
-    const quotaCost = mode === "TEN_PLUS_ONE" ? 10 : 1;
-    const spawnCount = mode === "TEN_PLUS_ONE" ? 11 : 1;
+    const quotaCost = (mode === "TEN_PLUS_ONE" || mode === "TEN") ? 10 : 1;
+    const spawnCount = mode === "TEN_PLUS_ONE" ? 11 : (mode === "TEN" ? 10 : 1);
 
-    if (account.weeklyPullUsed + quotaCost > CONFIG.WEEKLY_PULL_LIMIT) {
-      return {
-        ok: false,
-        reason: "WEEKLY_LIMIT_EXCEEDED",
-        message: `이번 주 뽑기 잔여 한도(${CONFIG.WEEKLY_PULL_LIMIT - account.weeklyPullUsed}회)가 부족합니다.`
-      };
-    }
-
-    if (payMode === "TICKET") {
+    // v137: 주간 20회 한도는 무료 뽑기(FREE)에만 적용 — 티켓/현금은 20회 초과 자유 사용
+    if (payMode === "FREE") {
+      const remFree = Math.max(0, CONFIG.WEEKLY_PULL_LIMIT - (account.weeklyPullUsed || 0));
+      if (remFree < quotaCost) {
+        return {
+          ok: false,
+          reason: "WEEKLY_LIMIT_EXCEEDED",
+          message: `이번 주 무료 뽑기 잔여 횟수(${remFree}회)가 부족합니다. 보유 티켓이나 현금으로 계속 뽑을 수 있습니다.`
+        };
+      }
+      account.weeklyPullUsed = (account.weeklyPullUsed || 0) + quotaCost;
+    } else if (payMode === "TICKET") {
       if (account.tickets < quotaCost) {
         return { ok: false, reason: "INSUFFICIENT_TICKETS", message: `뽑기권이 부족합니다. (필요: ${quotaCost}장, 보유: ${account.tickets}장)` };
       }
       account.tickets -= quotaCost;
     } else {
-      const cashCost = mode === "TEN_PLUS_ONE" ? CONFIG.CASH_COST_TEN_PLUS_ONE : CONFIG.CASH_COST_SINGLE;
+      const cashCost = (mode === "TEN_PLUS_ONE" || mode === "TEN") ? CONFIG.CASH_COST_TEN_PLUS_ONE : CONFIG.CASH_COST_SINGLE;
       if (!gymState || gymState.cash < 0) {
         return { ok: false, reason: "DEFICIT_LOCKED", message: "체육관이 적자 상태일 때는 현금 뽑기를 이용할 수 없습니다." };
       }
@@ -1972,8 +1975,6 @@
       }
       gymState.cash -= cashCost;
     }
-
-    account.weeklyPullUsed += quotaCost;
     const pulled = [];
     const countryCounts = {};
     let lastCountryCode = null;
@@ -2015,7 +2016,7 @@
       payMode,
       weightClass,
       pulled,
-      remainingWeeklyQuota: CONFIG.WEEKLY_PULL_LIMIT - account.weeklyPullUsed,
+      remainingWeeklyQuota: Math.max(0, CONFIG.WEEKLY_PULL_LIMIT - (account.weeklyPullUsed || 0)),
       pityBlack: account.pityBlack,
       pityMaincard: account.pityMaincard
     };
