@@ -82,14 +82,20 @@
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"];
 
   // 합계: 0.478 + 0.400 + 0.080 + 0.030 + 0.010 + 0.002 = 1.000 (100.0%)
+  // v110: 전 화면 공통 고대비 티어 색상 시스템 (단일 진실 공급원)
   const GRADES = {
-    STREET:    { code: "STREET",    name: "스트리트", color: "#8b9bb4", rate: 0.478, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
-    LOCAL:     { code: "LOCAL",     name: "로컬",     color: "#cd7f32", rate: 0.400, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
-    UNDERCARD: { code: "UNDERCARD", name: "언더카드", color: "#c0cbd8", rate: 0.080, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
-    MAINCARD:  { code: "MAINCARD",  name: "메인카드", color: "#f5b942", rate: 0.030, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
-    TITLE:     { code: "TITLE",     name: "타이틀급", color: "#b388ff", rate: 0.010, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
-    BLACK:     { code: "BLACK",     name: "블랙",     color: "#2ee5b5", rate: 0.002, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
+    STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", textColor: "#cbd5e1", bgColor: "rgba(100,116,139,0.22)", borderColor: "#64748b", rate: 0.478, statRange: [34, 42], basePA: 66, subPocket: false, pros: [1, 1], flawChance: 0.70, sigLv: 1, manualExp: 2 },
+    LOCAL:     { code: "LOCAL",     cssKey: "local",     name: "로컬",     color: "#10b981", textColor: "#6ee7b7", bgColor: "rgba(16,185,129,0.20)",  borderColor: "#10b981", rate: 0.400, statRange: [38, 46], basePA: 74, subPocket: false, pros: [1, 1], flawChance: 0.50, sigLv: 1, manualExp: 3 },
+    UNDERCARD: { code: "UNDERCARD", cssKey: "undercard", name: "언더카드", color: "#3b82f6", textColor: "#93c5fd", bgColor: "rgba(59,130,246,0.20)",  borderColor: "#3b82f6", rate: 0.080, statRange: [42, 50], basePA: 81, subPocket: false, pros: [1, 2], flawChance: 0.35, sigLv: 1, manualExp: 5 },
+    MAINCARD:  { code: "MAINCARD",  cssKey: "maincard",  name: "메인카드", color: "#a855f7", textColor: "#d8b4fe", bgColor: "rgba(168,85,247,0.22)",  borderColor: "#a855f7", rate: 0.030, statRange: [46, 54], basePA: 88, subPocket: true,  pros: [2, 2], flawChance: 0.25, sigLv: 1, manualExp: 8 },
+    TITLE:     { code: "TITLE",     cssKey: "title",     name: "타이틀",   color: "#f59e0b", textColor: "#fde68a", bgColor: "rgba(245,158,11,0.20)",  borderColor: "#f59e0b", rate: 0.010, statRange: [50, 58], basePA: 94, subPocket: true,  pros: [2, 2], flawChance: 0.15, sigLv: 2, manualExp: 12 },
+    BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", textColor: "#fef3c7", bgColor: "#0b0f17",                borderColor: "#fbbf24", rate: 0.002, statRange: [54, 62], basePA: 99, subPocket: true,  pros: [2, 3], flawChance: 0.10, sigLv: 2, manualExp: 20 }
   };
+
+  function getTierMetaV110(code) {
+    const k = String(code || "LOCAL").toUpperCase();
+    return GRADES[k] || GRADES.LOCAL;
+  }
 
   const GRADE_ORDER = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
 
@@ -419,6 +425,7 @@
       tdLanded: 0, tdAtt: 0,
       ctrlSec: 0, subAtt: 0, kd: 0,
       trashCount: 0, respectCount: 0, cornerCount: 0,
+      ttResist: 0, ttShaken: 0,
       recent: [],
       processedMatchIds: []
     };
@@ -461,7 +468,7 @@
   const EXTENDED_STAT_KEYS = [
     "TDD", "SUB_DEF", "SUB_OFF",
     "PWR", "R_HAND", "L_HAND", "R_KICK", "L_KICK",
-    "VISION", "UNORTHODOX"
+    "VISION", "UNORTHODOX", "MENTAL"
   ];
   const EXTENDED_STAT_META = {
     TDD:        { label: "테이크다운 방어", short: "TDD", cat: "DEF" },
@@ -473,8 +480,54 @@
     R_KICK:     { label: "오른 킥 파워",    short: "R-KCK", cat: "PWR" },
     L_KICK:     { label: "왼 킥 파워",      short: "L-KCK", cat: "PWR" },
     VISION:     { label: "동체 시력",       short: "VIS", cat: "TEC" },
-    UNORTHODOX: { label: "변칙 기술 관심도", short: "UNX", cat: "TEC" }
+    UNORTHODOX: { label: "변칙 기술 관심도", short: "UNX", cat: "TEC" },
+    MENTAL:     { label: "멘탈",             short: "MNT", cat: "TEC" }
   };
+
+
+  // v109: 파이터 멘탈(MENTAL) 산출 & 트래쉬토크 반응 등급
+  function getMentalLabelV109(val) {
+    const v = Number(val);
+    if (Number.isFinite(v) && v >= 74) return { code: "STEEL", label: "강철 멘탈", cls: "steel" };
+    if (Number.isFinite(v) && v >= 50) return { code: "NORMAL", label: "보통", cls: "normal" };
+    return { code: "HOTHEAD", label: "다혈질", cls: "hothead" };
+  }
+
+  function computeMentalV109(fighter) {
+    const pers = String((fighter && fighter.personality) || "COLD_BLOOD").toUpperCase();
+    const arch = String((fighter && fighter.archetypeCode) || "STANDARD_ALLROUNDER").toUpperCase();
+    const country = String((fighter && fighter.countryCode) || "KOR").toUpperCase();
+    const grade = String((fighter && (fighter.effectiveGrade || fighter.grade)) || "LOCAL").toUpperCase();
+    const tier = String((fighter && fighter.tier) || "ROOKIE").toUpperCase();
+
+    const persBase =
+      pers === "COLD_BLOOD"   ? 76 :
+      pers === "RESPECTFUL"   ? 66 :
+      pers === "SHOWMAN"      ? 58 :
+      pers === "TRASH_TALKER" ? 55 :
+      pers === "PASSIONATE"   ? 44 : 58;
+
+    const archMod = /SNIPER|COUNTER|TECH|IQ|DAGESTAN/.test(arch) ? 4 :
+                    /CHAOS|WILD|BRAWL|PRESSURE/.test(arch) ? -3 : 0;
+
+    const gradeMod =
+      grade === "BLACK" ? 6 :
+      grade === "TITLE" ? 4 :
+      grade === "MAINCARD" ? 2 :
+      grade === "UNDERCARD" ? 0 : -2;
+    const tierMod =
+      tier === "CHAMP" || tier === "LEGEND" ? 3 :
+      tier === "CONTENDER" || tier === "ELITE" ? 2 : 0;
+
+    // 국적 기반 미세한 개성 분산 (±2 범위, 특정 국적 불공정 편향 없음)
+    const cHash = hashFighterSeedV102(`v109c|${country}`);
+    const countryFlavor = (cHash % 5) - 2;
+
+    const hSeed = hashFighterSeedV102(`v109m|${(fighter && fighter.id) || ""}|${(fighter && fighter.name) || ""}|${pers}|${arch}`);
+    const jitter = (hSeed % 17) - 8; // -8 ~ +8
+
+    return clamp(Math.round(persBase + archMod + gradeMod + tierMod + countryFlavor + jitter), 25, 99);
+  }
 
   function computeExtendedStatsV103(fighter) {
     const s = (fighter && fighter.stats) || {};
@@ -526,7 +579,8 @@
       R_KICK:     pow * 0.46 + str * 0.30 + spd * 0.24 + baseShift + ortBias + (isKicker ? 8 : 0) + jitter(7, 5),
       L_KICK:     pow * 0.46 + str * 0.30 + spd * 0.24 + baseShift + souBias + (isKicker ? 8 : 0) + jitter(8, 5),
       VISION:     spd * 0.46 + crd * 0.30 + str * 0.24 + baseShift + (isSniper ? 8 : 0) + (pers === "COLD_BLOOD" || pers === "RESPECTFUL" ? 4 : 0) + jitter(9, 5),
-      UNORTHODOX: spd * 0.42 + crd * 0.26 + str * 0.32 + (isFlashy ? 12 : -2) + (pers === "SHOWMAN" ? 16 : pers === "PASSIONATE" ? 5 : pers === "COLD_BLOOD" ? -10 : 0) + jitter(10, 7)
+      UNORTHODOX: spd * 0.42 + crd * 0.26 + str * 0.32 + (isFlashy ? 12 : -2) + (pers === "SHOWMAN" ? 16 : pers === "PASSIONATE" ? 5 : pers === "COLD_BLOOD" ? -10 : 0) + jitter(10, 7),
+      MENTAL:     computeMentalV109(fighter)
     };
     const out = {};
     for (const k of EXTENDED_STAT_KEYS) {
@@ -553,7 +607,21 @@
       const a = Number(fighter.extStatsAccum[k]);
       fighter.extStatsAccum[k] = Number.isFinite(a) ? a : 0;
     }
+    // v109 비파괴 보충: 기존 저장된 fighter.mental이 있으면 절대 덮어쓰지 않음
+    const existingMental = Number(fighter.mental);
+    if (Number.isFinite(existingMental)) {
+      fighter.mental = clamp(Math.round(existingMental), 25, 99);
+      fighter.extStats.MENTAL = fighter.mental;
+    } else {
+      const mVal = clamp(Math.round(Number(fighter.extStats.MENTAL) || computeMentalV109(fighter)), 25, 99);
+      fighter.mental = mVal;
+      fighter.extStats.MENTAL = mVal;
+    }
     return fighter;
+  }
+
+  function ensureFighterV109Fields(fighter) {
+    return ensureFighterV102Fields(fighter);
   }
 
   function ensureFighterV95Fields(fighter) {
@@ -1387,10 +1455,11 @@
   }
 
   return {
-    CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER,
+    CONFIG, POCKETS, POCKET_LABEL, WEIGHT_BASE, STAT_KEYS, GRADES, GRADE_ORDER, getTierMetaV110,
     COUNTRIES, COUNTRY_MAP, BLACK_PERKS, ARCHETYPES, TRAITS,
     PERSONALITY_TAGS, getPersonalityMeta, createEmptyCareerStatsV102, ensureFighterV102Fields,
     EXTENDED_STAT_KEYS, EXTENDED_STAT_META, computeExtendedStatsV103, ensureFighterV103Fields,
+    computeMentalV109, getMentalLabelV109, ensureFighterV109Fields,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
     resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,

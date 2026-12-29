@@ -35,6 +35,67 @@
     FALLEN_LOCAL:     { text: "추락: 로컬급",         cls: "red" }
   };
 
+  // v110: 전 화면 공통 스카우트 등급(티어) 색상 렌더링 헬퍼
+  const TIER_ORDER_V110 = ["STREET", "LOCAL", "UNDERCARD", "MAINCARD", "TITLE", "BLACK"];
+  function getTierMetaV110(gradeCode) {
+    const { gacha } = getEngines();
+    if (gacha && typeof gacha.getTierMetaV110 === "function") return gacha.getTierMetaV110(gradeCode);
+    const k = String(gradeCode || "LOCAL").toUpperCase();
+    const fallback = {
+      STREET:    { code: "STREET",    cssKey: "street",    name: "스트리트", color: "#64748b", rate: 0.478 },
+      LOCAL:     { code: "LOCAL",     cssKey: "local",     name: "로컬",     color: "#10b981", rate: 0.400 },
+      UNDERCARD: { code: "UNDERCARD", cssKey: "undercard", name: "언더카드", color: "#3b82f6", rate: 0.080 },
+      MAINCARD:  { code: "MAINCARD",  cssKey: "maincard",  name: "메인카드", color: "#a855f7", rate: 0.030 },
+      TITLE:     { code: "TITLE",     cssKey: "title",     name: "타이틀",   color: "#f59e0b", rate: 0.010 },
+      BLACK:     { code: "BLACK",     cssKey: "black",     name: "블랙",     color: "#fbbf24", rate: 0.002 }
+    };
+    return (gacha && gacha.GRADES && gacha.GRADES[k]) || fallback[k] || fallback.LOCAL;
+  }
+  function hasBlackPotV110(f) {
+    return Boolean(f && (f.potentialTag === "BLACK_POTENTIAL" || f.hasBlackPotential));
+  }
+  function getTierCardClsV110(f) {
+    const g = f ? (f.effectiveGrade || f.grade || "LOCAL") : "LOCAL";
+    const meta = getTierMetaV110(g);
+    const key = meta.cssKey || String(meta.code || "LOCAL").toLowerCase();
+    const pot = (meta.code === "MAINCARD" && hasBlackPotV110(f)) ? " has-black-pot" : "";
+    return `mma-tier-card tier-${key}${pot}`;
+  }
+  function renderTierDotV110(gradeCode, opts = {}) {
+    const meta = getTierMetaV110(gradeCode);
+    const key = meta.cssKey || String(meta.code || "LOCAL").toLowerCase();
+    const pot = (meta.code === "MAINCARD" && opts.hasBlackPot) ? " has-black-pot" : "";
+    const sm = opts.sm ? " sm" : "";
+    const title = opts.title || meta.name;
+    return `<span class="mma-tier-dot tier-${key}${pot}${sm}" title="${esc(title)}"></span>`;
+  }
+  function renderTierBadgeV110(gradeCode, opts = {}) {
+    const meta = getTierMetaV110(gradeCode);
+    const key = meta.cssKey || String(meta.code || "LOCAL").toLowerCase();
+    const pot = (meta.code === "MAINCARD" && opts.hasBlackPot) ? " has-black-pot" : "";
+    const sm = opts.sm ? " sm" : "";
+    const lbl = opts.label || meta.name;
+    const suffix = opts.suffix || "";
+    const potMark = (meta.code === "MAINCARD" && opts.hasBlackPot && opts.showPotStar !== false) ? " ★" : "";
+    return `<span class="mma-tier-badge tier-${key}${pot}${sm}" title="스카우트 등급: ${esc(meta.name)}">${renderTierDotV110(gradeCode, { hasBlackPot: opts.hasBlackPot, sm: true })}${esc(lbl)}${potMark}${suffix ? esc(suffix) : ""}</span>`;
+  }
+  function renderStageBadgeV110(stageCode) {
+    const lbl = TIER_LABEL[stageCode] || stageCode || "루키";
+    return `<span class="mma-stage-badge" title="경력·성장 단계 (스카우트 등급과 별개)">${esc(lbl)}</span>`;
+  }
+  function renderTierLegendV110() {
+    const items = TIER_ORDER_V110.map(code => {
+      const m = getTierMetaV110(code);
+      return `<span class="lg-item">${renderTierDotV110(code, { sm: true })}<span>${esc(m.name)}</span></span>`;
+    }).join("");
+    return `<div class="mma-tier-legend" aria-label="스카우트 등급 색상 범례">
+      <span class="lg-title">등급 색상</span>
+      ${items}
+      <span class="lg-item">${renderTierDotV110("MAINCARD", { hasBlackPot: true, sm: true })}<span>블랙 잠재력(골드 테두리)</span></span>
+      <span class="lg-item">${renderStageBadgeV110("ROOKIE")}<span>단계 배지</span></span>
+    </div>`;
+  }
+
   let containerEl = null;
   let bridge = null;
   let store = null;
@@ -69,15 +130,15 @@
   };
   let eventsBound = false;
   let mountedOwnerKey = null;
-  let mountedAuthStateV108 = null;
+  let mountedAuthState = null;
 
-  function isGuestGymNameV108(name) {
+  function isGuestGymName(name) {
     const s = String(name || "").trim();
     if (!s) return true;
     return /게스트\s*체험|상단\s*PIN\s*로그인\s*필요|조회·미리보기|비로그인\s*미리보기/i.test(s);
   }
 
-  function purgeGuestStorageOnLoginV108() {
+  function purgeGuestStorageOnLogin() {
     if (bridge && typeof bridge.clearGuestLocalStorage === "function") {
       try { bridge.clearGuestLocalStorage(); } catch (e) {}
     }
@@ -1307,8 +1368,8 @@
     const method = String(res.method || "DEC").toUpperCase();
     const isKo = /KO|TKO/.test(method);
     const isSub = /SUB/.test(method);
-    const commA = (snap.comm && snap.comm.A) || { trash: 0, respect: 0, corner: 0 };
-    const commB = (snap.comm && snap.comm.B) || { trash: 0, respect: 0, corner: 0 };
+    const commA = (snap.comm && snap.comm.A) || { trash: 0, respect: 0, corner: 0, ttResist: 0, ttShaken: 0 };
+    const commB = (snap.comm && snap.comm.B) || { trash: 0, respect: 0, corner: 0, ttResist: 0, ttShaken: 0 };
     const dateStr = new Date(match.startedAtMs || Date.now()).toISOString().slice(0, 10);
 
     let updated = false;
@@ -1327,6 +1388,7 @@
           head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0,
           ctrlSec: 0, subAtt: 0, kd: 0,
           trashCount: 0, respectCount: 0, cornerCount: 0,
+          ttResist: 0, ttShaken: 0,
           recent: [], processedMatchIds: []
         };
       }
@@ -1362,6 +1424,8 @@
       cs.trashCount += Number(cObj.trash) || 0;
       cs.respectCount += Number(cObj.respect) || 0;
       cs.cornerCount += Number(cObj.corner) || 0;
+      cs.ttResist = (Number(cs.ttResist) || 0) + (Number(cObj.ttResist) || 0);
+      cs.ttShaken = (Number(cs.ttShaken) || 0) + (Number(cObj.ttShaken) || 0);
 
       if (!Array.isArray(cs.recent)) cs.recent = [];
       cs.recent.unshift({
@@ -1444,7 +1508,12 @@
       dst.tdLanded += src.tdLanded; dst.tdAtt += src.tdAtt;
       dst.ctrlSec += src.ctrlSec; dst.subAtt += src.subAtt; dst.kd += src.kd;
     };
-    const commBuckets = { A: { trash: 0, respect: 0, corner: 0 }, B: { trash: 0, respect: 0, corner: 0 } };
+    const commBuckets = {
+      A: { trash: 0, respect: 0, corner: 0, ttResist: 0, ttShaken: 0 },
+      B: { trash: 0, respect: 0, corner: 0, ttResist: 0, ttShaken: 0 }
+    };
+    const mentalBuffTicks = { A: 0, B: 0 };
+    const mentalShakenTicks = { A: 0, B: 0 };
     const snapStats = () => {
       const allA = emptySideV99(), allB = emptySideV99();
       const byRound = {};
@@ -1596,9 +1665,14 @@
         const mapped = mapMoveToPoseV96(mv, i);
         const isSig = mv && sigSet.has(mv.id);
         const moveName = (mv && mv.name) ? mv.name : "원투 콤비네이션";
-        const dodgeProb = Math.max(0.18, Math.min(0.46, 1 - actProf.accBase + (rng() * 0.08 - 0.04)));
+        let mentalAccMod = 0;
+        let mentalDmgMod = 0;
+        if (mentalBuffTicks[actor] > 0) { mentalAccMod -= 0.04; mentalDmgMod += 1; mentalBuffTicks[actor] -= 1; }
+        if (mentalShakenTicks[actor] > 0) { mentalAccMod += 0.04; mentalShakenTicks[actor] -= 1; }
+        if (mentalShakenTicks[target] > 0) { mentalAccMod -= 0.03; }
+        const dodgeProb = Math.max(0.16, Math.min(0.48, 1 - actProf.accBase + mentalAccMod + (rng() * 0.08 - 0.04)));
         const isDodged = rng() < dodgeProb;
-        const dmg = isDodged ? 0 : Math.max(1, Math.min(9, Math.round((isSig ? 5.5 : 3.2) + rng() * 3.5)));
+        const dmg = isDodged ? 0 : Math.max(1, Math.min(9, Math.round((isSig ? 5.5 : 3.2) + mentalDmgMod + rng() * 3.5)));
         const stCost = Math.round(1.5 + rng() * 2.5);
 
         if (actor === "A") {
@@ -1737,8 +1811,26 @@
           else cTag = "CORNER";
           const cPhase = (i === 0 && r === 1) ? "OPEN" : "MID";
           const built = buildAiCommLineV102(cTag, actF, tgtF, actCoach, r, clockTxt, rng, cPhase);
-          if (cTag === "TRASH") commBuckets[actor].trash += 1;
-          else if (cTag === "RESPECT") commBuckets[actor].respect += 1;
+          let commText = built.text;
+          if (cTag === "TRASH") {
+            commBuckets[actor].trash += 1;
+            const tgtMentalVal = Number(
+              (tgtF && tgtF.mental) ??
+              (tgtF && tgtF.extStats && tgtF.extStats.MENTAL) ??
+              58
+            );
+            if (tgtMentalVal >= 74) {
+              commBuckets[target].ttResist += 1;
+              mentalBuffTicks[target] = 2;
+              commText += `\n→ ${tgtName}: 전혀 흔들리지 않는 강철 멘탈! 오히려 냉정한 카운터 타이밍을 잡습니다. (멘탈 ${Math.round(tgtMentalVal)})`;
+            } else if (tgtMentalVal < 50) {
+              commBuckets[target].ttShaken += 1;
+              mentalShakenTicks[target] = 2;
+              commText += `\n→ ${tgtName}: 심리전에 말려 흥분한 모습! 잠시 가드와 호흡이 흔들립니다. (멘탈 ${Math.round(tgtMentalVal)})`;
+            } else {
+              commText += `\n→ ${tgtName}: 잠시 의식했지만 곧 평소 페이스로 돌아옵니다. (멘탈 ${Math.round(tgtMentalVal)})`;
+            }
+          } else if (cTag === "RESPECT") commBuckets[actor].respect += 1;
           else commBuckets[actor].corner += 1;
           const cT = Math.min(totalDuration - 16, tSec + 1);
           events.push({
@@ -1751,7 +1843,7 @@
             pos: built.label, callout: "",
             tag: cTag,
             kind: cTag === "TRASH" ? "trash" : (cTag === "RESPECT" ? "respect" : "corner"),
-            text: built.text
+            text: commText
           });
         }
       }
@@ -1917,7 +2009,7 @@
     return { heightCm, reachCm, legReachCm, heightScale, reachExtraPx, legExtraPx, hairExtra, visualTopOffset };
   }
 
-  // === v97~v100: image_00b481.jpg 스타일 2.2등신 치비 픽셀 파이터 + 실제 키·리치 비율 반영 ===
+  // === v111: 고해상도 둥근 메이플스토리 감성 치비 픽셀 파이터 + 키·리치 비율/그라운드 온전성 완벽 유지 ===
   function drawPixelFighter(ctx, px, py, app, pose, facing, animPhase, hitFlash, isWinnerCelebrate) {
     const s = facing >= 0 ? 1 : -1;
     const isHeavy = app.build === "HEAVY";
@@ -1926,16 +2018,18 @@
     const rExt = phys.reachExtraPx;
     const lExt = phys.legExtraPx;
     const torsoW = isHeavy ? 20 : 16;
-    const torsoX = -Math.round(torsoW / 2);
-    const legW = isHeavy ? 7 : 5;
-    const OL = "#09090b";
+    const torsoX = -torsoW / 2;
+    const legW = isHeavy ? 7 : 5.4;
+    const OL = "#0d111a";
 
-    // v100: 그라운드 포즈는 실제 키 스케일에 맞춰 그림자와 회전 축을 보정해 매트에 자연스럽게 안착!
+    // 그라운드 포즈는 실제 키 스케일에 맞춰 그림자와 회전 축을 보정해 매트에 자연스럽게 안착 (원본 형태 유지)
     if (pose === "GROUND_BOT" || pose === "KO_DOWN") {
       const shW = Math.round(56 * hScale);
-      ctx.fillStyle = "rgba(15,23,42,0.34)";
-      ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 12), shW, 6);
       ctx.save();
+      ctx.fillStyle = "rgba(15,23,42,0.34)";
+      ctx.beginPath();
+      ctx.ellipse(px, py + 15, shW / 2, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.translate(Math.round(px), Math.round(py + 10));
       ctx.rotate(s === 1 ? -1.42 : 1.42);
       drawPixelFighter(ctx, 0, Math.round(8 * hScale), app, pose === "KO_DOWN" ? "KO_BODY" : "GUARD", s, animPhase, hitFlash, false);
@@ -1945,9 +2039,11 @@
 
     if (pose === "GROUND_TOP" || pose === "GNP") {
       const shW = Math.round(40 * hScale);
-      ctx.fillStyle = "rgba(15,23,42,0.28)";
-      ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 13), shW, 5);
       ctx.save();
+      ctx.fillStyle = "rgba(15,23,42,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(px, py + 15, shW / 2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.translate(Math.round(px), Math.round(py - Math.round(3 * hScale)));
       ctx.rotate(s === 1 ? 0.36 : -0.36);
       drawPixelFighter(ctx, 0, 0, app, "GNP_BODY", s, animPhase, hitFlash, false);
@@ -1957,9 +2053,11 @@
 
     if (pose === "SUB") {
       const shW = Math.round(40 * hScale);
-      ctx.fillStyle = "rgba(15,23,42,0.28)";
-      ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 13), shW, 5);
       ctx.save();
+      ctx.fillStyle = "rgba(15,23,42,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(px, py + 15, shW / 2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.translate(Math.round(px), Math.round(py - Math.round(1 * hScale)));
       ctx.rotate(s === 1 ? 0.52 : -0.52);
       drawPixelFighter(ctx, 0, 0, app, "SUB_BODY", s, animPhase, hitFlash, false);
@@ -1969,304 +2067,457 @@
 
     const isGroundReused = pose === "GNP_BODY" || pose === "SUB_BODY" || pose === "KO_BODY";
 
-    // 밝은 옥타곤 매트 위 부드러운 그림자 (발바닥 y = py + 19 에 정확히 정렬)
+    // 부드러운 타원 그림자 (발바닥 y = py + 19 기준선 정확히 정렬)
     if (!isGroundReused) {
-      const shW = Math.round((isHeavy ? 34 : 28) * hScale);
+      const shW = (isHeavy ? 18 : 15) * hScale;
+      ctx.save();
       ctx.fillStyle = "rgba(15,23,42,0.28)";
-      ctx.fillRect(Math.round(px - shW / 2), Math.round(py + 19), shW, 4);
-      ctx.fillRect(Math.round(px - (shW - 8) / 2), Math.round(py + 22), Math.max(10, shW - 8), 2);
+      ctx.beginPath();
+      ctx.ellipse(px, py + 20.5, shW, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(15,23,42,0.16)";
+      ctx.beginPath();
+      ctx.ellipse(px, py + 21, shW + 3, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // 발바닥 기준선(py + 19) 피벗으로 균일 스케일 적용 -> 2~2.5등신 원본 비율 유지 + 발바닥 매트 완벽 정렬!
+    // 발바닥 기준선(py + 19) 피벗 균일 스케일링
     ctx.save();
-    ctx.translate(Math.round(px), Math.round(py + 19));
+    ctx.translate(px, py + 19);
     ctx.scale(hScale, hScale);
     ctx.translate(0, -19);
 
-    const pxRect = (x, y, w, h, col) => {
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fillRect(Math.round(s === 1 ? x : -(x + w)), Math.round(y), Math.round(w), Math.round(h));
-    };
-    const pxBox = (x, y, w, h, col, ol) => {
-      const o = ol || OL;
-      ctx.fillStyle = hitFlash ? "#ffffff" : o;
-      ctx.fillRect(Math.round(s === 1 ? x - 1 : -(x + w + 1)), Math.round(y - 1), Math.round(w + 2), Math.round(h + 2));
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fillRect(Math.round(s === 1 ? x : -(x + w)), Math.round(y), Math.round(w), Math.round(h));
-    };
-    const pxRoundedHead = (x, y, w, h, col) => {
-      // v103: image_f74fab.jpg 스타일 이중 라운드 코너 2등신 치비 헤드 (두꺼운 #09090b 외곽선)
-      const ox = (rx, rw) => Math.round(s === 1 ? rx : -(rx + rw));
-      ctx.fillStyle = hitFlash ? "#ffffff" : OL;
-      ctx.fillRect(ox(x + 2, w - 4), Math.round(y - 1), Math.round(w - 4), Math.round(h + 2));
-      ctx.fillRect(ox(x + 1, w - 2), Math.round(y),     Math.round(w - 2), Math.round(h));
-      ctx.fillRect(ox(x - 1, w + 2), Math.round(y + 2), Math.round(w + 2), Math.round(h - 4));
-      ctx.fillStyle = hitFlash ? "#ffffff" : col;
-      ctx.fillRect(ox(x + 2, w - 4), Math.round(y),     Math.round(w - 4), Math.round(h));
-      ctx.fillRect(ox(x,     w),     Math.round(y + 2), Math.round(w),     Math.round(h - 4));
-      ctx.fillRect(ox(x + 1, w - 2), Math.round(y + 1), Math.round(w - 2), Math.round(h - 2));
+    const mx = (x, w) => (s === 1 ? x : -(x + w));
+    const mcx = (x) => (s === 1 ? x : -x);
+
+    const rrPath = (x, y, w, h, r) => {
+      const rx = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + rx, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rx);
+      ctx.arcTo(x + w, y + h, x, y + h, rx);
+      ctx.arcTo(x, y + h, x, y, rx);
+      ctx.arcTo(x, y, x + w, y, rx);
+      ctx.closePath();
     };
 
-    const bob = isGroundReused ? 0 : Math.round(Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" || pose === "CORNER_WALK" ? 1.5 : 0.7));
-    const lean = (pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 3
-      : (pose === "DODGE" || pose === "SPRAWL" ? -4 : (pose === "GNP_BODY" || pose === "SUB_BODY" ? 3 : 0));
-    const crouchY = (pose === "TAKEDOWN" || pose === "DODGE" || pose === "SPRAWL") ? 5 : (pose === "FLYING_KNEE" ? -6 : 0);
+    const rBox = (x, y, w, h, r, col, ol, lw = 1.25) => {
+      const xx = mx(x, w);
+      rrPath(xx, y, w, h, r);
+      ctx.fillStyle = hitFlash ? "#ffffff" : col;
+      ctx.fill();
+      if (ol !== null) {
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = hitFlash ? "#ffffff" : (ol || OL);
+        ctx.stroke();
+      }
+    };
+
+    const rFill = (x, y, w, h, r, col) => {
+      const xx = mx(x, w);
+      rrPath(xx, y, w, h, r);
+      ctx.fillStyle = hitFlash ? "#ffffff" : col;
+      ctx.fill();
+    };
+
+    const rEllipse = (cx, cy, rx, ry, col, ol = null, lw = 1.2) => {
+      ctx.beginPath();
+      ctx.ellipse(mcx(cx), cy, Math.max(0.4, rx), Math.max(0.4, ry), 0, 0, Math.PI * 2);
+      ctx.fillStyle = hitFlash ? "#ffffff" : col;
+      ctx.fill();
+      if (ol) {
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = hitFlash ? "#ffffff" : ol;
+        ctx.stroke();
+      }
+    };
+
+    const bob = isGroundReused ? 0 : Math.sin(animPhase * 6) * (pose === "STEP" || pose === "IDLE" || pose === "CORNER_WALK" ? 1.4 : 0.65);
+    const lean = (pose === "JAB" || pose === "CROSS" || pose === "HOOK" || pose === "TAKEDOWN" || pose === "SPIN_BACKFIST") ? 2.6
+      : (pose === "DODGE" || pose === "SPRAWL" ? -3.4 : (pose === "GNP_BODY" || pose === "SUB_BODY" ? 2.5 : 0));
+    const crouchY = (pose === "TAKEDOWN" || pose === "DODGE" || pose === "SPRAWL") ? 4.4 : (pose === "FLYING_KNEE" ? -5.5 : 0);
     const baseY = bob + crouchY;
 
-    // 1. 짧고 튼튼한 다리 + 검은 발끝
+    // 1. 둥글고 탄탄한 다리 + 발
     if (pose === "LOW_KICK") {
-      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
-      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
+      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
+      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
       const lkW = Math.max(15, 20 + lExt);
-      pxBox(2, 7 + baseY, lkW, 6, app.skin.base);
-      pxRect(2 + lkW - 5, 7 + baseY, 5, 5, app.skin.hi);
+      rBox(2, 7 + baseY, lkW, 5.8, 2.8, app.skin.base, OL, 1.2);
+      rFill(2 + lkW - 5.5, 7.6 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
     } else if (pose === "MIDDLE_KICK") {
       const mkW = Math.max(16, 21 + lExt);
-      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
-      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
-      pxBox(2, 1 + baseY, mkW, 6, app.skin.base);
-      pxRect(2 + mkW - 5, 1 + baseY, 5, 5, app.skin.hi);
+      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
+      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
+      rBox(2, 1 + baseY, mkW, 5.8, 2.8, app.skin.base, OL, 1.2);
+      rFill(2 + mkW - 5.5, 1.6 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
     } else if (pose === "HIGH_KICK") {
       const hkW = Math.max(17, 22 + lExt);
-      pxBox(torsoX + 1, 9 + baseY, legW, 10, app.skin.shade);
-      pxRect(torsoX + 1, 17 + baseY, legW, 2, OL);
-      pxBox(2, -7 + baseY, hkW, 6, app.skin.base);
-      pxRect(2 + hkW - 5, -8 + baseY, 5, 5, app.skin.hi);
+      rBox(torsoX + 1, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
+      rEllipse(torsoX + 1 + legW / 2, 18.2 + baseY, legW * 0.56, 1.8, OL);
+      rBox(2, -7 + baseY, hkW, 5.8, 2.8, app.skin.base, OL, 1.2);
+      rFill(2 + hkW - 5.5, -6.4 + baseY, 4.8, 3.6, 1.8, app.skin.hi);
     } else if (pose === "KNEE" || pose === "FLYING_KNEE") {
-      pxBox(torsoX + 2, 9 + baseY, legW, 10, app.skin.shade);
-      pxBox(3, -1 + baseY, 10, 9, app.skin.base);
-      pxRect(9, 1 + baseY, 4, 4, app.skin.hi);
+      rBox(torsoX + 2, 9 + baseY, legW, 9.5, 2.4, app.skin.shade, OL, 1.2);
+      rBox(3, -1 + baseY, 10, 8.6, 3.2, app.skin.base, OL, 1.2);
+      rFill(8.5, 0.8 + baseY, 3.8, 3.2, 1.5, app.skin.hi);
     } else {
-      const stepOsc = (pose === "STEP" || pose === "CORNER_WALK") ? Math.round(Math.sin(animPhase * 9) * 3) : 0;
-      pxBox(torsoX + 1 - stepOsc, 10 + baseY, legW, 9, app.skin.shade);
-      pxRect(torsoX + 1 - stepOsc, 17 + baseY, legW, 2, OL);
-      pxBox(torsoX + torsoW - legW - 1 + stepOsc, 10 + baseY, legW, 9, app.skin.base);
-      pxRect(torsoX + torsoW - legW - 1 + stepOsc, 17 + baseY, legW, 2, OL);
+      const stepOsc = (pose === "STEP" || pose === "CORNER_WALK") ? Math.sin(animPhase * 9) * 2.6 : 0;
+      rBox(torsoX + 1 - stepOsc, 9.8 + baseY, legW, 8.8, 2.5, app.skin.shade, OL, 1.2);
+      rEllipse(torsoX + 1 - stepOsc + legW / 2 + 0.4, 18.2 + baseY, legW * 0.60, 1.85, "#161b26", OL, 0.9);
+      rBox(torsoX + torsoW - legW - 1 + stepOsc, 9.8 + baseY, legW, 8.8, 2.5, app.skin.base, OL, 1.2);
+      rEllipse(torsoX + torsoW - legW - 1 + stepOsc + legW / 2 + 0.5, 18.2 + baseY, legW * 0.60, 1.85, "#161b26", OL, 0.9);
     }
 
-    // 2. 파이트 쇼츠 (굵은 아웃라인 + 국기 밴드/스트라이프/카모)
-    pxBox(torsoX + lean, 3 + baseY, torsoW, 8, app.shortsBase);
-    pxRect(torsoX + lean, 3 + baseY, torsoW, 2, "#111827");
-    pxRect(torsoX + lean + Math.floor(torsoW / 2) - 1, 8 + baseY, 2, 3, OL);
+    // 2. 둥근 파이트 쇼츠 (패턴 4종 + 깔끔한 허리 밴드)
+    rBox(torsoX + lean, 2.8 + baseY, torsoW, 8.2, 3.0, app.shortsBase, OL, 1.25);
+    rFill(torsoX + lean + 0.6, 3.2 + baseY, torsoW - 1.2, 2.1, 1.0, "#111827");
     if (app.shortsPattern === "STRIPE") {
-      pxRect(torsoX + lean + 1, 5 + baseY, 3, 6, app.shortsAccent);
-      pxRect(torsoX + lean + torsoW - 4, 5 + baseY, 3, 6, app.shortsAccent);
+      rFill(torsoX + lean + 1.4, 5.2 + baseY, 2.8, 5.2, 1.1, app.shortsAccent);
+      rFill(torsoX + lean + torsoW - 4.2, 5.2 + baseY, 2.8, 5.2, 1.1, app.shortsAccent);
     } else if (app.shortsPattern === "CAMO") {
-      pxRect(torsoX + lean + 2, 6 + baseY, 4, 2, shadeHexV96(app.shortsBase, -38));
-      pxRect(torsoX + lean + 8, 7 + baseY, 5, 2, shadeHexV96(app.shortsBase, 30));
-      pxRect(torsoX + lean + 3, 8 + baseY, 3, 2, "#1f2937");
+      rEllipse(torsoX + lean + 4.0, 6.9 + baseY, 2.2, 1.3, shadeHexV96(app.shortsBase, -38));
+      rEllipse(torsoX + lean + 10.6, 7.6 + baseY, 2.6, 1.4, shadeHexV96(app.shortsBase, 30));
+      rEllipse(torsoX + lean + 5.2, 9.1 + baseY, 1.9, 1.0, "#1f2937");
     } else if (app.shortsPattern === "FLAG_BAND") {
-      pxRect(torsoX + lean, 3 + baseY, torsoW, 2, app.shortsAccent);
-      pxRect(torsoX + lean, 9 + baseY, torsoW, 2, app.shortsAccent);
+      rFill(torsoX + lean + 0.5, 3.1 + baseY, torsoW - 1.0, 1.9, 0.9, app.shortsAccent);
+      rFill(torsoX + lean + 0.5, 8.9 + baseY, torsoW - 1.0, 1.8, 0.9, app.shortsAccent);
     } else {
-      pxRect(torsoX + lean + 2, 6 + baseY, 3, 3, app.shortsAccent);
+      rEllipse(torsoX + lean + 3.8, 7.2 + baseY, 1.8, 1.8, app.shortsAccent);
     }
+    // 가랑이 중앙 슬릿
+    rFill(torsoX + lean + torsoW / 2 - 0.8, 8.2 + baseY, 1.6, 2.8, 0.8, OL);
 
-    // 3. 짧고 다부진 상체 (3톤 근육 셰이딩 + 가슴 타투)
-    pxBox(torsoX + lean, -9 + baseY, torsoW, 12, app.skin.base);
-    pxRect(torsoX + lean, -9 + baseY, 4, 12, app.skin.shade);
-    pxRect(torsoX + lean + torsoW - 5, -7 + baseY, 4, 5, app.skin.hi);
-    pxRect(torsoX + lean + 4, -2 + baseY, torsoW - 8, 1, app.skin.shade); // 흉근 라인
+    // 3. 부드럽고 다부진 상체 (3톤 근육 입체 음영 + 가슴 타투)
+    rBox(torsoX + lean, -9.2 + baseY, torsoW, 12.6, 4.2, app.skin.base, OL, 1.25);
+    rFill(torsoX + lean + 0.8, -8.2 + baseY, 3.8, 10.6, 2.0, app.skin.shade);
+    rEllipse(torsoX + lean + torsoW - 4.2, -4.6 + baseY, 2.6, 2.2, app.skin.hi);
+    // 은은한 흉근/복근 라인
+    rFill(torsoX + lean + 4.4, -2.0 + baseY, torsoW - 8.8, 0.9, 0.45, app.skin.shade);
     if (app.tattoo === "CHEST" || app.tattoo === "BOTH") {
-      pxRect(torsoX + lean + 4, -7 + baseY, 5, 2, "rgba(18,22,30,0.58)");
-      pxRect(torsoX + lean + 6, -5 + baseY, 4, 2, "rgba(18,22,30,0.48)");
+      rEllipse(torsoX + lean + 6.4, -5.8 + baseY, 2.8, 1.3, "rgba(18,22,30,0.50)");
+      rEllipse(torsoX + lean + 8.6, -4.1 + baseY, 2.1, 1.0, "rgba(18,22,30,0.40)");
     }
 
-    // 4. v103 둥근 2등신 치비 빅 헤드 (image_f74fab.jpg 비율: 22x20px + 입체 3톤 셰이딩 + 귀)
-    const hw = 22, hh = 20;
-    const hx = -11 + lean;
-    const hy = -30 + baseY;
-    // 둥근 귀 (속 음영 포함)
-    pxBox(hx - 3, hy + 8, 4, 5, app.skin.base);
-    pxRect(hx - 2, hy + 9, 2, 2, app.skin.shade);
-    pxRoundedHead(hx, hy, hw, hh, app.skin.base);
-    // 얼굴 3톤 입체 셰이딩 (이마/광대 상단 하이라이트 + 측면/턱선 음영)
-    pxRect(hx + 1, hy + 2, 3, hh - 5, app.skin.shade);
-    pxRect(hx + 3, hy + hh - 3, hw - 6, 2, app.skin.shade);
-    pxRect(hx + 6, hy + 2, 9, 2, app.skin.hi);
-    pxRect(hx + 8, hy + 4, 5, 1, app.skin.hi);
-    pxRect(hx + 14, hy + 12, 3, 2, app.skin.hi);
+    // 4. 메이플스토리 감성 둥글둥글 치비 빅 헤드 (23.6 x 21.2 부드러운 타원 + 볼터치 + 귀)
+    const hw = 23.6, hh = 21.2;
+    const hx = -11.8 + lean;
+    const hy = -30.6 + baseY;
+    const headCx = hx + hw / 2;
+    const headCy = hy + hh / 2;
+    // 둥근 귀
+    rEllipse(hx - 0.5, hy + 11.4, 2.7, 3.0, app.skin.base, OL, 1.15);
+    rEllipse(hx - 0.2, hy + 11.5, 1.3, 1.5, app.skin.shade);
+    // 부드러운 타원형 얼굴 본체
+    rEllipse(headCx, headCy, hw / 2, hh / 2, app.skin.base, OL, 1.35);
+    // 3톤 입체 셰이딩 (좌측/턱선 소프트 음영 + 이마 광택)
+    rEllipse(hx + 4.2, headCy + 1.0, 2.8, 6.2, app.skin.shade);
+    rEllipse(headCx + 0.5, hy + hh - 2.6, 7.6, 1.8, app.skin.shade);
+    rEllipse(headCx + 1.4, hy + 4.0, 5.2, 1.9, app.skin.hi);
+    // 은은한 볼터치 (귀여운 생기 포인트)
+    if (!hitFlash && pose !== "KO_BODY") {
+      rEllipse(hx + 6.4, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
+      rEllipse(hx + 16.8, hy + 13.8, 2.1, 1.1, "rgba(251,113,133,0.28)");
+    }
 
-    // 헤어스타일 (11종 + 푹신한 베이지 양털 파파카!)
+    // 헤어스타일 (11종 + 푹신한 구름형 베이지 양털 파파카!)
     if (app.hairStyle === "PAPAKHA") {
-      // v103: image_f74fab.jpg 스타일 풍성하고 둥근 양털 파파카
-      pxBox(hx - 4, hy - 8, 30, 11, "#e7d8b9");
-      pxBox(hx - 2, hy - 12, 26, 6, "#f3ead4");
-      pxBox(hx + 2, hy - 14, 18, 3, "#f8f2e4");
-      pxRect(hx - 3, hy - 4, 3, 5, "#c5b08b");
-      pxRect(hx + 1, hy - 9, 4, 3, "#fbf6ea");
-      pxRect(hx + 7, hy - 11, 5, 3, "#d4c19e");
-      pxRect(hx + 14, hy - 10, 5, 3, "#fbf6ea");
-      pxRect(hx + 20, hy - 6, 4, 4, "#c5b08b");
-      pxRect(hx + 4, hy - 4, 4, 3, "#cbb792");
-      pxRect(hx + 11, hy - 5, 4, 3, "#fbf6ea");
-      pxRect(hx + 16, hy - 3, 3, 2, "#cbb792");
+      // 푹신하고 둥근 다층 양털 파파카
+      const puffs = [
+        [headCx - 11.2, hy - 2.2, 5.4, 5.0, "#e5d5b5"],
+        [headCx - 6.6,  hy - 6.8, 6.2, 5.4, "#efe4cd"],
+        [headCx + 0.0,  hy - 8.8, 7.0, 5.6, "#f7f0e0"],
+        [headCx + 6.8,  hy - 6.6, 6.2, 5.4, "#efe4cd"],
+        [headCx + 11.2, hy - 2.0, 5.2, 4.9, "#e5d5b5"]
+      ];
+      puffs.forEach(([cx, cy, rx, ry, col]) => rEllipse(cx, cy, rx, ry, col, OL, 1.15));
+      // 내부 하이라이트 & 털 결 음영
+      rEllipse(headCx - 5.2, hy - 6.6, 3.0, 2.1, "#fcf8f0");
+      rEllipse(headCx + 0.5, hy - 8.6, 3.8, 2.3, "#ffffff");
+      rEllipse(headCx + 6.6, hy - 6.4, 2.8, 2.0, "#fcf8f0");
+      rEllipse(headCx - 8.8, hy - 1.2, 2.5, 1.8, "#c8b38e");
+      rEllipse(headCx + 0.0, hy - 2.8, 3.8, 1.8, "#d4c19e");
+      rEllipse(headCx + 8.6, hy - 1.2, 2.4, 1.8, "#c8b38e");
+      rFill(hx - 1.8, hy - 2.0, hw + 3.6, 4.6, 2.2, "#eadcc1");
     } else if (app.hairStyle === "AFRO") {
-      pxBox(hx - 4, hy - 9, 28, 13, app.hairCol.base);
-      pxRect(hx - 1, hy - 7, 8, 3, app.hairCol.hi);
-      pxRect(hx + 12, hy - 6, 5, 3, app.hairCol.hi);
+      rEllipse(headCx - 8.5, hy - 1.5, 6.0, 5.8, app.hairCol.base, OL, 1.15);
+      rEllipse(headCx + 8.5, hy - 1.5, 6.0, 5.8, app.hairCol.base, OL, 1.15);
+      rEllipse(headCx, hy - 5.2, 11.8, 7.2, app.hairCol.base, OL, 1.2);
+      rEllipse(headCx - 3.6, hy - 7.0, 4.4, 2.2, app.hairCol.hi);
+      rEllipse(headCx + 4.8, hy - 5.8, 3.0, 1.7, app.hairCol.hi);
     } else if (app.hairStyle === "CURLY") {
-      pxBox(hx - 1, hy - 6, 22, 8, app.hairCol.base);
-      pxRect(hx + 1, hy - 5, 5, 3, app.hairCol.hi);
-      pxRect(hx + 10, hy - 4, 5, 3, app.hairCol.hi);
+      [-8, -3, 2, 7].forEach((dx, i) => {
+        rEllipse(headCx + dx, hy - 2.0 - (i === 1 || i === 2 ? 1.8 : 0), 4.6, 3.8, app.hairCol.base, OL, 1.1);
+      });
+      rEllipse(headCx - 3.2, hy - 3.2, 3.0, 1.5, app.hairCol.hi);
+      rEllipse(headCx + 4.2, hy - 2.4, 2.8, 1.5, app.hairCol.hi);
     } else if (app.hairStyle === "LONG_BUN") {
-      pxBox(hx - 2, hy - 4, 23, 7, app.hairCol.base);
-      pxBox(hx - 7, hy + 1, 6, 6, app.hairCol.base);
-      pxRect(hx + 3, hy - 3, 7, 2, app.hairCol.hi);
+      rEllipse(hx - 3.8, hy + 3.4, 4.2, 4.0, app.hairCol.base, OL, 1.15);
+      rEllipse(headCx, hy + 0.2, 11.8, 5.2, app.hairCol.base, OL, 1.15);
+      rEllipse(headCx + 2.2, hy - 1.2, 4.6, 1.6, app.hairCol.hi);
     } else if (app.hairStyle === "TWOBLOCK" || app.hairStyle === "CROP") {
-      pxBox(hx - 1, hy - 4, 22, 8, app.hairCol.base);
-      pxRect(hx + 4, hy + 3, 6, 2, app.hairCol.base);
-      pxRect(hx + 11, hy + 3, 6, 2, app.hairCol.hi);
+      rEllipse(headCx, hy + 0.4, 11.6, 5.6, app.hairCol.base, OL, 1.15);
+      rFill(hx + 3.5, hy + 2.6, 6.2, 3.4, 1.6, app.hairCol.base);
+      rFill(hx + 10.6, hy + 2.2, 6.8, 3.5, 1.6, app.hairCol.base);
+      rEllipse(headCx + 1.2, hy - 1.2, 5.0, 1.5, app.hairCol.hi);
     } else if (app.hairStyle === "SLICKBACK") {
-      pxBox(hx - 2, hy - 4, 22, 7, app.hairCol.base);
-      pxRect(hx + 4, hy - 3, 10, 2, app.hairCol.hi);
+      rEllipse(headCx - 0.8, hy - 0.4, 11.8, 4.8, app.hairCol.base, OL, 1.15);
+      rEllipse(headCx + 2.0, hy - 1.6, 5.6, 1.5, app.hairCol.hi);
     } else if (app.hairStyle === "SPIKY") {
-      pxBox(hx - 1, hy - 3, 22, 6, app.hairCol.base);
-      pxRect(hx + 2, hy - 7, 4, 4, app.hairCol.base);
-      pxRect(hx + 10, hy - 8, 4, 5, app.hairCol.hi);
+      rEllipse(headCx, hy + 0.2, 11.2, 4.6, app.hairCol.base, OL, 1.1);
+      rEllipse(headCx - 5.2, hy - 4.0, 3.0, 4.0, app.hairCol.base, OL, 1.0);
+      rEllipse(headCx + 0.4, hy - 5.2, 3.2, 4.6, app.hairCol.base, OL, 1.0);
+      rEllipse(headCx + 5.6, hy - 3.6, 2.8, 3.8, app.hairCol.hi, OL, 1.0);
     } else if (app.hairStyle === "FADE") {
-      // v103: 둥근 상단 크라운 페이드 헤어
-      pxBox(hx + 2, hy - 3, 18, 3, app.hairCol.base);
-      pxBox(hx + 1, hy - 1, 20, 4, app.hairCol.base);
-      pxRect(hx + 1, hy + 3, 3, 4, "rgba(25,22,20,0.62)");
-      pxRect(hx + 1, hy + 7, 2, 3, "rgba(25,22,20,0.35)");
-      pxRect(hx + 5, hy - 2, 8, 2, app.hairCol.hi);
+      rEllipse(headCx, hy + 0.0, 10.8, 4.2, app.hairCol.base, OL, 1.15);
+      rFill(hx + 1.2, hy + 3.4, 3.2, 4.2, 1.4, "rgba(25,22,20,0.52)");
+      rFill(hx + 1.0, hy + 7.2, 2.2, 3.2, 1.0, "rgba(25,22,20,0.28)");
+      rEllipse(headCx + 0.8, hy - 1.0, 4.6, 1.4, app.hairCol.hi);
     } else if (app.hairStyle === "SHORT" || app.hairStyle === "BUZZ") {
-      const shH = app.hairStyle === "BUZZ" ? 3 : 5;
-      pxBox(hx + 2, hy - 2, 18, 2, app.hairCol.base);
-      pxBox(hx + 1, hy, 20, shH, app.hairCol.base);
-      pxRect(hx + 5, hy - 1, 8, 2, app.hairCol.hi);
+      const shRy = app.hairStyle === "BUZZ" ? 3.2 : 4.6;
+      rEllipse(headCx, hy + 0.3, 10.8, shRy, app.hairCol.base, OL, 1.1);
+      rEllipse(headCx + 0.6, hy - 0.8, 4.5, 1.3, app.hairCol.hi);
     } else {
-      // BALD 광택 포인트
-      pxRect(hx + 6, hy + 1, 6, 2, app.skin.hi);
+      // BALD 부드러운 광택 포인트
+      rEllipse(headCx + 1.0, hy + 2.4, 4.4, 1.6, app.skin.hi);
+      rEllipse(headCx - 2.6, hy + 3.6, 1.6, 1.0, "#fff7ed");
     }
 
-    // 눈 / 날카로운 눈썹 / 흰자 광택 (image_00b481.jpg 시그니처 표정)
+    // 5. 메이플스토리 감성 크고 초롱초롱한 눈 (이중 흰 하이라이트 + 부드러운 눈썹)
     const isAngry = ["JAB","CROSS","HOOK","UPPERCUT","SPIN_BACKFIST","LOW_KICK","MIDDLE_KICK","HIGH_KICK","KNEE","FLYING_KNEE","ELBOW","TAKEDOWN","GNP_BODY","SUB_BODY"].includes(pose);
-    const eyeY = hy + 8;
-    pxRect(hx + 11, eyeY + 3, 2, 2, app.skin.shade);
+    const eyeY = hy + 10.2;
+    // 작고 귀여운 코 음영
+    rEllipse(hx + 12.2, eyeY + 2.5, 1.0, 0.7, app.skin.shade);
+
+    const drawGlossyEye = (ecx, ecy) => {
+      // 흰자 + 짙은 외곽선
+      rEllipse(ecx, ecy, 2.55, 2.95, "#ffffff", OL, 0.85);
+      // 짙은 홍채/눈동자 (메이플풍 큼직한 동공)
+      rEllipse(ecx + 0.35, ecy + 0.25, 1.75, 2.25, "#111827");
+      // 하단 은은한 브라운/슬레이트 반사광
+      rEllipse(ecx + 0.35, ecy + 1.4, 1.05, 0.65, "#3b475d");
+      // 윤기 나는 이중 흰 하이라이트 (큰 원 + 작은 점)
+      rEllipse(ecx - 0.45, ecy - 0.9, 0.92, 0.92, "#ffffff");
+      rEllipse(ecx + 0.95, ecy + 0.95, 0.48, 0.48, "#f8fafc");
+    };
+
     if (pose === "KO_BODY") {
-      pxRect(hx + 6, eyeY, 1, 1, OL); pxRect(hx + 8, eyeY, 1, 1, OL); pxRect(hx + 7, eyeY + 1, 1, 1, OL); pxRect(hx + 6, eyeY + 2, 1, 1, OL); pxRect(hx + 8, eyeY + 2, 1, 1, OL);
-      pxRect(hx + 13, eyeY, 1, 1, OL); pxRect(hx + 15, eyeY, 1, 1, OL); pxRect(hx + 14, eyeY + 1, 1, 1, OL); pxRect(hx + 13, eyeY + 2, 1, 1, OL); pxRect(hx + 15, eyeY + 2, 1, 1, OL);
+      ctx.save();
+      ctx.strokeStyle = OL;
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = "round";
+      [hx + 8.0, hx + 15.2].forEach(ex => {
+        const cx = mcx(ex);
+        ctx.beginPath();
+        ctx.moveTo(cx - 1.8, eyeY - 1.6); ctx.lineTo(cx + 1.8, eyeY + 1.6);
+        ctx.moveTo(cx + 1.8, eyeY - 1.6); ctx.lineTo(cx - 1.8, eyeY + 1.6);
+        ctx.stroke();
+      });
+      ctx.restore();
     } else if (hitFlash) {
-      pxRect(hx + 6, eyeY + 1, 4, 2, OL);
-      pxRect(hx + 13, eyeY + 1, 4, 2, OL);
+      rFill(hx + 6.0, eyeY - 0.5, 4.4, 1.8, 0.9, OL);
+      rFill(hx + 13.0, eyeY - 0.5, 4.4, 1.8, 0.9, OL);
     } else {
-      // 흰자 + 진한 눈동자 + 1px 하이라이트
-      pxRect(hx + 6, eyeY, 4, 4, "#ffffff");
-      pxRect(hx + 13, eyeY, 4, 4, "#ffffff");
-      pxRect(hx + 8, eyeY + 1, 2, 3, "#0b0d12");
-      pxRect(hx + 15, eyeY + 1, 2, 3, "#0b0d12");
-      pxRect(hx + 7, eyeY + 1, 1, 1, "#f8fafc");
-      pxRect(hx + 14, eyeY + 1, 1, 1, "#f8fafc");
-      // 날카로운 눈썹
-      const bH = app.browStyle === "THICK" ? 2 : 2;
-      pxRect(hx + 5, isAngry ? eyeY - 2 : eyeY - 3, 5, bH, "#0f0e13");
-      pxRect(hx + 12, isAngry ? eyeY - 2 : eyeY - 3, 5, bH, "#0f0e13");
+      drawGlossyEye(hx + 8.1, eyeY);
+      drawGlossyEye(hx + 15.1, eyeY);
+      // 부드럽고 또렷한 눈썹
+      ctx.save();
+      ctx.strokeStyle = "#11131a";
+      ctx.lineWidth = app.browStyle === "THICK" ? 1.85 : 1.5;
+      ctx.lineCap = "round";
       if (isAngry) {
-        pxRect(hx + 9, eyeY - 1, 2, 1, "#0f0e13");
-        pxRect(hx + 12, eyeY - 1, 2, 1, "#0f0e13");
+        ctx.beginPath();
+        ctx.moveTo(mcx(hx + 5.6), eyeY - 4.0); ctx.lineTo(mcx(hx + 10.2), eyeY - 2.9);
+        ctx.moveTo(mcx(hx + 13.0), eyeY - 2.9); ctx.lineTo(mcx(hx + 17.6), eyeY - 4.0);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(mcx(hx + 5.8), eyeY - 3.6); ctx.quadraticCurveTo(mcx(hx + 8.0), eyeY - 4.5, mcx(hx + 10.2), eyeY - 3.5);
+        ctx.moveTo(mcx(hx + 13.0), eyeY - 3.5); ctx.quadraticCurveTo(mcx(hx + 15.2), eyeY - 4.5, mcx(hx + 17.4), eyeY - 3.6);
+        ctx.stroke();
       }
+      ctx.restore();
     }
 
-    // 6종 수염 (NONE / STUBBLE / FULL / CHINSTRAP / GOATEE / MUSTACHE)
+    // 6. 둥근 턱선을 따라 자연스럽게 감싸는 6종 수염 + 표정 입매
     if (app.beard === "FULL") {
-      pxRect(hx + 2, hy + 13, 17, 6, app.hairCol.base);
-      pxRect(hx + 1, hy + 10, 3, 5, app.hairCol.base);
-      pxRect(hx + 7, hy + 14, 6, 2, app.skin.base); // 입 주변 살결
-      pxRect(hx + 8, hy + 15, 4, 1, "#1f1410");
+      rEllipse(headCx, hy + 16.6, 8.8, 4.4, app.hairCol.base, OL, 0.9);
+      rFill(hx + 2.0, hy + 11.4, 2.8, 4.6, 1.4, app.hairCol.base);
+      rEllipse(headCx + 0.6, hy + 15.5, 3.2, 1.3, app.skin.base);
+      rFill(hx + 9.4, hy + 15.4, 4.0, 0.9, 0.45, "#2b1c15");
     } else if (app.beard === "CHINSTRAP") {
-      pxRect(hx + 1, hy + 10, 3, 7, "#111015");
-      pxRect(hx + 3, hy + 16, 15, 3, "#111015");
-      pxRect(hx + 16, hy + 13, 3, 5, "#111015");
-      pxRect(hx + 8, hy + 15, 5, 1, "#1f1410");
+      rFill(hx + 1.6, hy + 11.2, 2.5, 6.2, 1.2, "#15161e");
+      rFill(hx + 3.4, hy + 16.6, 15.8, 2.8, 1.4, "#15161e");
+      rFill(hx + 17.4, hy + 13.0, 2.4, 5.2, 1.2, "#15161e");
+      rFill(hx + 9.4, hy + 15.6, 4.2, 0.9, 0.45, "#2b1c15");
     } else if (app.beard === "GOATEE") {
-      pxRect(hx + 7, hy + 14, 7, 5, app.hairCol.base);
-      pxRect(hx + 9, hy + 15, 3, 1, app.skin.base);
+      rEllipse(headCx + 0.4, hy + 17.0, 3.8, 3.0, app.hairCol.base, OL, 0.8);
+      rEllipse(headCx + 0.5, hy + 15.7, 2.2, 1.0, app.skin.base);
+      rFill(hx + 9.7, hy + 15.6, 3.4, 0.9, 0.45, "#2b1c15");
     } else if (app.beard === "MUSTACHE") {
-      pxRect(hx + 6, hy + 13, 9, 2, app.hairCol.base);
+      rEllipse(headCx + 0.2, hy + 14.8, 4.6, 1.4, app.hairCol.base);
     } else if (app.beard === "STUBBLE") {
-      pxRect(hx + 3, hy + 14, 15, 4, "rgba(25,20,18,0.42)");
-      pxRect(hx + 8, hy + 15, 4, 1, "#2a1f1a");
+      rEllipse(headCx, hy + 16.8, 7.6, 3.0, "rgba(25,20,18,0.32)");
+      rFill(hx + 9.6, hy + 15.8, 3.8, 0.9, 0.45, "#3a261d");
     } else {
-      // 기본 입매
-      pxRect(hx + 9, hy + 15, 4, 1, "#5c3322");
+      // 귀엽고 자신감 있는 곡선 입매
+      ctx.save();
+      ctx.strokeStyle = "#5c3322";
+      ctx.lineWidth = 1.15;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      if (isAngry) {
+        ctx.moveTo(mcx(hx + 9.6), hy + 16.0);
+        ctx.lineTo(mcx(hx + 13.8), hy + 15.6);
+      } else {
+        ctx.moveTo(mcx(hx + 9.6), hy + 15.6);
+        ctx.quadraticCurveTo(mcx(hx + 11.7), hy + 17.0, mcx(hx + 13.8), hy + 15.6);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // 5. 청키 블랙/컬러 MMA 글러브 + 흰/코너 손목 테이핑
+    // 7. 둥글고 청키한 핑거리스 MMA 글러브 + 선명한 코너 손목 테이핑
     const drawGlove = (gx, gy) => {
-      pxBox(gx, gy, 7, 7, "#18181b");
-      pxRect(gx + 1, gy + 1, 2, 2, "#52525b"); // 너클 광택
-      pxRect(gx, gy + 5, 7, 2, app.gloveTape || "#f8fafc");
+      rBox(gx, gy, 7.2, 7.2, 2.9, "#1c202a", OL, 1.25);
+      rEllipse(gx + 2.4, gy + 2.2, 1.4, 1.0, "#64748b");
+      rFill(gx + 0.7, gy + 4.9, 5.8, 1.9, 0.85, app.gloveTape || "#f8fafc");
     };
     const armInk = (ax, ay, aw, ah) => {
       if (app.tattoo === "ARMS" || app.tattoo === "BOTH") {
-        pxRect(ax + 1, ay + 1, Math.max(2, aw - 3), Math.max(2, ah - 2), "rgba(20,24,34,0.55)");
+        rFill(ax + 1, ay + 1, Math.max(2, aw - 2.6), Math.max(2, ah - 2), 1.0, "rgba(20,24,34,0.45)");
       }
     };
 
-    // v100: 실제 팔 리치(reachExtraPx)를 대기·가드·펀치·클린치·파운딩·세리머니 전체에 일관되게 반영
+    // 팔 리치(reachExtraPx) 전 포즈 일관 반영
     if (pose === "WIN_CELEBRATE" || isWinnerCelebrate) {
-      const celExt = Math.round(rExt * 0.6);
-      pxBox(-14 + lean, -25 - celExt + baseY, 5, Math.max(12, 16 + celExt), app.skin.shade);
-      armInk(-14 + lean, -23 - celExt + baseY, 5, Math.max(8, 10 + celExt));
+      const celExt = rExt * 0.6;
+      rBox(-14 + lean, -25 - celExt + baseY, 5.0, Math.max(12, 16 + celExt), 2.3, app.skin.shade, OL, 1.2);
+      armInk(-14 + lean, -23 - celExt + baseY, 5.0, Math.max(8, 10 + celExt));
       drawGlove(-15 + lean, -31 - celExt + baseY);
-      pxBox(9 + lean, -26 - celExt + baseY, 5, Math.max(13, 17 + celExt), app.skin.base);
-      armInk(9 + lean, -24 - celExt + baseY, 5, Math.max(8, 10 + celExt));
+      rBox(9 + lean, -26 - celExt + baseY, 5.0, Math.max(13, 17 + celExt), 2.3, app.skin.base, OL, 1.2);
+      armInk(9 + lean, -24 - celExt + baseY, 5.0, Math.max(8, 10 + celExt));
       drawGlove(8 + lean, -32 - celExt + baseY);
     } else if (pose === "JAB") {
       const jabLen = Math.max(11, 17 + rExt);
-      pxBox(7 + lean, -10 + baseY, jabLen, 5, app.skin.base);
-      armInk(9 + lean, -10 + baseY, Math.max(5, Math.round(jabLen * 0.55)), 5);
-      drawGlove(7 + lean + jabLen - 2, -11 + baseY);
+      rBox(7 + lean, -10 + baseY, jabLen, 5.0, 2.4, app.skin.base, OL, 1.2);
+      armInk(9 + lean, -10 + baseY, Math.max(5, jabLen * 0.55), 5.0);
+      drawGlove(7 + lean + jabLen - 2, -11.2 + baseY);
       drawGlove(0 + lean, -6 + baseY);
     } else if (pose === "CROSS" || pose === "HOOK" || pose === "SPIN_BACKFIST") {
-      const crLen = Math.max(14, 21 + Math.round(rExt * 1.15));
-      pxBox(5 + lean, -12 + baseY, crLen, 6, app.skin.base);
-      armInk(7 + lean, -12 + baseY, Math.max(6, Math.round(crLen * 0.55)), 6);
+      const crLen = Math.max(14, 21 + rExt * 1.15);
+      rBox(5 + lean, -12 + baseY, crLen, 5.6, 2.6, app.skin.base, OL, 1.2);
+      armInk(7 + lean, -12 + baseY, Math.max(6, crLen * 0.55), 5.6);
       drawGlove(5 + lean + crLen - 3, -13 + baseY);
       drawGlove(-3 + lean, -7 + baseY);
     } else if (pose === "UPPERCUT") {
-      const upExt = Math.round(rExt * 0.6);
-      pxBox(6 + lean, -20 - upExt + baseY, 7, Math.max(11, 15 + upExt), app.skin.base);
-      drawGlove(9 + lean, -26 - upExt + baseY);
+      const upExt = rExt * 0.6;
+      rBox(6 + lean, -20 - upExt + baseY, 6.4, Math.max(11, 15 + upExt), 2.8, app.skin.base, OL, 1.2);
+      drawGlove(8.5 + lean, -26 - upExt + baseY);
       drawGlove(-3 + lean, -6 + baseY);
     } else if (pose === "ELBOW") {
-      const elExt = Math.round(rExt * 0.55);
-      pxBox(7 + lean, -13 + baseY, Math.max(9, 13 + elExt), 6, app.skin.base);
-      pxRect(17 + elExt + lean, -12 + baseY, 4, 4, app.skin.hi);
+      const elExt = rExt * 0.55;
+      rBox(7 + lean, -13 + baseY, Math.max(9, 13 + elExt), 5.6, 2.6, app.skin.base, OL, 1.2);
+      rEllipse(18.5 + elExt + lean, -10.2 + baseY, 2.4, 2.2, app.skin.hi);
       drawGlove(1 + lean, -7 + baseY);
     } else if (pose === "GUARD") {
-      const gdExt = Math.round(rExt * 0.55);
-      const gdArmX = Math.max(2, 4 + lean + Math.round(gdExt * 0.35));
-      pxBox(gdArmX, -19 + baseY, Math.max(5, 6 + Math.max(0, Math.round(gdExt * 0.3))), 12, app.skin.base);
+      const gdExt = rExt * 0.55;
+      const gdArmX = Math.max(2, 4 + lean + gdExt * 0.35);
+      rBox(gdArmX, -19 + baseY, Math.max(5, 5.8 + Math.max(0, gdExt * 0.3)), 12, 2.6, app.skin.base, OL, 1.2);
       drawGlove(Math.max(4, 6 + lean + gdExt), -23 + baseY);
       drawGlove(0 + lean, -20 + baseY);
     } else if (pose === "TAKEDOWN" || pose === "CLINCH" || pose === "SUB" || pose === "SUB_BODY" || pose === "SPRAWL") {
-      const clExt = Math.round(rExt * 0.7);
+      const clExt = rExt * 0.7;
       const clLen1 = Math.max(9, 14 + clExt);
       const clLen2 = Math.max(8, 13 + clExt);
-      pxBox(6 + lean, -8 + baseY, clLen1, 5, app.skin.base);
-      drawGlove(6 + lean + clLen1 - 2, -9 + baseY);
-      pxBox(4 + lean, -2 + baseY, clLen2, 5, app.skin.shade);
-      drawGlove(4 + lean + clLen2 - 1, -3 + baseY);
+      rBox(6 + lean, -8 + baseY, clLen1, 5.0, 2.4, app.skin.base, OL, 1.2);
+      drawGlove(6 + lean + clLen1 - 2, -9.2 + baseY);
+      rBox(4 + lean, -2 + baseY, clLen2, 5.0, 2.4, app.skin.shade, OL, 1.2);
+      drawGlove(4 + lean + clLen2 - 1, -3.2 + baseY);
     } else if (pose === "GNP" || pose === "GNP_BODY") {
-      const gnExt = Math.round(rExt * 0.5);
+      const gnExt = rExt * 0.5;
       const punchDown = Math.sin(animPhase * 12) > 0 ? 4 : -4;
-      pxBox(6 + lean, -8 + baseY + punchDown, 10, Math.max(7, 10 + gnExt), app.skin.base);
-      drawGlove(11 + lean, 1 + gnExt + baseY + punchDown);
+      rBox(6 + lean, -8 + baseY + punchDown, 9.6, Math.max(7, 10 + gnExt), 3.0, app.skin.base, OL, 1.2);
+      drawGlove(10.5 + lean, 1 + gnExt + baseY + punchDown);
       drawGlove(-1 + lean, -8 + baseY);
     } else {
-      const gBob = Math.round(Math.sin(animPhase * 5) * 1.2);
-      const idleExt = Math.round(rExt * 0.65);
-      // v102: 대기 포즈에서 단신/리치 열세 선수도 자연스럽게 리드 팔이 연결되고, 장신/긴 리치는 확연히 길게 표시
-      const leadArmLen = Math.max(3, 6 + idleExt);
-      pxBox(4 + lean, -8 + baseY + gBob, leadArmLen, 4, app.skin.base);
-      drawGlove(4 + lean + leadArmLen - 1, -10 + baseY + gBob);
+      const gBob = Math.sin(animPhase * 5) * 1.1;
+      const idleExt = rExt * 0.65;
+      const leadArmLen = Math.max(3.5, 6.2 + idleExt);
+      rBox(4 + lean, -8 + baseY + gBob, leadArmLen, 4.4, 2.2, app.skin.base, OL, 1.15);
+      drawGlove(4 + lean + leadArmLen - 1.2, -10.2 + baseY + gBob);
       drawGlove(-2 + lean, -6 + baseY - gBob);
     }
 
     ctx.restore();
+  }
+
+  // === v111: 오프스크린 아바타 캐시 (로스터 / 스카우트 / 통합 랭킹 / HOF / 개인 통계 고속 1회 렌더링) ===
+  const _avatarCacheV111 = new Map();
+  function getFighterAvatarDataUrlV111(fighter, opts = {}) {
+    if (!fighter || typeof document === "undefined") return "";
+    const mode = opts.mode || "full"; // "full" | "bust"
+    const w = opts.w || (mode === "bust" ? 64 : 96);
+    const h = opts.h || (mode === "bust" ? 64 : 112);
+    const corner = opts.corner || "A";
+    const pose = opts.pose || "IDLE";
+    const fKey = [
+      fighter.id || fighter.name || "x",
+      fighter.nationality || fighter.countryCode || "",
+      fighter.weightClass || "",
+      fighter.body ? `${fighter.body.height}x${fighter.body.armReach}` : "",
+      fighter.hairStyle || "",
+      fighter.beard || "",
+      mode, w, h, corner, pose
+    ].join("|");
+    if (_avatarCacheV111.has(fKey)) return _avatarCacheV111.get(fKey);
+    try {
+      const app = generatePixelAppearance(fighter, corner);
+      const scale = 2; // 2x Retina 고밀도 렌더링
+      const c = document.createElement("canvas");
+      c.width = w * scale;
+      c.height = h * scale;
+      const ctx = c.getContext("2d");
+      ctx.scale(scale, scale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      if (mode === "bust") {
+        ctx.save();
+        ctx.translate(w / 2, h * 0.96);
+        ctx.scale(1.42, 1.42);
+        drawPixelFighter(ctx, 0, -4, app, pose, 1, 0, false, false);
+        ctx.restore();
+      } else {
+        ctx.save();
+        const phys = computeFighterPhysique(app);
+        // PAPAKHA / AFRO가 위에서 잘리지 않게 상단 여백 자동 보정
+        const fitScale = (app.hairStyle === "PAPAKHA" || app.hairStyle === "AFRO") ? 1.24 : 1.32;
+        const basePy = h * 0.72;
+        ctx.translate(w / 2, basePy);
+        ctx.scale(fitScale / Math.max(0.88, Math.min(1.06, phys.heightScale * 0.98)), fitScale / Math.max(0.88, Math.min(1.06, phys.heightScale * 0.98)));
+        drawPixelFighter(ctx, 0, 0, app, pose, 1, 0, false, false);
+        ctx.restore();
+      }
+      const url = c.toDataURL("image/png");
+      if (_avatarCacheV111.size > 400) _avatarCacheV111.clear();
+      _avatarCacheV111.set(fKey, url);
+      return url;
+    } catch (_) {
+      return "";
+    }
+  }
+  function renderFighterAvatarHtmlV111(fighter, opts = {}) {
+    if (!fighter) return "";
+    const url = getFighterAvatarDataUrlV111(fighter, opts);
+    if (!url) return "";
+    const grade = fighter.effectiveGrade || fighter.grade || "LOCAL";
+    const meta = getTierMetaV110(grade);
+    const key = meta.cssKey || String(meta.code || "LOCAL").toLowerCase();
+    const pot = (meta.code === "MAINCARD" && hasBlackPotV110(fighter)) ? " has-black-pot" : "";
+    const cls = opts.className || (opts.mode === "bust" ? "mma-avatar-bust" : "mma-avatar-box");
+    const szStyle = opts.boxStyle || "";
+    return `<span class="${cls} tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(fighter.name || "")} (${esc(meta.name)})"><img src="${url}" alt="${esc(fighter.name || "파이터")}" loading="lazy" decoding="async" /></span>`;
   }
 
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
@@ -2274,7 +2525,8 @@
     window.BNBC_MMA_PIXEL = {
       generatePixelAppearance,
       computeFighterPhysique,
-      drawPixelFighter
+      drawPixelFighter,
+      getFighterAvatarDataUrlV111
     };
   }
 
@@ -2362,14 +2614,17 @@
     const cw = canvas.width;
     const ch = canvas.height;
     const lw = 380, lh = 210;
+    const dpr = 2; // v111: 2배 고해상도(760x420) 버퍼로 매끄럽고 선명한 곡선 픽셀 렌더링
     if (!drawOctagonFrame._buf) {
       drawOctagonFrame._buf = document.createElement("canvas");
-      drawOctagonFrame._buf.width = lw;
-      drawOctagonFrame._buf.height = lh;
+      drawOctagonFrame._buf.width = lw * dpr;
+      drawOctagonFrame._buf.height = lh * dpr;
     }
     const buf = drawOctagonFrame._buf;
     const bctx = buf.getContext("2d");
-    bctx.imageSmoothingEnabled = false;
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = "high";
 
     const action = (frame && frame.actionType) || "IDLE";
     const actor = (frame && frame.actor) || "A";
@@ -2642,12 +2897,14 @@
         const callEl = containerEl.querySelector("#mma-oct-callout");
         const posChipEl = containerEl.querySelector("#mma-oct-pos-chip");
         if (tagA) {
-          tagA.textContent = ov.nameA;
+          const fa = viewerState.match && viewerState.match.sideA ? viewerState.match.sideA.fighter : null;
+          tagA.innerHTML = `${fa ? renderTierDotV110(fa.effectiveGrade || fa.grade, { hasBlackPot: hasBlackPotV110(fa), sm: true }) : ""}<span>${esc(ov.nameA)}</span>`;
           tagA.style.left = `${Math.max(10, Math.min(90, ov.axPct))}%`;
           tagA.style.top = `${Math.max(14, Math.min(82, ov.ayPct))}%`;
         }
         if (tagB) {
-          tagB.textContent = ov.nameB;
+          const fb = viewerState.match && viewerState.match.sideB ? viewerState.match.sideB.fighter : null;
+          tagB.innerHTML = `${fb ? renderTierDotV110(fb.effectiveGrade || fb.grade, { hasBlackPot: hasBlackPotV110(fb), sm: true }) : ""}<span>${esc(ov.nameB)}</span>`;
           tagB.style.left = `${Math.max(10, Math.min(90, ov.bxPct))}%`;
           tagB.style.top = `${Math.max(14, Math.min(82, ov.byPct))}%`;
         }
@@ -2918,7 +3175,7 @@
     }
   }
 
-  function normalizeAuthenticatedStoreV108(loaded, userInfo) {
+  function normalizeAuthenticatedStore(loaded, userInfo) {
     if (!loaded || !loaded.accounts || !loaded.league || !userInfo || !userInfo.isAuthenticated) return null;
     const expectedUid = String(userInfo.userId || "").trim();
     const loadedUid = String(loaded.currentUserId || "").trim();
@@ -2929,7 +3186,7 @@
     const acc = loaded.accounts[loadedUid];
     if (!acc) return null;
     // 과거 v93/v94 캐시에서 잘못 저장된 게스트 체육관명이 남아 있으면 즉시 오너 짐 명칭으로 교정
-    if (isGuestGymNameV108(acc.gymName)) {
+    if (isGuestGymName(acc.gymName)) {
       acc.gymName = userInfo.displayName;
     }
     return loaded;
@@ -2946,21 +3203,21 @@
     }
 
     // 실제 PIN 로그인 상태: 게스트 로컬 저장소 완전 삭제(격리)
-    purgeGuestStorageOnLoginV108();
+    purgeGuestStorageOnLogin();
 
     const expectedUid = (userInfo && userInfo.userId) || "user_local";
     const ok = sanitizeOwnerKeyV104(expectedUid);
 
     if (bridge && typeof bridge.loadState === "function") {
       try {
-        const loaded = normalizeAuthenticatedStoreV108(bridge.loadState(expectedUid), userInfo);
+        const loaded = normalizeAuthenticatedStore(bridge.loadState(expectedUid), userInfo);
         if (loaded) return loaded;
       } catch (e) { console.error("[MMAGymUI] bridge.loadState 오류:", e); }
     }
     try {
       const perRaw = localStorage.getItem(getPerOwnerStoreKeyV104(ok));
       if (perRaw) {
-        const parsed = normalizeAuthenticatedStoreV108(JSON.parse(perRaw), userInfo);
+        const parsed = normalizeAuthenticatedStore(JSON.parse(perRaw), userInfo);
         if (parsed) return parsed;
       }
     } catch (e) {}
@@ -3652,7 +3909,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     signSponsor(name, baseWeekly) { getMe().sponsor = { name, baseWeekly }; persist(); render(); showToast(`[${name}] 스폰서 계약 체결!`); },
     wakeUp() { const { pvp } = getEngines(); const res = pvp.wakeFromDormancy(getMe()); persist(); render(); showToast(res.message || "복귀 완료"); },
     resetLocalSandbox() {
-      if (!confirm("로컬 테스트 데이터를 완전히 초기화할까요?")) return;
+      if (!confirm("로컬 테스트 캐시만 초기화할까요?\n(PIN 로그인 계정의 Supabase 영구 데이터는 삭제되지 않습니다.)")) return;
       localStorage.removeItem(LOCAL_STORE_KEY);
       store = createDefaultStore(bridge && bridge.getCurrentUser ? bridge.getCurrentUser() : null);
       persist(); render(); showToast("초기화 완료");
@@ -3692,11 +3949,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const gym = pvp.GYMS.find(g => g.tier === me.gymTier) || pvp.GYMS[0];
     const alignText = me.alignment >= 20 ? `선역 (+${me.alignment})` : me.alignment <= -20 ? `악역 (${me.alignment})` : `중립 (${me.alignment})`;
     const user = bridge && bridge.getCurrentUser ? bridge.getCurrentUser() : { isAuthenticated: true, nickname: "로컬", displayName: me.gymName };
-    if (user.isAuthenticated && isGuestGymNameV108(me.gymName)) {
+    if (user.isAuthenticated && isGuestGymName(me.gymName)) {
       me.gymName = user.displayName || `${user.nickname} 짐`;
     }
     const displayGymName = user.isAuthenticated
-      ? (isGuestGymNameV108(me.gymName) ? (user.displayName || `${user.nickname} 짐`) : me.gymName)
+      ? (isGuestGymName(me.gymName) ? (user.displayName || `${user.nickname} 짐`) : me.gymName)
       : (user.displayName || "게스트 체험 (조회·미리보기)");
 
     let banners = "";
@@ -3719,7 +3976,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-hud-top">
           <div class="mma-row">
             <h1 class="mma-title"><span>${esc(displayGymName)}</span> · MMA MANAGER</h1>
-            <span class="mma-badge gold">${esc((window.BNBC_VERSION || "v108") + " · " + (window.BNBC_BUILD_DATE || "2026.12.29"))}</span>
+            <span class="mma-badge gold">${esc((window.BNBC_VERSION || "v111") + " · " + (window.BNBC_BUILD_DATE || "2026.12.29"))}</span>
             <span class="mma-badge purple">관장 유산 Lv.${me.legacyLevel} (+${me.legacyLevel * 5}%)</span>
             <span class="mma-badge ${me.alignment >= 20 ? "mint" : me.alignment <= -20 ? "red" : ""}">${alignText}</span>
           </div>
@@ -3859,18 +4116,21 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const rows = [
       { title: "방어 · 그래플링", cls: "def", items: [["TDD", "TDD"], ["SDEF", "SUB_DEF"], ["SOFF", "SUB_OFF"]] },
       { title: "타격 파워 세부",  cls: "pwr", items: [["PWR", "PWR"], ["R-H", "R_HAND"], ["L-H", "L_HAND"], ["R-K", "R_KICK"], ["L-K", "L_KICK"]] },
-      { title: "센스 · 변칙",    cls: "tec", items: [["VIS", "VISION"], ["UNX", "UNORTHODOX"]] }
+      { title: "센스 · 변칙 · 멘탈", cls: "tec", items: [["VIS", "VISION"], ["UNX", "UNORTHODOX"], ["MNT", "MENTAL"]] }
     ];
     return `<div class="mma-ext-stats-v103">${rows.map(g => `
       <div class="mma-ext-group ${g.cls}">
         <div class="mma-ext-gtitle">${g.title}</div>
         <div class="mma-ext-grid">
           ${g.items.map(([lbl, key]) => {
-            const v = Number.isFinite(Number(ext[key])) ? Number(ext[key]) : 55;
+            const v = Number.isFinite(Number(ext[key])) ? Number(ext[key]) : (key === "MENTAL" && Number.isFinite(Number(f.mental)) ? Number(f.mental) : 55);
             const pct = Math.max(0, Math.min(100, Math.round(v)));
             const vTxt = Number.isInteger(v) ? String(v) : v.toFixed(1);
-            return `<div class="mma-ext-item" title="${key} ${vTxt}">
-              <div class="mma-ext-top"><span>${lbl}</span><strong>${vTxt}</strong></div>
+            const mTag = key === "MENTAL"
+              ? (v >= 74 ? " · 강철 멘탈" : (v >= 50 ? " · 보통" : " · 다혈질"))
+              : "";
+            return `<div class="mma-ext-item${key === "MENTAL" ? " mental-item" : ""}" title="${key} ${vTxt}${mTag}">
+              <div class="mma-ext-top"><span>${lbl}${esc(mTag)}</span><strong>${vTxt}</strong></div>
               <div class="mma-ext-bar"><i style="width:${pct}%"></i></div>
             </div>`;
           }).join("")}
@@ -3942,16 +4202,17 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
     const lockPlan = isSel || (f.suspensionWeeks || 0) > 0;
     return `
-      <div class="mma-fcard ${isSel ? "selected" : ""} ${(f.suspensionWeeks || 0) > 0 ? "injured" : ""} ${eff.curve.isRetireDue ? "retiring" : ""}">
-        <div style="display:flex; justify-content:space-between; gap:8px;">
-          <div>
+      <div class="mma-fcard ${getTierCardClsV110(f)} ${isSel ? "selected" : ""} ${(f.suspensionWeeks || 0) > 0 ? "injured" : ""} ${eff.curve.isRetireDue ? "retiring" : ""}">
+        <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+          ${renderFighterAvatarHtmlV111(f, { mode: "full", w: 78, h: 92 })}
+          <div style="flex:1; min-width:0;">
             <strong style="font-size:1rem;">${esc(f.flag || "🏳️")} ${esc(f.name)}</strong>
             <div class="mma-row" style="margin-top:3px;">
               <span class="mma-badge country">${esc(f.nationality || "대한민국")} (${esc(f.countryCode || "KR")})</span>
               <span class="mma-badge ${ageCls}">${eff.age}세 · ${esc(eff.curve.label)}</span>
               <span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량급" : "중량급"}</span>
-              <span class="mma-badge" style="color:${gradeMeta.color}">${gradeMeta.name}</span>
-              <span class="mma-badge">${TIER_LABEL[f.tier] || f.tier}</span>
+              ${renderTierBadgeV110(f.effectiveGrade || f.grade, { hasBlackPot: hasBlackPotV110(f) })}
+              ${renderStageBadgeV110(f.tier)}
               ${potBadge} ${perkBadge}
               <span class="mma-badge pers-${esc(resolvePersonalityV102(f).badgeCls)}" title="${esc(resolvePersonalityV102(f).desc)}">${esc(resolvePersonalityV102(f).name)}</span>
             </div>
@@ -4035,7 +4296,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const swapBtns = sameSlots.length < 2
             ? `<button class="mma-btn primary sm" data-act="benchSwap" data-bid="${bf.id}" data-rid="">로스터 빈자리 승격</button>`
             : sameSlots.map(sf => `<button class="mma-btn sm" data-act="benchSwap" data-bid="${bf.id}" data-rid="${sf.id}">${esc(sf.name)}와 교체</button>`).join("");
-          return `<div class="mma-move-item"><div><strong>${esc(bf.flag || "")} ${esc(bf.name)}</strong> <span class="mma-badge country">${esc(bf.nationality || "")}</span> <span class="mma-badge ${bf.weightClass === "LIGHT" ? "light" : "heavy"}">${bf.weightClass === "LIGHT" ? "경량" : "중량"}</span> · ${esc(bf.archetypeName)} (PA ${bf.pa})</div><div class="mma-row">${swapBtns}</div></div>`;
+          return `<div class="mma-move-item"><div style="display:flex;align-items:center;gap:8px;">${renderFighterAvatarHtmlV111(bf, { mode: "bust", w: 38, h: 38, className: "mma-avatar-bust sm" })}<div><strong>${esc(bf.flag || "")} ${esc(bf.name)}</strong> ${renderTierBadgeV110(bf.effectiveGrade || bf.grade, { hasBlackPot: hasBlackPotV110(bf), sm: true })} ${renderStageBadgeV110(bf.tier)} <span class="mma-badge country">${esc(bf.nationality || "")}</span> <span class="mma-badge ${bf.weightClass === "LIGHT" ? "light" : "heavy"}">${bf.weightClass === "LIGHT" ? "경량" : "중량"}</span> · ${esc(bf.archetypeName)} (PA ${bf.pa})</div></div><div class="mma-row">${swapBtns}</div></div>`;
         }).join("")
       : `<div class="c-muted">보류함이 비어 있습니다. (최대 2명 보관 가능 · 유지비 0원)</div>`;
 
@@ -4048,7 +4309,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>
           <button class="mma-btn primary" data-act="tab" data-tab="fight">2D 라이브 파이트 →</button>
         </div>
-        <div class="mma-grid-2">${slotHtml("LIGHT", 0)}${slotHtml("LIGHT", 1)}${slotHtml("HEAVY", 0)}${slotHtml("HEAVY", 1)}</div>
+        ${renderTierLegendV110()}<div class="mma-grid-2">${slotHtml("LIGHT", 0)}${slotHtml("LIGHT", 1)}${slotHtml("HEAVY", 0)}${slotHtml("HEAVY", 1)}</div>
       </div>
       <div class="mma-card"><div class="mma-card-head"><h3>연습생 보류함 (${(me.bench || []).length}/2 · 유지비 0원)</h3></div>${benchHtml}</div>`;
   }
@@ -4068,7 +4329,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const assignBtns = sameSlots.length < 2
             ? `<button class="mma-btn primary sm" data-act="trayRoster" data-tid="${f.id}" data-rid="">로스터 즉시 편입</button>`
             : sameSlots.map(sf => `<button class="mma-btn gold sm" data-act="trayRoster" data-tid="${f.id}" data-rid="${sf.id}">${esc(sf.name)} 교체</button>`).join("");
-          return `<div class="mma-fcard" style="border-color:${gm.color}"><div style="display:flex; justify-content:space-between;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong><span class="mma-badge" style="color:${gm.color}">${gm.name}${f.isBonusPull ? " (+1보너스)" : ""}</span></div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : ""}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
+          return `<div class="mma-fcard ${getTierCardClsV110(f)}"><div class="mma-scout-hero">${renderFighterAvatarHtmlV111(f, { mode: "full", w: 80, h: 94 })}</div><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong>${renderTierBadgeV110(f.grade, { hasBlackPot: hasBlackPotV110(f), suffix: f.isBonusPull ? " (+1보너스)" : "" })}</div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : ""}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
         }).join("")}</div></div>` : "";
 
     return `
@@ -4076,14 +4337,23 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-card-head">
           <div>
             <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 16개국 인명 풀)</h2>
-            <div class="c-muted">확률 합계 100.0%: 스트리트 47.8% · 로컬 40.0% · 언더카드 8.0% · 메인카드 3.0%(중 1.0% 블랙잠재력) · 타이틀 1.0% · <strong>블랙 0.2%</strong>(200회 메인카드 천장)</div>
+            <div class="mma-scout-rates">
+              <span class="c-muted">확률 100.0%:</span>
+              ${renderTierBadgeV110("STREET", { sm: true, suffix: " 47.8%" })}
+              ${renderTierBadgeV110("LOCAL", { sm: true, suffix: " 40.0%" })}
+              ${renderTierBadgeV110("UNDERCARD", { sm: true, suffix: " 8.0%" })}
+              ${renderTierBadgeV110("MAINCARD", { sm: true, hasBlackPot: true, suffix: " 3.0%(잠재력1.0%)" })}
+              ${renderTierBadgeV110("TITLE", { sm: true, suffix: " 1.0%" })}
+              ${renderTierBadgeV110("BLACK", { sm: true, suffix: " 0.2%" })}
+              <span class="c-muted">(200회 메인카드 천장)</span>
+            </div>
           </div>
           <div class="mma-row">
             <button class="mma-btn ${gachaBannerWeight === "LIGHT" ? "primary" : ""}" data-act="bannerWc" data-wc="LIGHT">경량급 배너</button>
             <button class="mma-btn ${gachaBannerWeight === "HEAVY" ? "gold" : ""}" data-act="bannerWc" data-wc="HEAVY">중량급 배너</button>
           </div>
         </div>
-        <div class="mma-grid-4" style="margin-bottom:12px;">
+        ${renderTierLegendV110()}<div class="mma-grid-4" style="margin-bottom:12px;">
           <div class="mma-kpi"><div class="k">이번 주 잔여 한도</div><div class="v c-mint">${remQuota} / 20회</div></div>
           <div class="mma-kpi"><div class="k">메인카드 천장</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">10회 메인카드+ 보장</div><div class="v c-gold">${me.pityMaincard} / 10</div></div>
@@ -4169,8 +4439,14 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const wed = getWedLiveClockState();
     const lockedSparring = sched.isWednesdayKst;
 
-    const sideAName = myMatch && myMatch.sideA && myMatch.sideA.fighter ? `${myMatch.sideA.fighter.flag || ""} ${myMatch.sideA.fighter.name}` : (f ? `${f.flag || ""} ${f.name}` : "출전자 대기");
-    const sideBName = myMatch && myMatch.sideB && myMatch.sideB.fighter ? `${myMatch.sideB.fighter.flag || ""} ${myMatch.sideB.fighter.name}` : "상대 매칭 대기";
+    const sideAFighter = myMatch && myMatch.sideA && myMatch.sideA.fighter ? myMatch.sideA.fighter : f;
+    const sideBFighter = myMatch && myMatch.sideB && myMatch.sideB.fighter ? myMatch.sideB.fighter : null;
+    const sideAName = sideAFighter ? `${sideAFighter.flag || ""} ${sideAFighter.name}` : "출전자 대기";
+    const sideBName = sideBFighter ? `${sideBFighter.flag || ""} ${sideBFighter.name}` : "상대 매칭 대기";
+    const sideATierDot = sideAFighter ? renderTierDotV110(sideAFighter.effectiveGrade || sideAFighter.grade, { hasBlackPot: hasBlackPotV110(sideAFighter), sm: true }) : "";
+    const sideATierBadge = sideAFighter ? renderTierBadgeV110(sideAFighter.effectiveGrade || sideAFighter.grade, { hasBlackPot: hasBlackPotV110(sideAFighter), sm: true }) : "";
+    const sideBTierDot = sideBFighter ? renderTierDotV110(sideBFighter.effectiveGrade || sideBFighter.grade, { hasBlackPot: hasBlackPotV110(sideBFighter), sm: true }) : "";
+    const sideBTierBadge = sideBFighter ? renderTierBadgeV110(sideBFighter.effectiveGrade || sideBFighter.grade, { hasBlackPot: hasBlackPotV110(sideBFighter), sm: true }) : "";
 
     // v100: 체급별 완전 분리 챔피언 & 사전 신청 / 대진표 / 우선권 순위표
     auditBbLiveAutoReplacementV100({}, true);
@@ -4198,9 +4474,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         ? slot.map(fi => {
             const isPicked = curEntry && curEntry.fighterId === fi.id;
             const unavail = pvp.getFighterUnavailableReason ? pvp.getFighterUnavailableReason(fi) : null;
-            return `<div class="mma-bbreg-row ${isPicked ? "picked" : ""}">
+            return `<div class="mma-bbreg-row tier-${getTierMetaV110(fi.effectiveGrade || fi.grade).cssKey}${hasBlackPotV110(fi) ? " has-black-pot" : ""} ${isPicked ? "picked" : ""}">
               <div>
-                <strong>${esc(fi.flag || "")} ${esc(fi.name)}</strong>
+                <strong>${esc(fi.flag || "")} ${esc(fi.name)}</strong> ${renderTierBadgeV110(fi.effectiveGrade || fi.grade, { hasBlackPot: hasBlackPotV110(fi), sm: true })} ${renderStageBadgeV110(fi.tier)}
                 <span class="c-muted" style="font-size:0.74rem;"> · 연승 ${fi.winStreak || 0} · 피니쉬 ${fi.finishes || 0} · ELO ${fi.elo || 1000}</span>
                 ${unavail ? `<span class="mma-badge red">${esc(unavail.label)}</span>` : ""}
               </div>
@@ -4230,7 +4506,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <table class="mma-table"><thead><tr><th>순위</th><th>선수</th><th class="num">연승</th><th class="num">피니쉬</th><th class="num">우선권 점수</th></tr></thead><tbody>
         ${list.slice(0, 6).map(r => `<tr>
           <td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
-          <td><strong>${esc(r.fighter.name)}</strong>${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
+          <td><strong>${esc(r.fighter.name)}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
           <td class="num c-mint">${r.priority.winStreak}연승</td>
           <td class="num">${r.priority.finishes}회 (${Math.round(r.priority.finishRate)}%)</td>
           <td class="num c-gold">${r.priority.score.toLocaleString()}</td>
@@ -4244,8 +4520,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const isSel = (viewerState.match && viewerState.match.matchId === m.matchId) || (!viewerState.match && bbLiveSelectedMatchId === m.matchId);
           const pct = sched.isLiveNow ? Math.min(100, Math.max(0, Math.round(((Date.now() - sched.wedStartMs) / 900000) * 100))) : (sched.isPostMatch ? 100 : 0);
           const wcLbl = m.weightClass === "HEAVY" ? "중량급" : "경량급";
-          const fAName = (m.sideA.fighterName) || (((store.accounts[m.sideA.userId] && store.accounts[m.sideA.userId].roster && store.accounts[m.sideA.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideA.fighterId) || {}).name || m.sideA.gymName;
-          const fBName = m.isAiRookieMatch && m.sideB.npcSnapshot ? m.sideB.npcSnapshot.name : (((store.accounts[m.sideB.userId] && store.accounts[m.sideB.userId].roster && store.accounts[m.sideB.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideB.fighterId) || {}).name || m.sideB.gymName;
+          const fAObj = (((store.accounts[m.sideA.userId] && store.accounts[m.sideA.userId].roster && store.accounts[m.sideA.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideA.fighterId)) || m.sideA.fighter || null;
+          const fBObj = (m.isAiRookieMatch && m.sideB.npcSnapshot) ? m.sideB.npcSnapshot : ((((store.accounts[m.sideB.userId] && store.accounts[m.sideB.userId].roster && store.accounts[m.sideB.userId].roster[m.weightClass]) || []).find(x => x.id === m.sideB.fighterId)) || m.sideB.fighter || null);
+          const fAName = (m.sideA.fighterName) || (fAObj && fAObj.name) || m.sideA.gymName;
+          const fBName = (fBObj && fBObj.name) || m.sideB.gymName;
+          const fAGrade = fAObj ? (fAObj.effectiveGrade || fAObj.grade) : null;
+          const fBGrade = fBObj ? (fBObj.effectiveGrade || fBObj.grade) : null;
           return `<button type="button" class="mma-bout-card ${isSel ? "active" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">
             <div class="mma-row" style="justify-content:space-between;width:100%;">
               <span class="mma-badge ${m.weightClass === "HEAVY" ? "heavy" : "light"}">${wcLbl}</span>
@@ -4255,7 +4535,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                 ${(m.sideA.autoReplaced || m.sideB.autoReplaced) ? `<span class="mma-badge warn">[자동 대체]</span>` : ""}
               </span>
             </div>
-            <div class="mma-bout-names">${esc(fAName)} <span class="c-muted">vs</span> ${esc(fBName)}</div>
+            <div class="mma-bout-names">${fAGrade ? renderTierDotV110(fAGrade, { hasBlackPot: hasBlackPotV110(fAObj), sm: true }) + " " : ""}${esc(fAName)} <span class="c-muted">vs</span> ${fBGrade ? renderTierDotV110(fBGrade, { hasBlackPot: hasBlackPotV110(fBObj), sm: true }) + " " : ""}${esc(fBName)}</div>
             <div class="mma-bout-prog"><i style="width:${pct}%"></i></div>
             <div class="c-muted" style="font-size:0.7rem;display:flex;justify-content:space-between;"><span>${sched.isLiveNow ? "● LIVE 진행 중" : (sched.isLocked ? "20:00 시작 대기" : (sched.isPostMatch ? "경기 종료" : "사전 대진 미리보기"))}</span><span>${pct}%</span></div>
           </button>`;
@@ -4393,7 +4673,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="act-row">
               ${oppPool.length ? `<select data-act="selectSparOpp" class="mma-spar-sel">
                 <option value="AUTO" ${sparringSelectedOppKeyV103 === "AUTO" ? "selected" : ""}>자동 매칭 (PIN 유저 ${oppPool.length}명)</option>
-                ${oppPool.map(o => `<option value="${esc(o.key)}" ${sparringSelectedOppKeyV103 === o.key ? "selected" : ""}>${esc(o.gymName)} · ${esc(o.fighter.name)}</option>`).join("")}
+                ${oppPool.map(o => `<option value="${esc(o.key)}" ${sparringSelectedOppKeyV103 === o.key ? "selected" : ""}>[${esc(getTierMetaV110(o.fighter.effectiveGrade || o.fighter.grade).name)}] ${esc(o.gymName)} · ${esc(o.fighter.name)}</option>`).join("")}
               </select>` : `<span class="c-muted" style="font-size:0.74rem;">같은 체급 PIN 유저 없음</span>`}
               <button class="mma-btn sm ${sp.canChallenge && oppPool.length ? "gold" : ""}" data-act="randomSparring" ${sp.canChallenge && oppPool.length ? "" : "disabled"}>BB 스파링 도전 (${sp.remaining}/${sp.dailyLimit})</button>
             </div>
@@ -4434,7 +4714,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         ${growthHtml}
         <div class="mma-oct-hud" style="margin-top:8px;">
           <div class="mma-oct-side red-corner">
-            <div class="mma-oct-name"><span class="mma-corner-chip red">RED</span> ${esc(sideAName)}</div>
+            <div class="mma-oct-name"><span class="mma-corner-chip red">RED</span> ${esc(sideAName)} ${sideATierBadge}</div>
             <div class="mma-oct-bar hp red-hp"><i id="mma-hp-a" style="width:100%;"></i></div>
             <div class="mma-oct-bar st"><i id="mma-st-a" style="width:100%;"></i></div>
           </div>
@@ -4445,7 +4725,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="p" id="mma-oct-pos">스탠딩 거리전</div>
           </div>
           <div class="mma-oct-side right blue-corner">
-            <div class="mma-oct-name">${esc(sideBName)} <span class="mma-corner-chip blue">BLUE</span></div>
+            <div class="mma-oct-name">${sideBTierBadge} ${esc(sideBName)} <span class="mma-corner-chip blue">BLUE</span></div>
             <div class="mma-oct-bar hp blue-hp"><i id="mma-hp-b" style="width:100%; margin-left:auto;"></i></div>
             <div class="mma-oct-bar st"><i id="mma-st-b" style="width:100%; margin-left:auto;"></i></div>
           </div>
@@ -4453,8 +4733,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-oct-canvas-box">
           <canvas id="mma-octagon-canvas" class="mma-oct-canvas" width="760" height="420"></canvas>
           <div class="mma-oct-overlay">
-            <div id="mma-tag-a" class="mma-oct-tag red" style="left:36%; top:46%;">${esc(sideAName)}</div>
-            <div id="mma-tag-b" class="mma-oct-tag blue" style="left:64%; top:46%;">${esc(sideBName)}</div>
+            <div id="mma-tag-a" class="mma-oct-tag red" style="left:36%; top:46%;">${sideATierDot}<span>${esc(sideAName)}</span></div>
+            <div id="mma-tag-b" class="mma-oct-tag blue" style="left:64%; top:46%;">${sideBTierDot}<span>${esc(sideBName)}</span></div>
             <div id="mma-oct-callout" class="mma-oct-callout"></div>
             <div id="mma-oct-pos-chip" class="mma-oct-pos-chip">스탠딩 거리전</div>
             <div id="mma-bell-banner" class="mma-bell-banner"></div>
@@ -4594,11 +4874,14 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             ownerNick,
             gymName: acc.gymName || ownerNick,
             fighterId: f.id,
+            fighterRef: f,
             name: f.name || "무명",
             flag: f.flag || "",
             wc,
             wcLabel: wc === "HEAVY" ? "중량급" : "경량급",
             grade: f.effectiveGrade || f.grade || "LOCAL",
+            stageTier: f.tier || "ROOKIE",
+            hasBlackPot: hasBlackPotV110(f),
             wins, losses, draws, streak, finishes, elo,
             isChampion, titleCount,
             suspensionWeeks: Number(f.suspensionWeeks || 0),
@@ -4650,9 +4933,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${shownUnified.length ? shownUnified.map(r => `<tr class="${r.isChampion ? "is-champ-row" : ""}">
                 <td>${r.rank <= 3 ? `<span class="mma-badge ${r.rank === 1 ? "gold" : "mint"}">#${r.rank}</span>` : `<strong>#${r.rank}</strong>`}</td>
                 <td>
-                  <strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong>
+                  <span class="mma-rank-fcell">${r.fighterRef ? renderFighterAvatarHtmlV111(r.fighterRef, { mode: "bust", w: 30, h: 30, className: "mma-avatar-bust xs" }) : ""}<strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong></span>
                   <span class="mma-badge" style="margin-left:4px;">${esc(r.wcLabel)}</span>
-                  <span class="mma-badge" style="margin-left:2px;">${esc(r.grade)}</span>
+                  ${renderTierBadgeV110(r.grade, { hasBlackPot: r.hasBlackPot, sm: true })} ${renderStageBadgeV110(r.stageTier)}
                   ${r.isChampion ? `<span class="mma-badge gold" style="margin-left:2px;">👑 챔피언</span>` : ""}
                   ${r.suspensionWeeks > 0 ? `<span class="mma-badge red" style="margin-left:2px;">결장 ${r.suspensionWeeks}주</span>` : ""}
                 </td>
@@ -4709,14 +4992,15 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const st = gacha.getHofClaimStatus(hf);
           const gm = gacha.GRADES[hf.grade] || gacha.GRADES.LOCAL;
           return `
-            <div class="mma-fcard hof">
+            <div class="mma-fcard hof ${getTierCardClsV110(hf)}">
+              <div class="mma-scout-hero">${renderFighterAvatarHtmlV111(hf, { mode: "full", w: 72, h: 86 })}</div>
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <strong>${esc(hf.flag || "")} ${esc(hf.name)}</strong>
                 <span class="mma-badge gold">HOF 헌액</span>
               </div>
               <div class="mma-row">
                 <span class="mma-badge country">${esc(hf.nationality || "")}</span>
-                <span class="mma-badge" style="color:${gm.color}">${gm.name}</span>
+                ${renderTierBadgeV110(hf.effectiveGrade || hf.grade, { hasBlackPot: hasBlackPotV110(hf), sm: true })}
                 <span class="mma-badge">${hf.ageAtRetire || 45}세 은퇴</span>
               </div>
               <div class="c-muted" style="font-size:0.78rem;">통산 전적: <strong class="c-mint">${hf.wins || 0}승 ${hf.losses || 0}패</strong> · 누적 수령 ${hf.hofClaimCount || 0}회</div>
@@ -4789,12 +5073,17 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-cstat-modal-backdrop" data-act="closeCareerStats">
         <div class="mma-cstat-modal" onclick="event.stopPropagation()">
           <div class="mma-cstat-head">
-            <div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              ${renderFighterAvatarHtmlV111(f, { mode: "full", w: 68, h: 80 })}
+              <div>
               <h3>${esc(f.flag || "🏳️")} ${esc(f.name)} · 누적 개인 통계</h3>
               <div class="mma-row" style="margin-top:4px;">
                 <span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량급" : "중량급"}</span>
+                ${renderTierBadgeV110(f.effectiveGrade || f.grade, { hasBlackPot: hasBlackPotV110(f), sm: true })}
+                ${renderStageBadgeV110(f.tier)}
                 <span class="mma-badge">${esc(prof.styleTag)}</span>
                 <span class="mma-badge pers-${esc(pers.badgeCls)}">${esc(pers.name)}</span>
+              </div>
               </div>
             </div>
             <button class="mma-btn sm" data-act="closeCareerStats">닫기 ✕</button>
@@ -4803,6 +5092,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="box"><span>전적 (승-패-무)</span><strong>${cs.wins || 0}-${cs.losses || 0}-${cs.draws || 0}</strong><small>승률 ${winRate} · ${fights}경기</small></div>
             <div class="box"><span>피니시 (KO/SUB/DEC)</span><strong>${cs.koWins || 0} / ${cs.subWins || 0} / ${cs.decWins || 0}</strong><small>피니시율 ${finRate}</small></div>
             <div class="box"><span>소통·쇼맨십</span><strong>${cs.trashCount || 0} / ${cs.respectCount || 0} / ${cs.cornerCount || 0}</strong><small>트래쉬 · 리스펙트 · 코너</small></div>
+            <div class="box"><span>트래쉬토크 저항 / 동요</span><strong>${cs.ttResist || 0} / ${cs.ttShaken || 0}</strong><small>멘탈 ${Math.round(Number(f.mental ?? (f.extStats && f.extStats.MENTAL) ?? 58))} (${esc((Number(f.mental ?? (f.extStats && f.extStats.MENTAL) ?? 58) >= 74) ? "강철 멘탈" : (Number(f.mental ?? (f.extStats && f.extStats.MENTAL) ?? 58) >= 50 ? "보통" : "다혈질"))})</small></div>
           </div>
           <div class="mma-cstat-grid">
             <div class="cell"><span>유효타 (SIG STR)</span><strong>${cs.sigLanded || 0} / ${cs.sigAtt || 0} (${pct(cs.sigLanded, cs.sigAtt)})</strong><small>경기당 평균 ${avg(cs.sigLanded)} 적중</small></div>
@@ -4969,7 +5259,7 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
     const curUserInfo = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
     const nextAuthState = !(bridge && (!curUserInfo || !curUserInfo.isAuthenticated));
     const nextOwnerKey = getOwnerKeyV98();
-    const ownerChanged = mountedOwnerKey !== null && (mountedOwnerKey !== nextOwnerKey || mountedAuthStateV108 !== nextAuthState);
+    const ownerChanged = mountedOwnerKey !== null && (mountedOwnerKey !== nextOwnerKey || mountedAuthState !== nextAuthState);
     if (ownerChanged) {
       clearInterval(viewerTimer);
       viewerTimer = null;
@@ -4990,7 +5280,7 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
       if (typeof playbackIdx !== "undefined") playbackIdx = 0;
     }
     mountedOwnerKey = nextOwnerKey;
-    mountedAuthStateV108 = nextAuthState;
+    mountedAuthState = nextAuthState;
 
     store = loadInitialStore();
     const meAcc = getMe();

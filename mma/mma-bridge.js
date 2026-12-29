@@ -330,7 +330,7 @@
           return null;
         }
         try {
-          // v108: v93/v94 레거시 캐시(bnbc_mma_v93_cache_*)는 "게스트 체험 짐" 오염 원인이므로 제거
+          // v111: 영구 데이터 보존 — 버전이 올라가도 사용자별 저장 키(bnbc_mma_v95_cache_*)와 Supabase DB는 유지. 레거시 게스트 오염 캐시만 정리
           const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + user.userId);
           if (!raw) return null;
           const parsed = JSON.parse(raw);
