@@ -3367,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v127",
+      VERSION: "v128",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v127",
+      VERSION: "v128",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -6082,7 +6082,83 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       </div>`;
   }
 
-  function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
+  function isDummyOrAiGymV128(accId, acc) {
+  const id = String(accId || (acc && acc.id) || "").trim().toLowerCase();
+  const gymName = String((acc && acc.gymName) || "").trim();
+  const nick = String((acc && acc.ownerNick) || "").trim();
+  if (id.startsWith("rival_") || id.startsWith("ai_") || id.startsWith("dummy_")) return true;
+  if (["호랑이 탑팀", "바이퍼 MMA", "아이언 케이지"].includes(gymName)) return true;
+  if (["호랑이 탑팀", "바이퍼 MMA", "아이언 케이지"].includes(nick)) return true;
+  return false;
+}
+
+function getMergedPinAccountsV128() {
+  const showDummy = typeof showDummyInRankV122 !== "undefined" ? !!showDummyInRankV122 : false;
+  const merged = {};
+  const keyMap = {};
+  const putAcc = (rawKey, rawAcc, fromHub) => {
+    if (!rawAcc || typeof rawAcc !== "object") return;
+    const rawId = String(rawKey || rawAcc.id || rawAcc.ownerNick || "").trim();
+    if (!rawId) return;
+    const lowerKey = String(rawAcc.ownerNick || rawId).trim().toLowerCase();
+    if (!showDummy && isDummyOrAiGymV128(rawId, rawAcc)) return;
+    const existingKey = keyMap[lowerKey];
+    const cloned = Object.assign({}, rawAcc);
+    if (typeof normRosterV126 === "function") {
+      cloned.roster = normRosterV126(cloned.roster);
+    } else if (cloned.roster && typeof cloned.roster === "object" && !Array.isArray(cloned.roster)) {
+      cloned.roster = {
+        LIGHT: Array.isArray(cloned.roster.LIGHT) ? cloned.roster.LIGHT.slice() : [],
+        HEAVY: Array.isArray(cloned.roster.HEAVY) ? cloned.roster.HEAVY.slice() : []
+      };
+    } else if (Array.isArray(cloned.roster)) {
+      cloned.roster = {
+        LIGHT: cloned.roster.filter(f => f && (f.weightClass === "LIGHT" || f.wc === "LIGHT" || f.division === "LIGHT")),
+        HEAVY: cloned.roster.filter(f => f && (f.weightClass === "HEAVY" || f.wc === "HEAVY" || f.division === "HEAVY"))
+      };
+    } else {
+      cloned.roster = { LIGHT: [], HEAVY: [] };
+    }
+    if (existingKey && merged[existingKey]) {
+      const prev = merged[existingKey];
+      // Prefer real joined account over pendingJoin placeholder; prefer hub when both real
+      const prevPending = !!prev.isPendingJoin;
+      const curPending = !!cloned.isPendingJoin;
+      if (prevPending && !curPending) {
+        merged[existingKey] = cloned;
+      } else if (!prevPending && curPending) {
+        // keep prev
+      } else if (fromHub) {
+        merged[existingKey] = Object.assign({}, prev, cloned, { isPendingJoin: prevPending && curPending });
+      }
+    } else {
+      const finalKey = rawId;
+      keyMap[lowerKey] = finalKey;
+      merged[finalKey] = cloned;
+    }
+  };
+
+  try {
+    const hubAccounts = (bridge && typeof bridge.getHubAccounts === "function") ? bridge.getHubAccounts() : null;
+    if (hubAccounts && typeof hubAccounts === "object") {
+      if (Array.isArray(hubAccounts)) {
+        hubAccounts.forEach(a => putAcc(a && (a.id || a.ownerNick || a.nickname), a, true));
+      } else {
+        Object.keys(hubAccounts).forEach(k => putAcc(k, hubAccounts[k], true));
+      }
+    }
+  } catch (e) {}
+
+  try {
+    if (store && store.accounts && typeof store.accounts === "object") {
+      Object.keys(store.accounts).forEach(k => putAcc(k, store.accounts[k], false));
+    }
+  } catch (e) {}
+
+  return merged;
+}
+
+function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     const { pvp } = getEngines();
     const champLight = store.league && store.league.divisions && store.league.divisions.LIGHT && store.league.divisions.LIGHT.champion ? store.league.divisions.LIGHT.champion.fighterId : null;
     const champHeavy = store.league && store.league.divisions && store.league.divisions.HEAVY && store.league.divisions.HEAVY.champion ? store.league.divisions.HEAVY.champion.fighterId : null;
@@ -6247,9 +6323,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <td class="num"><span class="mma-rec-badge spar">${r.sparW}승 ${r.sparL}패${r.sparD ? ` ${r.sparD}무` : ""} · 피니쉬 ${r.sparF}</span></td>
       <td class="num c-mint"><strong>${r.elo}</strong></td>
     </tr>`;
-    const lightRanks = pvp.computeWeightClassRankings(store.accounts, store.league, "LIGHT");
-    const heavyRanks = pvp.computeWeightClassRankings(store.accounts, store.league, "HEAVY");
-    const gymRanks = pvp.computeGymRankings(store.accounts, store.league);
+    const rankAccountsV128 = getMergedPinAccountsV128();
+  const lightRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "LIGHT").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
+  const heavyRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "HEAVY").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
+  const gymRanks = pvp.computeGymRankings(rankAccountsV128, store.league).map(g => {
+    const srcAcc = Object.values(rankAccountsV128).find(a => a && (a.id === g.gymId || a.gymName === g.gymName));
+    return Object.assign({}, g, { isPendingJoin: !!(srcAcc && srcAcc.isPendingJoin) });
+  });
     const myGrudges = (store.league.grudges || []).filter(g => g.fromUserId === store.currentUserId && g.status === "ISSUED");
     const incomingGrudges = (store.league.grudges || []).filter(g => g.targetUserId === store.currentUserId && g.status === "DECLARED");
 
@@ -6329,7 +6409,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         ${incomingGrudges.map(g => `<div class="mma-banner warn" style="margin-top:8px;"><span>${esc((store.accounts[g.fromUserId] || {}).gymName)}에서 [${g.weightClass === "LIGHT" ? "경량급" : "중량급"}] 도장 복수전을 선포했습니다!</span><div class="mma-row"><button class="mma-btn primary sm" data-act="respGrudge" data-gid="${g.id}" data-acc="1">수락 (1.5배)</button><button class="mma-btn danger sm" data-act="respGrudge" data-gid="${g.id}" data-acc="0">거절</button></div></div>`).join("")}
       </div>
       <div class="mma-grid-2">${rankTable("경량급 ELO 랭킹 & 챔피언", lightRanks)}${rankTable("중량급 ELO 랭킹 & 챔피언", heavyRanks)}</div>
-      <div class="mma-card"><div class="mma-card-head"><h3>체육관 종합 랭킹 (4인 ELO 합계 + 벨트당 +150점)</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>체육관</th><th class="num">보유 선수</th><th class="num">벨트</th><th class="num">종합 점수</th></tr></thead><tbody>${gymRanks.map(g => `<tr><td>${g.rank}</td><td><strong>${esc(g.gymName)}</strong></td><td class="num">${g.rosterCount}명</td><td class="num">${g.belts}개</td><td class="num c-gold"><strong>${g.totalScore}</strong></td></tr>`).join("")}</tbody></table></div>`;
+      <div class="mma-card"><div class="mma-card-head"><h3>체육관 종합 랭킹 (4인 ELO 합계 + 벨트당 +150점)</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>체육관</th><th class="num">보유 선수</th><th class="num">벨트</th><th class="num">종합 점수</th></tr></thead><tbody>${gymRanks.map(g => `<tr><td>${g.rank}</td><td><strong>${esc(g.gymName)}</strong>${g.isPendingJoin ? ` <span class="badge" style="font-size:10px;padding:1px 6px;margin-left:6px;background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);">접속 대기 중</span>` : ""}</td><td class="num">${g.rosterCount}명</td><td class="num">${g.belts}개</td><td class="num c-gold"><strong>${g.totalScore}</strong></td></tr>`).join("")}</tbody></table></div>`;
   }
 
   function renderFinanceTab() {
@@ -6502,7 +6582,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const _svgTrophyV113 = `<svg class="mma-tab-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 3h10v4a5 5 0 0 1-10 0V3z" fill="#fbbf24" stroke="#78350f" stroke-width="1.1"/><path d="M5 4H3a2 2 0 0 0 2 3M15 4h2a2 2 0 0 1-2 3" fill="none" stroke="#f59e0b" stroke-width="1.3"/><rect x="8.5" y="12" width="3" height="3" fill="#d97706"/><rect x="6" y="15" width="8" height="2" rx="0.8" fill="#fbbf24" stroke="#78350f" stroke-width="0.9"/></svg>`;
     const _liveTabClsV113 = `tab-bblive-v113${_isWedV113 ? " is-live-day" : ""}`;
     const _sparTabClsV113 = `tab-bbspar-v113${_isFriSunV113 ? " is-open-day" : ""}`;
-    containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn tab-scout-v113 ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">${_svgCardsV113}<span>2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</span></button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${_sparTabClsV113} ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring"><span>4. BB 스파링</span>${_isFriSunV113 ? `<span class="mma-tab-pill open">OPEN</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">5. 평소 스파링</button><button class="mma-nav-btn ${_liveTabClsV113} ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight"><span>6. BB LIVE</span>${_isWedV113 ? `<span class="mma-tab-pill live">LIVE DAY</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn tab-hof-v113 ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">${_svgTrophyV113}<span>9. 명예의 전당 (${(me.hallOfFame || []).length})</span></button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
+    containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/4)</button><button class="mma-nav-btn tab-scout-v113 ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">${_svgCardsV113}<span>2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</span></button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${_liveTabClsV113} ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight"><span>4. BB LIVE</span>${_isWedV113 ? `<span class="mma-tab-pill live">LIVE DAY</span>` : ""}</button><button class="mma-nav-btn ${_sparTabClsV113} ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring"><span>5. BB 스파링</span>${_isFriSunV113 ? `<span class="mma-tab-pill open">OPEN</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">6. 스파링</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn tab-hof-v113 ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">${_svgTrophyV113}<span>9. 명예의 전당 (${(me.hallOfFame || []).length})</span></button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
 
     if (isViewerTabV105(activeSubTab)) updateViewerDom();
   }
