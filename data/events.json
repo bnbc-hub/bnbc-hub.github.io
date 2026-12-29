@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
-  "updated_at_utc": "2026-12-28T14:48:48Z",
-  "updated_at_kst": "2026-12-28T23:48:48+09:00",
+  "updated_at_utc": "2026-12-29T03:56:15Z",
+  "updated_at_kst": "2026-12-29T12:56:15+09:00",
   "source": "ESPN MMA UFC Scoreboard (public API)",
   "window": {
     "past_days": 30,
@@ -769,10 +769,10 @@
       "reveal_at_kst": "2027-01-30T18:00:00+09:00",
       "fights": [
         {
-          "id": "401936460",
-          "fighter_a": "Julien LeBlanc",
-          "fighter_b": "Vlasto Čepo",
-          "weight_class": "Middleweight",
+          "id": "401936459",
+          "fighter_a": "Tanner Boser",
+          "fighter_b": "José Montanha",
+          "weight_class": "Heavyweight",
           "is_main_card": null,
           "status": "upcoming",
           "winner": null,
@@ -782,10 +782,10 @@
           "odds_source": null
         },
         {
-          "id": "401936459",
-          "fighter_a": "Tanner Boser",
-          "fighter_b": "José Montanha",
-          "weight_class": "Heavyweight",
+          "id": "401936460",
+          "fighter_a": "Julien LeBlanc",
+          "fighter_b": "Vlasto Čepo",
+          "weight_class": "Middleweight",
           "is_main_card": null,
           "status": "upcoming",
           "winner": null,
@@ -1200,17 +1200,30 @@
     {
       "id": "600062902",
       "name": "UFC 337: Strickland vs. Imavov 2",
-      "date_utc": "2027-02-20T22:00:00Z",
-      "date_kst": "2027-02-21T07:00:00+09:00",
+      "date_utc": "2027-02-20T21:00:00Z",
+      "date_kst": "2027-02-21T06:00:00+09:00",
       "venue": "Kia Center, Orlando, FL, USA",
       "is_ppv": true,
       "status": "upcoming",
-      "reveal_at_kst": "2027-02-20T19:00:00+09:00",
+      "reveal_at_kst": "2027-02-20T18:00:00+09:00",
       "fights": [
         {
           "id": "401945394",
           "fighter_a": "Mike Davis",
           "fighter_b": "Richie Miranda",
+          "weight_class": "Lightweight",
+          "is_main_card": null,
+          "status": "upcoming",
+          "winner": null,
+          "method": null,
+          "odds_a": null,
+          "odds_b": null,
+          "odds_source": null
+        },
+        {
+          "id": "401934443",
+          "fighter_a": "Billy Quarantillo",
+          "fighter_b": "Adam Livingston",
           "weight_class": "Lightweight",
           "is_main_card": null,
           "status": "upcoming",
@@ -1260,10 +1273,10 @@
           "odds_source": null
         },
         {
-          "id": "401934443",
-          "fighter_a": "Billy Quarantillo",
-          "fighter_b": "Adam Livingston",
-          "weight_class": "Lightweight",
+          "id": "401934442",
+          "fighter_a": "Maycee Barber",
+          "fighter_b": "Carli Judice",
+          "weight_class": "W Flyweight",
           "is_main_card": null,
           "status": "upcoming",
           "winner": null,
@@ -1277,19 +1290,6 @@
           "fighter_a": "Anthony Wint",
           "fighter_b": "Allen Frye Jr.",
           "weight_class": "Heavyweight",
-          "is_main_card": null,
-          "status": "upcoming",
-          "winner": null,
-          "method": null,
-          "odds_a": null,
-          "odds_b": null,
-          "odds_source": null
-        },
-        {
-          "id": "401934442",
-          "fighter_a": "Maycee Barber",
-          "fighter_b": "Carli Judice",
-          "weight_class": "W Flyweight",
           "is_main_card": null,
           "status": "upcoming",
           "winner": null,
@@ -1342,6 +1342,44 @@
           "fighter_a": "Sean Strickland",
           "fighter_b": "Nassourdine Imavov",
           "weight_class": "Middleweight",
+          "is_main_card": null,
+          "status": "upcoming",
+          "winner": null,
+          "method": null,
+          "odds_a": null,
+          "odds_b": null,
+          "odds_source": null
+        }
+      ]
+    },
+    {
+      "id": "600063620",
+      "name": "UFC Fight Night: Fiziev vs. Ribovics",
+      "date_utc": "2027-02-27T22:00:00Z",
+      "date_kst": "2027-02-28T07:00:00+09:00",
+      "venue": "Meta APEX, Las Vegas, NV, USA",
+      "is_ppv": false,
+      "status": "upcoming",
+      "reveal_at_kst": "2027-02-27T19:00:00+09:00",
+      "fights": [
+        {
+          "id": "401942199",
+          "fighter_a": "TBA",
+          "fighter_b": "Opponent TBA",
+          "weight_class": null,
+          "is_main_card": null,
+          "status": "upcoming",
+          "winner": null,
+          "method": null,
+          "odds_a": null,
+          "odds_b": null,
+          "odds_source": null
+        },
+        {
+          "id": "401942198",
+          "fighter_a": "Rafael Fiziev",
+          "fighter_b": "Esteban Ribovics",
+          "weight_class": "Lightweight",
           "is_main_card": null,
           "status": "upcoming",
           "winner": null,
