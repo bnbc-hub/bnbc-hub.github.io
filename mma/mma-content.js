@@ -341,7 +341,83 @@
     return { ok: true, prevPocket: prev, newPocket: targetPocket, message: `${fighter.name}의 주특기 거리가 [${targetPocket}]으로 교정되었습니다!` };
   }
 
-    // v117-Step1: 더티 베테랑 & 반칙 상황 중계/드라마 스니펫 (비파괴 추가)
+    // v118: 6종 성격별 파이터 실제 대화 & 상대 관장/코치(PIN 유저) 언급 풀
+  const V118_FIGHTER_DIALOGUE_POOL = {
+    COLD_BLOOD: {
+      label: "냉혈 승부사",
+      self: [
+        "\"감정 빼. 거리만 보면 끝나.\"",
+        "\"움직임이 다 읽힌다.\"",
+        "\"호흡 고르고… 지금이다.\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님, 저 선수 리듬이 무너졌네요.\"",
+        "\"{coach} 코치님, 다음 라운드 작전 새로 짜셔야겠습니다.\""
+      ]
+    },
+    PASSIONATE: {
+      label: "열혈 파이터",
+      self: [
+        "\"이 정도론 안 쓰러져! 더 들어와!!\"",
+        "\"끝까지 간다! 한 방이면 뒤집는다!\"",
+        "\"저희 관장님 작전 그대로 들어갔습니다!\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님! 보고 계십니까? 아직 안 끝났습니다!\"",
+        "\"{coach} 코치님, 물러설 생각 없습니다!\""
+      ]
+    },
+    SHOWMAN: {
+      label: "쇼맨",
+      self: [
+        "\"관중들 소리 질러! 이제 쇼타임이야!\"",
+        "\"어때, 방금 각도 예술이지 않았어?\"",
+        "\"카메라 여기 잡아! 하이라이트 뽑아줄게!\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님, 지금 표정 굳으셨는데요?\"",
+        "\"{coach} 관장님, 저희 팬들한테 박수 한번 치시죠!\""
+      ]
+    },
+    TRASH_TALKER: {
+      label: "트래쉬토커",
+      self: [
+        "\"그게 펀치냐? 아침 스트레칭보다 약한데?\"",
+        "\"눈빛 흔들렸다. 이미 멘탈 나갔지?\"",
+        "\"턱 자꾸 열리는데 고맙게 잘 받을게.\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님, 선수 가드 내려간 거 안 보이세요?\"",
+        "\"{coach} 관장님, 수건 준비하셔야 될 것 같은데요!\""
+      ]
+    },
+    RESPECTFUL: {
+      label: "리스펙트형",
+      self: [
+        "\"좋은 펀치입니다. 끝까지 멋지게 붙어봅시다.\"",
+        "\"역시 준비 많이 해오셨네요. 집중하겠습니다.\"",
+        "\"코너 지시 잘 지키면서 정정당당하게 가겠습니다.\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님, 훌륭한 선수와 붙게 돼서 영광입니다.\"",
+        "\"{coach} 코치님 지도력이 대단하시네요. 많이 배웁니다.\""
+      ]
+    },
+    DIRTY_VETERAN: {
+      label: "더티 베테랑",
+      self: [
+        "\"에이~ 심판님, 그건 그냥 실수지 고의가 아니라니까요.\"",
+        "\"노련함이 뭔지 오늘 제대로 보여줄게.\"",
+        "\"규칙 안에서 최대한 얄밉게 가는 게 프로야.\""
+      ],
+      coachCall: [
+        "\"{coach} 관장님, 너무 항의하지 마세요. 원래 격투기가 이런 거죠.\"",
+        "\"{coach} 관장님, 베테랑한테 심리전 걸리면 손해예요~\""
+      ]
+    }
+  };
+
+  // v117-Step1: 더티 베테랑 & 반칙 상황 중계/드라마 스니펫 (비파괴 추가)
   const V117_FOUL_DRAMA_SNIPPETS = {
     DIRTY_VETERAN_INTRO: [
       "심판이 경기 전 특별 주의를 건네지만, 베테랑은 미소만 짓습니다.",
@@ -361,6 +437,6 @@
     SKILL_LAB_CONFIG, WEEKLY_TICKET_MISSIONS, EMERGENCY_MATCH_MISSIONS, TIER_PROMOTION, DRAMA_EVENTS,
     claimWeeklyTicketMission, evaluateEmergencyMission, checkPromotionEligible, executeTierPromotion,
     pickWeeklyDramaEvent, learnNewMove, upgradeSignatureMove, setExtraSignatureSlot, shiftSpecialtyPocket,
-    V117_FOUL_DRAMA_SNIPPETS
+    V117_FOUL_DRAMA_SNIPPETS, V118_FIGHTER_DIALOGUE_POOL
   };
 });

@@ -3300,7 +3300,10 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v117",
+      VERSION: "v118",
+      renderModeHeroBannerV118,
+      revealMatchResultV118,
+      isPlaybackFinished: () => isPlaybackFinishedV118,
       FOCUS_CAMP_META_V117,
       GRIEVANCE_TOOLTIP_V117,
       getSparringCapUiV117,
@@ -3313,7 +3316,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v116",
+      VERSION: "v118",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -3328,13 +3331,29 @@
     ctx.fillStyle = "#0b0f19";
     ctx.fillRect(0, 0, w, h);
 
-    // 상단 스포트라이트 블록들
-    for (let x = 28; x < w - 20; x += 64) {
-      const pulse = 0.72 + Math.sin(elapsedSec * 1.5 + x) * 0.14;
-      ctx.fillStyle = `rgba(226, 232, 240, ${0.14 * pulse})`;
-      ctx.fillRect(x - 10, 4, 24, 14);
-      ctx.fillStyle = `rgba(248, 250, 252, ${0.65 * pulse})`;
-      ctx.fillRect(x - 3, 7, 8, 6);
+    // v118: 세련된 아레나 조명 트러스 + 부드러운 방사형 스포트라이트 빔
+    ctx.fillStyle = "#161d2e";
+    ctx.fillRect(0, 0, w, 22);
+    ctx.fillStyle = "#263148";
+    ctx.fillRect(0, 11, w, 2);
+    for (let x = 44; x < w - 30; x += 72) {
+      const pulse = 0.76 + Math.sin(elapsedSec * 1.3 + x * 0.05) * 0.14;
+      const beam = ctx.createRadialGradient(x, 12, 2, x, 58, 64);
+      beam.addColorStop(0, `rgba(248, 250, 252, ${0.32 * pulse})`);
+      beam.addColorStop(0.45, `rgba(186, 230, 253, ${0.09 * pulse})`);
+      beam.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, 12);
+      ctx.lineTo(x + 4, 12);
+      ctx.lineTo(x + 48, 80);
+      ctx.lineTo(x - 48, 80);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = `rgba(248, 250, 252, ${0.88 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(x, 12, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     const cx = w / 2;
@@ -3463,11 +3482,14 @@
     let cx = Math.round(drawOctagonFrame._pos.cx);
     let baseY = Math.round(drawOctagonFrame._pos.baseY);
     if (fNearCage !== "NONE" || isCageState) {
-      const vib = Math.sin(elapsedSec * 42) * 1.5;
-      bctx.fillStyle = "rgba(251,191,36,0.14)";
-      if (fNearCage.includes("LEFT") || cageZone === "left") bctx.fillRect(Math.round(vib), 24, 18, lh - 40);
-      else if (fNearCage.includes("RIGHT") || cageZone === "right") bctx.fillRect(lw - 18 + Math.round(vib), 24, 18, lh - 40);
-      else bctx.fillRect(0, 24 + Math.round(vib), lw, 46);
+      // v118: 매트 밖으로 삐져나오지 않는 은은한 케이지 레일 글로우
+      bctx.save();
+      const pulseA = 0.16 + Math.sin(elapsedSec * 14) * 0.06;
+      bctx.fillStyle = `rgba(251,191,36,${pulseA.toFixed(3)})`;
+      if (fNearCage.includes("LEFT") || cageZone === "left") bctx.fillRect(14, 28, 6, 48);
+      else if (fNearCage.includes("RIGHT") || cageZone === "right") bctx.fillRect(lw - 20, 28, 6, 48);
+      else bctx.fillRect(cx - 80, 26, 160, 12);
+      bctx.restore();
     }
 
     const complete = isPlaybackComplete();
@@ -3489,8 +3511,9 @@
     const lunge = isStrike && !isGroundState ? 6 : 0;
     const ax = cx - dist + (actor === "A" ? lunge : 0);
     const bx = cx + dist - (actor === "B" ? lunge : 0);
-    const ay = isGroundState ? baseY + (actor === "A" ? -10 : 8) : baseY;
-    const by = isGroundState ? baseY + (actor === "B" ? -10 : 8) : baseY;
+    // v118: 두 선수 모두 그림자 타원 정중앙/바닥 기준선(baseY)에 발바닥 고정(공중 부양 방지)
+    const ay = isGroundState ? baseY + (actor === "A" ? -4 : 4) : baseY;
+    const by = isGroundState ? baseY + (actor === "B" ? -4 : 4) : baseY;
 
     let poseA = "IDLE", poseB = "IDLE";
     let flashA = false, flashB = false;
@@ -3719,7 +3742,10 @@
       const cls = ev.kind || classifyLogLine(ev.text || "");
       div.className = `mma-log-line ${cls}`;
       let badgePrefix = "";
-      if (ev.tag === "TRASH" || cls === "trash") badgePrefix = '<span class="mma-log-badge trash">트래쉬토크</span> ';
+      if (ev.phase === "DIALOGUE" || /^\[대사\]/.test(ev.text || "")) {
+        div.className = "mma-log-line dialogue mma-dialogue-line-v118";
+        badgePrefix = `<span class="mma-dialogue-badge-v118${ev.outcome === "COACH_CALL" ? " coach" : ""}">${ev.outcome === "COACH_CALL" ? "관장 호출" : "대사"}</span> `;
+      } else if (ev.tag === "TRASH" || cls === "trash") badgePrefix = '<span class="mma-log-badge trash">트래쉬토크</span> ';
       else if (ev.tag === "RESPECT" || cls === "respect") badgePrefix = '<span class="mma-log-badge respect">리스펙트</span> ';
       else if (ev.tag === "CORNER" || cls === "corner") badgePrefix = '<span class="mma-log-badge corner">코너 교신</span> ';
       else if (/강철 멘탈|침착하게|평정심|위기를 버텨|클러치/.test(ev.text || "")) badgePrefix = '<span class="mma-log-badge clutch">강철 멘탈!</span> ';
@@ -3796,9 +3822,11 @@
           tagB.style.top = `${Math.max(66, Math.min(93, ov.byPct))}%`;
         }
         if (callEl) {
-          callEl.textContent = ov.callout || "";
           const isFin = /KO|TAP|SUB|DECISION/.test(ov.callout || "");
-          callEl.className = `mma-oct-callout${ov.callout ? " show" : ""}${ov.isCritical ? " critical" : (isFin ? " finish" : "")}`;
+          const evAge = Math.max(0, (viewerState.elapsedSec || 0) - ((frame && frame.tSec) || 0));
+          const showCall = Boolean(ov.callout) && (isFin || evAge < 1.8);
+          callEl.textContent = showCall ? ov.callout : "";
+          callEl.className = `mma-oct-callout${showCall ? " show" : ""}${ov.isCritical ? " critical" : (isFin ? " finish" : "")}`;
         }
         // v113: KOF Live Expression Portraits beside top health bars
         const fa = viewerState.match && viewerState.match.sideA ? viewerState.match.sideA.fighter : null;
@@ -3871,6 +3899,10 @@
           } else {
             foulBanner.className = "mma-foul-banner-v117";
           }
+        }
+        // v118: 재생이 마지막 프레임에 도달했을 때만 스포일러 해제
+        if (!isPlaybackFinishedV118 && frame && (frame.finished || (viewerState.match && frame.tSec >= (viewerState.match.durationSec || 999999) - 0.5))) {
+          revealMatchResultV118();
         }
         if (posChipEl) {
           const isGr = ["ground","guard","half_guard","mount","back","submission","gnp"].includes(ov.position);
@@ -4509,7 +4541,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
       const roundSec = 300;
       const totalRounds = 3;
-      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec }) : null;
+      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec, coachNameA: (getMe() && getMe().gymName) || "내 관장", coachNameB: opp.gymName || "AI 코치", matchMode: "CASUAL_SPARRING" }) : null;
       const isWinA = simRes ? simRes.winner === "A" : true;
       const isFinish = simRes ? /KO|TKO|SUB/i.test(String(simRes.method || "")) : false;
       const perfLog = (simRes && simRes.fighters && simRes.fighters.A && simRes.fighters.A.statsLog) || (simRes && simRes.report && simRes.report.statsA) || (simRes && simRes.statsA) || {};
@@ -4526,6 +4558,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           })
         : { expGain: isWinA ? 30 : 12, coreDeltas: {}, extDeltas: {}, isWin: isWinA };
       const usedNow = incrementSparringUsedTodayV103(store.currentUserId || "guest", sparStatus.dateKey);
+      isPlaybackFinishedV118 = false;
       lastSparringGrowthV103 = {
         label: sparStatus.label,
         dateKey: sparStatus.dateKey,
@@ -4607,10 +4640,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       const roundSec = 180;
       const totalRounds = 3;
       const durationSec = totalRounds * roundSec; // 540초 (9분)
-      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec }) : null;
+      const simRes = combat.simulateMatchV2 ? combat.simulateMatchV2(myF, opp.fighter, { movesDb: moves, totalRounds, roundSec, coachNameA: (getMe() && getMe().gymName) || "내 관장", coachNameB: opp.gymName || "AI 코치", matchMode: "CASUAL_SPARRING" }) : null;
       const isWinA = simRes ? simRes.winner === "A" : true;
       const expGain = isWinA ? 14 : 6;
       myF.sparringExp = (Number(myF.sparringExp) || 0) + expGain;
+      isPlaybackFinishedV118 = false;
       lastSparringGrowthV103 = {
         label: "평소 스파링 (vs AI · 3분 × 3R)",
         dateKey: casualStatus.dateKey,
@@ -4999,6 +5033,40 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
   // === v103: BB SPARRING 일일 도전 제한(KST 기준, PIN 사용자별 localStorage 영구 저장) & 성장 결과 ===
   let lastSparringGrowthV103 = null;
+  // v118: 라이브 재생 완료 전 스포일러 완전 차단 플래그
+  let isPlaybackFinishedV118 = true;
+  function revealMatchResultV118() {
+    if (isPlaybackFinishedV118) return;
+    isPlaybackFinishedV118 = true;
+    if (typeof render === "function") try { render(); } catch (_) {}
+  }
+  function renderModeHeroBannerV118(subTab) {
+    if (subTab === "casualsparring") {
+      return `<div class="mma-mode-hero-v118 casual">
+        <div class="mh-left">
+          <div class="mh-eyebrow">TRAINING ROOM · 평소 스파링</div>
+          <h3 class="mh-title">평소 스파링 연습장</h3>
+        </div>
+        <span class="mh-badge">vs AI · 상시 연습 · 3분 × 3R</span>
+      </div>`;
+    }
+    if (subTab === "bbsparring") {
+      return `<div class="mma-mode-hero-v118 bbsparring">
+        <div class="mh-left">
+          <div class="mh-eyebrow">OFFICIAL SPARRING · BB 스파링</div>
+          <h3 class="mh-title">공식 BB 스파링 아레나</h3>
+        </div>
+        <span class="mh-badge">금~일 공식 스파링 · PIN 전용 · 5분 × 3R</span>
+      </div>`;
+    }
+    return `<div class="mma-mode-hero-v118 bblive">
+      <div class="mh-left">
+        <div class="mh-eyebrow"><span class="mma-live-pulse-dot-v118"></span> ON AIR / LIVE · MAIN BROADCAST</div>
+        <h3 class="mh-title">BB LIVE 공식 중계석</h3>
+      </div>
+      <span class="mh-badge">수요일 본대회 · 타이틀전/파이트나이트</span>
+    </div>`;
+  }
   let sparringSelectedOppKeyV103 = "AUTO";
   let casualSelectedAiTierV105 = "UNDERCARD";
 
@@ -5672,7 +5740,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const oppPool = selF ? listRealSparringOpponentsV103(selF.weightClass) : [];
           const showBbCard = activeSubTab !== "casualsparring";
           const showCasualCard = activeSubTab !== "bbsparring";
-          const growthHtml = lastSparringGrowthV103 ? (() => {
+          const growthHtml = lastSparringGrowthV103 ? (!isPlaybackFinishedV118
+            ? `<div class="mma-spar-pending-v118">경기 진행 중... (종료 후 결과 및 성장 공개)</div>`
+            : (() => {
             const lg = lastSparringGrowthV103;
             const g = lg.growth || {};
             const coreTxt = Object.entries(g.coreDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
@@ -5683,7 +5753,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               <div class="exp">획득 경험치: <strong class="c-gold">+${g.expGain || 0} EXP</strong> (누적 ${g.totalExp || 0} EXP) · ${cntTxt}</div>
               ${(coreTxt || extTxt) ? `<div class="deltas">${coreTxt} ${extTxt}</div>` : ""}
             </div>`;
-          })() : "";
+          })()) : "";
           const bbCardHtml = `<div class="mma-spar-card-v105 official ${sp.canChallenge ? "open" : (sp.isWednesday ? "wed" : "closed")}">
             <div class="hd-row">
               <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWednesday ? "red" : "gold")}">${sp.canChallenge ? "● OPEN" : (sp.isWednesday ? "BB LIVE DAY" : "금·토·일 오픈")}</span>
@@ -5715,7 +5785,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             </div>
             ${!cs.canChallenge ? `<div class="msg">${esc(cs.reason)}</div>` : ""}
           </div>`;
-          return `<div class="mma-card-head" style="margin-bottom:8px;">
+          return `${renderModeHeroBannerV118(activeSubTab)}<div class="mma-card-head" style="margin-bottom:8px;">
           <div class="mma-row">
             <span class="mma-badge ${headerBadgeCls}">${headerBadge}</span>
             <strong>${esc(headerTitle)}</strong>

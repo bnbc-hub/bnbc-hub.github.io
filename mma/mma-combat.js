@@ -966,9 +966,32 @@
       if (pocket && Array.isArray(m.pockets) && m.pockets.length > 0 && !m.pockets.includes(pocket)) return false;
       return true;
     });
-    if (pool.length > 0) return pick(rng, pool);
+    const recent = Array.isArray(actor.recentMoveIds) ? actor.recentMoveIds : [];
+    const fresh1 = pool.filter(m => !recent.includes(m.id));
+    if (fresh1.length > 0) {
+      const chosen = pick(rng, fresh1);
+      if (!Array.isArray(actor.recentMoveIds)) actor.recentMoveIds = [];
+      actor.recentMoveIds.push(chosen.id);
+      if (actor.recentMoveIds.length > 3) actor.recentMoveIds.shift();
+      return chosen;
+    }
+    if (pool.length > 0) {
+      const chosen = pick(rng, pool);
+      if (!Array.isArray(actor.recentMoveIds)) actor.recentMoveIds = [];
+      actor.recentMoveIds.push(chosen.id);
+      if (actor.recentMoveIds.length > 3) actor.recentMoveIds.shift();
+      return chosen;
+    }
     // Fallback ignoring pocket
     const pool2 = actor.moves.filter(m => m && (!categories || categories.includes(m.category)));
+    const fresh2 = pool2.filter(m => !recent.includes(m.id));
+    if (fresh2.length > 0) {
+      const chosen = pick(rng, fresh2);
+      if (!Array.isArray(actor.recentMoveIds)) actor.recentMoveIds = [];
+      actor.recentMoveIds.push(chosen.id);
+      if (actor.recentMoveIds.length > 3) actor.recentMoveIds.shift();
+      return chosen;
+    }
     if (pool2.length > 0) return pick(rng, pool2);
     return actor.moves.length > 0 ? pick(rng, actor.moves) : { id: "M_JAB", name: "잽", category: "STRIKE", target: "HEAD", limb: "ARM", power: 1.0, acc: 0.72, sigEligible: false };
   }
@@ -1056,6 +1079,36 @@
     };
   }
 
+  // v118: 파이터 실제 대화 & 상대 관장/코치(PIN 유저) 언급 생성기
+  const V118_DIALOGUE_FALLBACK = {
+    COLD_BLOOD: { label: "냉혈 승부사", self: ["\"감정 빼. 거리만 보면 끝나.\"", "\"움직임이 다 읽힌다.\""], coachCall: ["\"{coach} 관장님, 저 선수 리듬이 무너졌네요.\""] },
+    PASSIONATE: { label: "열혈 파이터", self: ["\"이 정도론 안 쓰러져! 더 들어와!!\"", "\"저희 관장님 작전 그대로 들어갔습니다!\""], coachCall: ["\"{coach} 관장님! 보고 계십니까? 아직 안 끝났습니다!\""] },
+    SHOWMAN: { label: "쇼맨", self: ["\"관중들 소리 질러! 이제 쇼타임이야!\"", "\"방금 각도 예술이지 않았어?\""], coachCall: ["\"{coach} 관장님, 지금 표정 굳으셨는데요?\""] },
+    TRASH_TALKER: { label: "트래쉬토커", self: ["\"그게 펀치냐? 이미 멘탈 나갔지?\"", "\"턱 자꾸 열리는데 고맙게 받을게.\""], coachCall: ["\"{coach} 관장님, 선수 가드 내려간 거 안 보이세요?\""] },
+    RESPECTFUL: { label: "리스펙트형", self: ["\"좋은 펀치입니다. 끝까지 멋지게 붙어봅시다.\"", "\"코너 지시 지키며 정정당당히 가겠습니다.\""], coachCall: ["\"{coach} 관장님, 훌륭한 선수와 붙어 영광입니다.\""] },
+    DIRTY_VETERAN: { label: "더티 베테랑", self: ["\"심판님, 그건 그냥 실수지 고의 아닙니다~\"", "\"노련함이 뭔지 제대로 보여줄게.\""], coachCall: ["\"{coach} 관장님, 너무 항의하지 마세요. 원래 이런 거죠.\""] }
+  };
+  function buildFighterDialogueV118(speaker, oppCoachName, matchMode, rng, forceCoach = false) {
+    const pCode = String((speaker && speaker.personality) || "COLD_BLOOD").toUpperCase();
+    const extPool = (typeof root !== "undefined" && root.MMAContentEngine && root.MMAContentEngine.V118_FIGHTER_DIALOGUE_POOL) || null;
+    const pool = (extPool && extPool[pCode]) || V118_DIALOGUE_FALLBACK[pCode] || V118_DIALOGUE_FALLBACK.COLD_BLOOD;
+    const hasRealCoach = Boolean(oppCoachName && !String(oppCoachName).includes("AI"));
+    const useCoach = forceCoach || (hasRealCoach ? rng() < 0.55 : rng() < 0.25);
+    const coachLabel = oppCoachName ? String(oppCoachName).replace(/\s*관장.*$/, "").trim() : "AI 코치";
+    let quote = "";
+    let targetLabel = "";
+    if (useCoach) {
+      const tpl = pool.coachCall[Math.floor(rng() * pool.coachCall.length)] || pool.coachCall[0];
+      quote = tpl.replace(/\{coach\}/g, coachLabel);
+      targetLabel = hasRealCoach ? `상대 관장 ${coachLabel} 쪽을 바라보며` : "상대 코너 AI 코치를 향해";
+    } else {
+      quote = pool.self[Math.floor(rng() * pool.self.length)] || pool.self[0];
+      targetLabel = matchMode === "CASUAL_SPARRING" ? "링 중앙에서" : "상대를 노려보며";
+    }
+    const text = `[대사] ${speaker.name} [${pool.label}] → (${targetLabel}) ${quote}`;
+    return { pCode, pLabel: pool.label, coachLabel: useCoach ? coachLabel : null, targetLabel, quote, text };
+  }
+
   function simulateMatchV2(rawA, rawB, options = {}) {
     const weightClass = WEIGHT_RULES[options.weightClass] ? options.weightClass : (rawA.weightClass || "LIGHT");
     const wcRule = WEIGHT_RULES[weightClass];
@@ -1070,6 +1123,9 @@
       throw new Error("150개 기술 데이터(movesDb 또는 window.MMA_MOVES_150)가 로드되지 않았습니다.");
     }
 
+    const coachNameA = options.coachNameA || (rawA && rawA.gymName) || null;
+    const coachNameB = options.coachNameB || (rawB && rawB.gymName) || null;
+    const matchMode = options.matchMode || "BB_LIVE";
     const movesMap = new Map(movesDb.map(m => [m.id, m]));
     const isBigMatch = isRivalMatch || isTitleMatch;
     const A = createRuntimeFighter(rawA, "A", movesMap, movesDb, isBigMatch);
@@ -1145,6 +1201,8 @@
     let rawScoreA = 0, rawScoreB = 0;
     let totalDeductionsA = 0, totalDeductionsB = 0;
     const fouls = [];
+    A.personality = (rawA && rawA.personality) || A.personality || "COLD_BLOOD";
+    B.personality = (rawB && rawB.personality) || B.personality || "COLD_BLOOD";
     A.foulProfile = resolveFoulProfileCombatV117(rawA);
     B.foulProfile = resolveFoulProfileCombatV117(rawB);
     A.foulCount = 0; B.foulCount = 0;
@@ -1227,7 +1285,8 @@
       const prevEv = events.length > 0 ? events[events.length - 1] : null;
       let finalTime = rawTime;
       if (prevEv && prevEv.round === payload.round) {
-        const dt = rawTime - prevEv.timeSec;
+        if (rawTime < prevEv.timeSec) finalTime = Math.round(Math.min(roundSec, prevEv.timeSec + 0.3) * 10) / 10;
+        const dt = finalTime - prevEv.timeSec;
         if (isCounterEv && dt > 0.95) {
           finalTime = Math.round(Math.min(roundSec, prevEv.timeSec + 0.45 + rng() * 0.45) * 10) / 10;
         } else if (dt > 1.95) {
@@ -1268,6 +1327,8 @@
         crowdLevel,
         faceA: payload.faceA || inferFace(A, "A", payload),
         faceB: payload.faceB || inferFace(B, "B", payload),
+        personality: payload.personality || null,
+        targetCoach: payload.targetCoach || null,
         text: payload.text || ""
       };
       events.push(ev);
@@ -1513,7 +1574,7 @@
             });
 
             // TKO check from heavy GnP
-            if (gnpLanded && defender.hp <= 18 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.26 * wcRule.koScale * activeKoScale) {
+            if (gnpLanded && defender.hp <= 20 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.34 * wcRule.koScale * activeKoScale) {
               roundFinished = true; winner = actor.side; method = "KO/TKO";
               finishRound = r; finishTime = formatSecV112(currentTime); finishMove = "파운딩 TKO";
               pushEvent({
@@ -1876,7 +1937,7 @@
 
             // KO / TKO Check
             if (targetPart === "HEAD" && (defender.hp <= 26 || isSig || (defender.glassJaw && defender.hp <= 36))) {
-              const baseKo = (defender.hp <= 10 ? 0.34 : defender.hp <= 20 ? 0.14 : 0.045)
+              const baseKo = (defender.hp <= 10 ? 0.46 : defender.hp <= 20 ? 0.22 : 0.045)
                 * wcRule.koScale * (isSig ? 1.55 : 1.0) * (defender.glassJaw ? 1.35 : 1.0)
                 * (actor.traits.has("T_C10") && actor.hp < defender.hp ? 1.18 : 1.0)
                 * (defender.traits.has("T_C01") ? 0.80 : 1.0);
@@ -1980,7 +2041,7 @@
               ? `난타전! ${actor.name}의 종료 직전 풀스윙 적중! (${bDmg.toFixed(1)})`
               : `${actor.name}의 폭풍 스윙을 ${defender.name}가 간발의 차로 피합니다!`
           });
-          if (landed && defender.hp <= 18 && rng() < 0.25 * wcRule.koScale * activeKoScale) {
+          if (landed && defender.hp <= 20 && rng() < 0.45 * wcRule.koScale * activeKoScale) {
             roundFinished = true; winner = actor.side; method = "KO/TKO";
             finishRound = r; finishTime = formatSecV112(bTime); finishMove = "종료 10초 버저비터 KO";
             pushEvent({
@@ -2000,7 +2061,26 @@
         break;
       }
 
-      // v117-Step1: 라운드 중 UFC 통합 룰 반칙 체크 (최대 2~3회/선수/경기)
+      // v118: 라운드당 1~2회 파이터 실제 대화 & 상대 관장(PIN 유저) 언급 삽입
+      const dlgCount = rng() < 0.58 ? 2 : 1;
+      for (let dIdx = 0; dIdx < dlgCount; dIdx++) {
+        const isSpkA = (dIdx === 0) ? (rng() < 0.5) : (rPtsA < rPtsB);
+        const spk = isSpkA ? A : B;
+        const oppCoach = isSpkA ? coachNameB : coachNameA;
+        const dlg = buildFighterDialogueV118(spk, oppCoach, matchMode, rng, dIdx === 1 && Boolean(oppCoach));
+        const dTime = round2(clamp(42 + dIdx * 95 + rng() * 55, 25, roundSec - 20));
+        logs.push(dlg.text);
+        pushEvent({
+          round: r, timeSec: dTime, phase: "DIALOGUE", state: combat.state, pocket: combat.pocket,
+          actor: isSpkA ? "A" : "B", defender: isSpkA ? "B" : "A",
+          moveId: "DIALOGUE_" + dlg.pCode, moveName: dlg.pLabel,
+          outcome: dlg.coachLabel ? "COACH_CALL" : "SELF",
+          personality: dlg.pCode, targetCoach: dlg.coachLabel,
+          damage: 0, crowdLevel: dlg.coachLabel ? 2 : 1, text: dlg.text
+        });
+      }
+
+            // v117-Step1: 라운드 중 UFC 통합 룰 반칙 체크 (최대 2~3회/선수/경기)
       let rDeductA = 0, rDeductB = 0;
       const foulPairs = [
         { off: A, vic: B, offSide: "A", vicSide: "B", losing: rPtsA < rPtsB },
