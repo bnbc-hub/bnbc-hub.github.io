@@ -186,7 +186,23 @@
   let bridge = null;
   let store = null;
   let activeSubTab = "roster";
-  let unifiedRankFilterV105 = "ALL"; // ALL | LIGHT | HEAVY
+  let unifiedRankFilterV105 = "ALL";
+  let showDummyInRankV122 = false;
+  let isSyncingRankV122 = false;
+  const EN_SURNAME_KO_V122 = {
+    "Sandhagen": "샌드하겐", "O'Malley": "오말리", "Pereira": "페레이라", "Volkanovski": "볼카노프스키",
+    "Holloway": "할로웨이", "Oliveira": "올리베이라", "Poirier": "포이리에", "Gaethje": "게이치",
+    "Tsarukyan": "사루키안", "Makhachev": "마카체프", "Topuria": "토푸리아", "Adesanya": "아데산야",
+    "Strickland": "스트릭랜드", "Chimaev": "치마예프", "Edwards": "에드워즈", "Aspinall": "아스피날",
+    "Jones": "존스", "Cooper": "쿠퍼", "Martinez": "마르티네스", "Johnson": "존슨", "Williams": "윌리엄스"
+  };
+  function normalizeFighterNameV122(name) {
+    let s = String(name || "무명").trim();
+    Object.keys(EN_SURNAME_KO_V122).forEach(en => {
+      s = s.replace(new RegExp("\\b" + en + "\\b", "gi"), EN_SURNAME_KO_V122[en]);
+    });
+    return s;
+  } // ALL | LIGHT | HEAVY
   let unifiedRankExpandedV105 = false;
   const isViewerTabV105 = (tab) => tab === "fight" || tab === "bbsparring" || tab === "casualsparring";
   let gachaBannerWeight = "LIGHT";
@@ -3349,7 +3365,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v121",
+      VERSION: "v122",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3365,7 +3381,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v121",
+      VERSION: "v122",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -6095,6 +6111,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     Object.entries(mergedAccounts).forEach(([uid, acc]) => {
       if (!acc || acc.status === "DORMANT" || !acc.roster) return;
       if (uid === "ai_sparring_npc" || uid === "AI_ROOKIE" || uid === "NPC") return;
+      const isDummyGym = /^rival_/i.test(uid) || /^(호랑이 탑팀|바이퍼 MMA|아이언 케이지)$/.test(String(acc.gymName || ""));
+      if (isDummyGym && !showDummyInRankV122) return;
       const ownerNick = acc.nickname || acc.gymName || uid;
       const wcs = filterWc === "ALL" ? ["LIGHT", "HEAVY"] : [filterWc];
       wcs.forEach(wc => {
@@ -6132,7 +6150,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             gymName: acc.gymName || ownerNick,
             fighterId: f.id,
             fighterRef: f,
-            name: f.name || "무명",
+            name: normalizeFighterNameV122(f.name || "무명"),
             flag: f.flag || "",
             wc,
             wcLabel: wc === "HEAVY" ? "중량급" : "경량급",
@@ -6206,10 +6224,24 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-banner info mma-pin-notice-v113" style="margin-bottom:10px;">
           <span>🔒 <strong>PIN 로그인 접속 시 모든 보유 파이터가 통합 랭킹에 자동 등록·영구 누적 업데이트됩니다</strong> (평소 스파링 AI 전적 제외)</span>
         </div>
+        ${(() => {
+          const st = (bridge && typeof bridge.getSyncStatus === "function") ? bridge.getSyncStatus() : { ok: false, realUserCount: 0, fighterCount: 0, errorMsg: "미연결" };
+          const realBadgeTxt = st.ok
+            ? `Supabase 연동됨 · 타 유저 포함 ${st.realUserCount}개 짐 · 파이터 ${st.fighterCount}명`
+            : `Supabase 동기화 대기 · ${esc(st.errorMsg || "연결 확인 필요")}`;
+          const badgeCls = st.ok ? "mint" : "gold";
+          return `<div class="mma-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <span class="mma-badge ${badgeCls}">${realBadgeTxt}</span>
+            <div class="mma-row" style="gap:6px;flex-wrap:wrap;">
+              <button class="mma-btn sm ${showDummyInRankV122 ? "gold" : ""}" data-act="toggleDummyRank">${showDummyInRankV122 ? "AI/더미 포함 ON" : "AI/더미 숨김"}</button>
+              <button class="mma-btn sm primary" data-act="syncRankCloud" ${isSyncingRankV122 ? "disabled" : ""}>${isSyncingRankV122 ? "동기화 중…" : "🔄 동기화 새로고침"}</button>
+            </div>
+          </div>`;
+        })()}
         <div class="mma-card-head">
           <div>
             <h3>PIN 유저 파이터 통합 랭킹 (Top 10 + 더 보기)</h3>
-            <div class="c-muted" style="font-size:0.74rem; margin-top:2px;">전체 PIN 유저 보유 선수 ${totalPinFighters}명 대상 · 챔피언·ELO·승패·연승·피니쉬 종합 산정</div>
+            <div class="c-muted" style="font-size:0.74rem; margin-top:2px;">전체 PIN 유저 보유 선수 ${totalPinFighters}명 대상 · 챔피언·ELO·승패·연승·피니쉬 종합 산정${showDummyInRankV122 ? " (AI/더미 포함)" : " (실제 PIN 유저 전용)"}</div>
           </div>
           <div class="mma-rank-filters-v105">
             <button class="mma-btn sm ${unifiedRankFilterV105 === "ALL" ? "primary" : ""}" data-act="rankFilter" data-wc="ALL">전체</button>
@@ -6482,6 +6514,35 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         render();
       }
       else if (act === "rankFilter") { unifiedRankFilterV105 = btn.dataset.wc || "ALL"; unifiedRankExpandedV105 = false; render(); }
+      else if (act === "toggleDummyRank") {
+        showDummyInRankV122 = !showDummyInRankV122;
+        render();
+      }
+      else if (act === "syncRankCloud") {
+        if (bridge && typeof bridge.syncFromCloud === "function") {
+          isSyncingRankV122 = true;
+          render();
+          Promise.resolve(bridge.saveState && bridge.saveState(store))
+            .then(() => bridge.syncFromCloud())
+            .then(() => {
+              const hub = (bridge && typeof bridge.getHubAccounts === "function") ? bridge.getHubAccounts() : null;
+              const cloudMe = hub && hub[store.currentUserId];
+              const localMe = store.accounts && store.accounts[store.currentUserId];
+              if (cloudMe && localMe && cloudMe.cashResetEpoch && cloudMe.cashResetEpoch !== localMe.cashResetEpoch) {
+                localMe.cash = Number(cloudMe.cash);
+                localMe.cashResetEpoch = cloudMe.cashResetEpoch;
+                persist();
+              }
+            })
+            .finally(() => {
+              isSyncingRankV122 = false;
+              render();
+              showToast("Supabase 최신 PIN 유저 로스터를 동기화했습니다.");
+            });
+        } else {
+          showToast("클라우드 동기화 브릿지가 연결되지 않았습니다.");
+        }
+      }
       else if (act === "toggleRankExpand") { unifiedRankExpandedV105 = !unifiedRankExpandedV105; render(); }
       else if (act === "viewerSpeed") {
         viewerState.mode = "REPLAY";
