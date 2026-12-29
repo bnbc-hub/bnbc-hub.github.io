@@ -1315,16 +1315,16 @@
       gradeCode = "MAINCARD";
       pityTriggered = "MAINCARD_200_PITY";
     } else if (account.pityMaincard >= CONFIG.PITY_MAINCARD_LIMIT) {
-      // 10회 보장 시에도 블랙 0.2% 희소성 유지 (메인카드 80% / 타이틀 19.8% / 블랙 0.2%)
-      gradeCode = pickWeighted(rng, { MAINCARD: 0.800, TITLE: 0.198, BLACK: 0.002 });
-      pityTriggered = "MAINCARD_10_PITY";
+      // v132: 10회 언더카드 이상 보장 (블랙 0.2% 희소성 유지)
+      gradeCode = pickWeighted(rng, { UNDERCARD: 0.720, MAINCARD: 0.240, TITLE: 0.038, BLACK: 0.002 });
+      pityTriggered = "UNDERCARD_10_PITY";
     } else {
       const weights = {};
       for (const k of GRADE_ORDER) weights[k] = GRADES[k].rate;
       gradeCode = pickWeighted(rng, weights);
     }
 
-    if (GRADE_ORDER.indexOf(gradeCode) >= GRADE_ORDER.indexOf("MAINCARD")) account.pityMaincard = 0;
+    if (GRADE_ORDER.indexOf(gradeCode) >= GRADE_ORDER.indexOf("UNDERCARD")) account.pityMaincard = 0;
     if (pityTriggered === "MAINCARD_200_PITY") account.pityBlack = 0;
     return { gradeCode, pityTriggered };
   }
@@ -1915,6 +1915,22 @@
       }
       fighter.isBonusPull = mode === "TEN_PLUS_ONE" && i === 10;
       pulled.push(fighter);
+      if (pityTriggered === "MAINCARD_200_PITY") {
+        // v132: 200회 천장 확정 보상 — 메인카드 1장(위 fighter) + 언더카드 2장 추가 지급 (총 3장, 대기 로스터 안전 보관)
+        for (let b = 0; b < 2; b++) {
+          const bCountry = pickWeightedCountry(rng, pool.length > 0 ? pool : COUNTRIES);
+          const bonusUnder = generateFighter({
+            weightClass,
+            gradeCode: "UNDERCARD",
+            pityTriggered: "MAINCARD_200_PITY_BONUS",
+            movesDb,
+            rng,
+            countryCode: bCountry ? bCountry.code : undefined
+          });
+          bonusUnder.isBonusPull = true;
+          pulled.push(bonusUnder);
+        }
+      }
     }
 
     account.pendingTray.push(...pulled);

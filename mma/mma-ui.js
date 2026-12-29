@@ -3367,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v131",
+      VERSION: "v133",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v131",
+      VERSION: "v133",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -3984,8 +3984,23 @@
             foulBanner.className = "mma-foul-banner-v117";
           }
         }
-        // v118: 재생이 마지막 프레임에 도달했을 때만 스포일러 해제
-        if (!isPlaybackFinishedV118 && frame && (frame.finished || (viewerState.match && frame.tSec >= (viewerState.match.durationSec || 999999) - 0.5))) {
+        // v132: 판정/피니시/스킵/FINAL/VICTORY 도달 시 100% 스포일러 해제 + 타이머 정리
+        const _v132Dur = viewerState.match
+          ? (Number(viewerState.match.durationSec || viewerState.match.totalDuration) || (getActiveRoundSecV105(viewerState.match) * getActiveTotalRoundsV105(viewerState.match)) || 0)
+          : 0;
+        const _v132Done = Boolean(
+          complete ||
+          (frame && (
+            frame.finished ||
+            frame.tag === "VICTORY" ||
+            frame.tag === "POST_FIGHT" ||
+            frame.phase === "POST_FIGHT" ||
+            frame.category === "VICTORY"
+          )) ||
+          (_v132Dur > 0 && frame && Number(frame.tSec || 0) >= _v132Dur - 0.5)
+        );
+        if (!isPlaybackFinishedV118 && _v132Done) {
+          if (typeof stopViewerLoop === "function") { try { stopViewerLoop(); } catch (_) {} }
           revealMatchResultV118();
         }
         if (posChipEl) {
@@ -4289,19 +4304,34 @@
   function normalizeAuthenticatedStore(loaded, userInfo) {
     if (!loaded || !loaded.accounts || !loaded.league || !userInfo || !userInfo.isAuthenticated) return null;
     const expectedUid = String(userInfo.userId || "").trim();
+    const expectedNick = String(userInfo.nickname || "").trim();
     const loadedUid = String(loaded.currentUserId || "").trim();
-    // 게스트 스토어나 타인 스토어는 절대 승계·병합하지 않음
-    if (!loadedUid || loadedUid === "guest_preview" || loadedUid.toLowerCase() !== expectedUid.toLowerCase()) {
+    if (!loadedUid || loadedUid === "guest_preview") return null;
+    const expLow = expectedUid.toLowerCase();
+    const nickLow = expectedNick.toLowerCase();
+    if (loadedUid.toLowerCase() !== expLow && (!nickLow || loadedUid.toLowerCase() !== nickLow)) {
       return null;
     }
-    const acc = loaded.accounts[loadedUid];
-    if (!acc) return null;
-    // 과거 v93/v94 캐시에서 잘못 저장된 게스트 체육관명이 남아 있으면 즉시 오너 짐 명칭으로 교정
+    // 대소문자·닉네임 차이로 기존 로컬 계정을 놓쳐 리셋되는 버그 방지
+    let accKey = loaded.accounts[loadedUid] ? loadedUid : Object.keys(loaded.accounts).find(k => {
+      const row = loaded.accounts[k];
+      const kl = String(k || "").trim().toLowerCase();
+      const rn = row ? String(row.nickname || "").trim().toLowerCase() : "";
+      return kl === expLow || (nickLow && (kl === nickLow || rn === nickLow));
+    });
+    if (!accKey || !loaded.accounts[accKey]) return null;
+    const acc = loaded.accounts[accKey];
+    if (accKey !== expectedUid) {
+      loaded.accounts[expectedUid] = acc;
+    }
+    loaded.currentUserId = expectedUid;
+    acc.userId = expectedUid;
+    acc.nickname = expectedNick || acc.nickname;
     if (isGuestGymName(acc.gymName)) {
       acc.gymName = userInfo.displayName;
     }
-    // v123: 1회성 체육관 잔고 3,000만 원 안전 복구 (나머지 모든 데이터 100% 보존)
-    if (acc.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+    // v133: 이미 유효한 잔고(cash)가 있는 경우 epoch 누락만으로 3,000만 원 강제 리셋하지 않음
+    if (acc.cashResetEpoch !== CASH_RESET_EPOCH_V123 && typeof acc.cash !== "number") {
       acc.cash = CASH_RESET_AMOUNT_V123;
       acc.cashResetEpoch = CASH_RESET_EPOCH_V123;
     }
@@ -5128,8 +5158,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div class="mma-hud-grid">
           <div class="mma-kpi"><div class="k">시즌 / 주차 (KST)</div><div class="v c-blue">시즌 ${getKstScheduleV98().season} · ${getKstScheduleV98().weekNumber}주차</div></div>
           <div class="mma-kpi"><div class="k">체육관 잔고 (한도 ${gym.debtLimit}만)</div><div class="v ${me.cash < 0 ? "c-red" : "c-mint"}">${me.cash.toLocaleString()}만 원</div></div>
-          <div class="mma-kpi"><div class="k">뽑기권 / 주간 한도</div><div class="v c-gold">${me.tickets}장 (${me.weeklyPullUsed}/${gacha.CONFIG.WEEKLY_PULL_LIMIT})</div></div>
-          <div class="mma-kpi"><div class="k">메인카드 천장 (200회 확정)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
+          <div class="mma-kpi" title="보유 티켓과 이번 주 통합 뽑기 한도(현금+티켓 총 20회) 잔여 횟수"><div class="k">뽑기권 / 주간 잔여</div><div class="v c-gold">보유 ${me.tickets}장 · ${Math.max(0, gacha.CONFIG.WEEKLY_PULL_LIMIT - me.weeklyPullUsed)}/${gacha.CONFIG.WEEKLY_PULL_LIMIT}회</div></div>
+          <div class="mma-kpi" title="200회 도달 시 메인카드 1장 + 언더카드 2장(총 3장) 확정 지급"><div class="k">천장 (200회: 메인1+언더2)</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
           <div class="mma-kpi"><div class="k">명예의 전당(HOF)</div><div class="v c-gold">${(me.hallOfFame || []).length} / ${gacha.CONFIG.HOF_MAX_SLOTS}명</div></div>
           <div class="mma-kpi"><div class="k">단련 교재</div><div class="v c-mint">${me.trainingManualExp || 0} EXP</div></div>
         </div>
@@ -5542,7 +5572,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${renderTierBadgeV110("MAINCARD", { sm: true, hasBlackPot: true, suffix: " 3.0%(잠재력1.0%)" })}
               ${renderTierBadgeV110("TITLE", { sm: true, suffix: " 1.0%" })}
               ${renderTierBadgeV110("BLACK", { sm: true, suffix: " 0.2%" })}
-              <span class="c-muted">(200회 메인카드 천장)</span>
+              <span class="c-muted">(200회 천장: 메인카드 1 + 언더카드 2)</span>
             </div>
           </div>
           <div class="mma-row mma-scout-banner-btns-v120">
@@ -5553,7 +5583,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         ${renderTierLegendV110()}<div class="mma-grid-4" style="margin-bottom:12px;">
           <div class="mma-kpi"><div class="k">이번 주 잔여 한도</div><div class="v c-mint">${remQuota} / 20회</div></div>
           <div class="mma-kpi"><div class="k">메인카드 천장</div><div class="v c-purple">${me.pityBlack} / ${gacha.CONFIG.PITY_MAINCARD_200_LIMIT}</div></div>
-          <div class="mma-kpi"><div class="k">10회 메인카드+ 보장</div><div class="v c-gold">${me.pityMaincard} / 10</div></div>
+          <div class="mma-kpi"><div class="k">10회 언더카드 보장</div><div class="v c-gold">${me.pityMaincard} / 10</div></div>
           <div class="mma-kpi"><div class="k">보유 뽑기권 / 현금</div><div class="v">${me.tickets}장 / ${me.cash.toLocaleString()}만</div></div>
         </div>
         <div class="mma-row">
@@ -5597,6 +5627,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-card">
         <div class="mma-card-head">
           <h2>150기술 연구소 & 주특기 포켓 교정</h2>
+          ${f ? `<div class="c-gold" style="font-size:0.8rem;font-weight:700;margin-top:4px;">🎯 현재 선택된 선수: ${esc(f.name)} (${f.weightClass === "HEAVY" ? "중량급" : "경량급"}) — 기술 습득·시그니처 지정은 이 선수 1명에게만 적용됩니다.</div>` : ""}
           <div class="mma-row">
             <select id="mma-lab-fighter">${myFighters.map(x => `<option value="${x.id}" ${x.id === f.id ? "selected" : ""}>${esc(x.flag || "")} ${esc(x.name)} (${x.weightClass === "LIGHT" ? "경량" : "중량"} · 보유 ${(x.moves || []).length}/36)</option>`).join("")}</select>
             <span class="mma-badge mint">단련 교재 ${me.trainingManualExp || 0} EXP</span>
@@ -6115,7 +6146,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 }
 
 function getMergedPinAccountsV128() {
-  const showDummy = false; // v131: 랭킹은 항상 100% 실제 PIN 유저 전용 (AI/더미 원천 제외)
+  const showDummy = false; // v132: 랭킹은 항상 100% 실제 PIN 유저 전용 (AI/더미 원천 제외)
   const merged = {};
   const keyMap = {};
   const putAcc = (rawKey, rawAcc, fromHub) => {
@@ -6362,8 +6393,10 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         ${(() => {
           const st = (bridge && typeof bridge.getSyncStatus === "function") ? bridge.getSyncStatus() : { ok: false, realUserCount: 0, fighterCount: 0, errorMsg: "미연결" };
           const realBadgeTxt = st.ok
-            ? `Supabase 연동됨 · 타 유저 포함 ${st.realUserCount}개 짐 · 파이터 ${st.fighterCount}명`
-            : `Supabase 동기화 대기 · ${esc(st.errorMsg || "연결 확인 필요")}`;
+            ? `Supabase 연동됨 · 타 유저 포함 ${st.realUserCount}개 짐 · 파이터 ${st.fighterCount}명${st.manualCodeCount ? ` · 코드 +${st.manualCodeCount}` : ""}`
+            : (st.usingFallbackCache
+              ? `임시 백업 캐시 표시 중 · ${st.realUserCount}개 짐 · 파이터 ${st.fighterCount}명`
+              : `Supabase 동기화 대기 · ${esc(st.errorMsg || "연결 확인 필요")}`);
           const badgeCls = st.ok ? "mint" : "gold";
           const saveErrBadge = (st.saveOk === false && st.saveErrorMsg)
             ? ` <span class="mma-badge red">⚠️ ${esc(st.saveErrorMsg)}</span>`
@@ -6371,7 +6404,9 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
           return `<div class="mma-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
             <div class="mma-row" style="gap:6px;flex-wrap:wrap;align-items:center;"><span class="mma-badge ${badgeCls}">${realBadgeTxt}</span>${saveErrBadge}</div>
             <div class="mma-row" style="gap:6px;flex-wrap:wrap;">
-              
+              <button class="mma-btn sm" data-act="copyRosterCode" title="PIN·비밀값 없이 내 선수단 코드만 복사">📋 내 로스터 코드 복사</button>
+              <button class="mma-btn sm" data-act="importRosterCode" title="단톡방 BNBC1: 코드 붙여넣기(1개 또는 줄바꿈 여러 개)">📥 타 유저 코드 불러오기</button>
+              <button class="mma-btn sm" data-act="copyDiagReport" title="PIN 원문 없이 현재 동기화 진단 정보 복사">🩺 진단 복사</button>
               <button class="mma-btn sm primary" data-act="syncRankCloud" ${isSyncingRankV122 ? "disabled" : ""}>${isSyncingRankV122 ? "동기화 중…" : "🔄 동기화 새로고침"}</button>
             </div>
           </div>`;
@@ -6500,7 +6535,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
           <span class="mma-badge gold">7일마다 선수당 뽑기권 +5장 (중복 수령 방지)</span>
         </div>
         <div class="mma-banner info" style="margin-bottom:12px;">
-          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 블랙 등급 기본 확률 <strong>0.2%</strong> · <strong>메인카드 천장 200회</strong></span>
+          <span><strong>경제 밸런스 요약:</strong> 주간 한도 20회 · 승부예측 1위 +10 / 2위 +5 · 주간 퀴즈 1위 +5 · HOF 은퇴 선수당 +5/주 · 블랙 등급 기본 확률 <strong>0.2%</strong> · <strong>200회 천장(메인1+언더2)</strong> · <strong>10회 언더카드 보장</strong></span>
         </div>
         ${hofCards}
       </div>
@@ -6656,6 +6691,53 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         showDummyInRankV122 = false;
         render();
       }
+      else if (act === "copyRosterCode") {
+        if (!bridge || typeof bridge.exportRosterCode !== "function") {
+          showToast("로스터 코드 기능을 사용할 수 없습니다.");
+          return;
+        }
+        const me = getMe();
+        const res = bridge.exportRosterCode(me);
+        if (!res || !res.ok) { showToast((res && res.error) || "코드 생성 실패"); return; }
+        const codeTxt = res.code;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(codeTxt)
+            .then(() => showToast(`내 로스터 코드 복사 완료! (선수 ${res.fighterCount}명 · PIN 미포함)`))
+            .catch(() => { prompt("아래 BNBC1 코드를 복사해 단톡방에 붙여넣으세요 (PIN 미포함):", codeTxt); });
+        } else {
+          prompt("아래 BNBC1 코드를 복사해 단톡방에 붙여넣으세요 (PIN 미포함):", codeTxt);
+        }
+      }
+      else if (act === "importRosterCode") {
+        if (!bridge || typeof bridge.importRosterCodes !== "function") {
+          showToast("코드 불러오기 기능을 사용할 수 없습니다.");
+          return;
+        }
+        const raw = prompt("단톡방에서 받은 BNBC1:... 코드를 붙여넣으세요 (줄바꿈으로 여러 개 가능):");
+        if (!raw) return;
+        const res = bridge.importRosterCodes(raw);
+        if (res && res.imported > 0) {
+          render();
+          showToast(`타 유저 코드 ${res.imported}건 불러오기 완료!${res.skipped ? ` (건너뜀 ${res.skipped}건)` : ""}`);
+        } else {
+          const reason = (res && res.errors && res.errors[0]) || "유효한 BNBC1: 코드가 아닙니다.";
+          showToast(`불러오기 실패: ${reason}`);
+        }
+      }
+      else if (act === "copyDiagReport") {
+        if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
+          showToast("진단 기능을 사용할 수 없습니다.");
+          return;
+        }
+        const rep = bridge.getDiagnosticsReport();
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(rep)
+            .then(() => showToast("진단 JSON 복사 완료! (PIN 마스킹됨)"))
+            .catch(() => { prompt("아래 진단 JSON을 복사하세요 (PIN 마스킹됨):", rep); });
+        } else {
+          prompt("아래 진단 JSON을 복사하세요 (PIN 마스킹됨):", rep);
+        }
+      }
       else if (act === "syncRankCloud") {
         if (bridge && typeof bridge.syncFromCloud === "function") {
           isSyncingRankV122 = true;
@@ -6670,7 +6752,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
                 if (cloudMe && cloudMe.cashResetEpoch && cloudMe.cashResetEpoch !== localMe.cashResetEpoch) {
                   localMe.cash = Number(cloudMe.cash);
                   localMe.cashResetEpoch = cloudMe.cashResetEpoch;
-                } else if (localMe.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+                } else if (localMe.cashResetEpoch !== CASH_RESET_EPOCH_V123 && typeof localMe.cash !== "number") {
                   localMe.cash = CASH_RESET_AMOUNT_V123;
                   localMe.cashResetEpoch = CASH_RESET_EPOCH_V123;
                 }

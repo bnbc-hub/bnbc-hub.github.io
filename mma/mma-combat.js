@@ -1094,12 +1094,16 @@
     const pool = (extPool && extPool[pCode]) || V118_DIALOGUE_FALLBACK[pCode] || V118_DIALOGUE_FALLBACK.COLD_BLOOD;
     const hasRealCoach = Boolean(oppCoachName && !String(oppCoachName).includes("AI"));
     const useCoach = forceCoach || (hasRealCoach ? rng() < 0.55 : rng() < 0.25);
-    const coachLabel = oppCoachName ? String(oppCoachName).replace(/\s*관장.*$/, "").trim() : "AI 코치";
+    const coachLabel = hasRealCoach
+      ? String(oppCoachName).replace(/\s*관장.*$/, "").trim()
+      : "AI 코치";
     let quote = "";
     let targetLabel = "";
     if (useCoach) {
       const tpl = pool.coachCall[Math.floor(rng() * pool.coachCall.length)] || pool.coachCall[0];
-      quote = tpl.replace(/\{coach\}/g, coachLabel);
+      quote = hasRealCoach
+        ? tpl.replace(/\{coach\}/g, coachLabel)
+        : tpl.replace(/\{coach\}\s*관장님/g, "AI 코치님").replace(/\{coach\}/g, "AI 코치");
       targetLabel = hasRealCoach ? `상대 관장 ${coachLabel} 쪽을 바라보며` : "상대 코너 AI 코치를 향해";
     } else {
       quote = pool.self[Math.floor(rng() * pool.self.length)] || pool.self[0];
