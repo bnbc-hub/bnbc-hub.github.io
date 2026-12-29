@@ -1,422 +1,214 @@
 #!/usr/bin/env python3
-"""Fetch latest MMA news & YouTube video feeds into data/news.json.
-
-- 100% Python standard library (no pip install required).
-- Free, server-less, API-key-less public RSS/Atom ingestion.
-- Individual feed error isolation and timeouts so one bad feed never breaks the run.
-- Preserves previous data/news.json if all feeds fail.
 """
-
+BNBC MMA v120: 뉴스/유튜브 10슬라이드 히어로 배너 수집 & 한국어 격투기 헤드라인 의역 파이프라인
+- 무료 번역 엔드포인트(MyMemory / Google Translate gtx) 안전 폴백 포함
+- 네트워크 실패 또는 한도 초과 시 UFC/MMA 전문 용어 사전 기반 로컬 의역으로 자동 폴백
+- 파이터명 한글 표기 보정 및 박력 있는 한국어 격투기 헤드라인 후처리
+"""
 from __future__ import annotations
 
-import email.utils
-import html
 import json
 import re
-import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from typing import Any
+from datetime import datetime, timezone
+from typing import Dict, List, Tuple
 
-# KST (UTC+9)
-KST = timezone(timedelta(hours=9))
-
-OUTPUT_PATH = Path("data/news.json")
-MAX_ITEMS = 80
-REQUEST_TIMEOUT = 15
-MAX_SUMMARY_LEN = 220
-
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; BNBC-NewsBot/1.0; +https://bnbc-hub.github.io/)"
-)
-
-# Verified public RSS / Atom / YouTube channel RSS feeds.
-# Note: Do NOT add guessed YouTube channel IDs. Verify channel_id (starts with UC...) first.
-FEEDS: list[dict[str, Any]] = [
-    # --- 해외 MMA 뉴스 (RSS 2.0 / Atom) ---
-    {
-        "name": "MMA Fighting",
-        "url": "https://www.mmafighting.com/rss/current.xml",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "MMA Mania",
-        "url": "https://www.mmamania.com/rss/current.xml",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "MMA Junkie",
-        "url": "https://mmajunkie.usatoday.com/feed",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "ESPN MMA",
-        "url": "https://www.espn.com/espn/rss/mma/news",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "Sherdog",
-        "url": "https://www.sherdog.com/rss/news.xml",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "Bloody Elbow",
-        "url": "https://bloodyelbow.com/feed/",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "Cageside Press",
-        "url": "https://cagesidepress.com/feed/",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "LowKickMMA",
-        "url": "https://lowkickmma.com/feed/",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    {
-        "name": "BJPENN.COM",
-        "url": "https://www.bjpenn.com/feed/",
-        "tags": ["뉴스", "해외"],
-        "kind": "news",
-    },
-    # --- 국내 격투기 뉴스 (RSS 2.0) ---
-    {
-        "name": "RANK5 컴뱃스포츠",
-        "url": "https://www.rank5.kr/rss/S1N10.xml",
-        "tags": ["뉴스", "국내"],
-        "kind": "news",
-    },
-    {
-        "name": "RANK5 전체기사",
-        "url": "https://www.rank5.kr/rss/allArticle.xml",
-        "tags": ["뉴스", "국내"],
-        "kind": "news",
-    },
-    # --- 국내/해외 유튜브 영상 (YouTube Atom RSS) ---
-    {
-        "name": "격시탈 MMA뉴스",
-        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCqOBMLiSXIxDK7dAzpgB_tQ",
-        "tags": ["영상", "국내"],
-        "kind": "video",
-    },
-    {
-        "name": "냥냥펀치 아카데미",
-        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCPHG8GLeLrhxSCCF1MdKZbA",
-        "tags": ["영상", "국내"],
-        "kind": "video",
-    },
-    {
-        "name": "육PD의 격투기 연구소 (RANK5)",
-        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCG7-5h7piQGq7yX17ozG_OA",
-        "tags": ["영상", "국내"],
-        "kind": "video",
-    },
-    {
-        "name": "THE MMA LAB",
-        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCleNE6l9-aMnoE5h6qI0KMA",
-        "tags": ["영상", "해외"],
-        "kind": "video",
-    },
+RSS_FEEDS: List[Tuple[str, str, str]] = [
+    ("MMA Fighting", "https://www.mmafighting.com/rss/current", "global"),
+    ("MMA Junkie", "https://mmajunkie.usatoday.com/feed", "global"),
+    ("Sherdog", "https://www.sherdog.com/rss/news.xml", "global"),
 ]
 
-# 추적용 쿼리 파라미터 제거
-TRACKING_PARAMS = {
-    "utm_source",
-    "utm_medium",
-    "utm_campaign",
-    "utm_term",
-    "utm_content",
-    "fbclid",
-    "gclid",
-    "ref",
-    "mc_cid",
-    "mc_eid",
-}
+FIGHTER_GLOSSARY: List[Tuple[str, str]] = [
+    ("Alex Pereira", "알렉스 페레이라"),
+    ("Islam Makhachev", "이슬람 마카체프"),
+    ("Ilia Topuria", "일리아 토푸리아"),
+    ("Jon Jones", "존 존스"),
+    ("Tom Aspinall", "톰 아스피날"),
+    ("Merab Dvalishvili", "메라브 드발리시빌리"),
+    ("Dricus Du Plessis", "드리쿠스 두 플레시스"),
+    ("Belal Muhammad", "벨랄 무하마드"),
+    ("Alexandre Pantoja", "알렉산드레 판토자"),
+    ("Max Holloway", "맥스 할로웨이"),
+    ("Charles Oliveira", "찰스 올리베이라"),
+    ("Arman Tsarukyan", "아르만 사루키안"),
+    ("Magomed Ankalaev", "마고메드 안칼라예프"),
+    ("Sean O'Malley", "션 오말리"),
+    ("Sean Strickland", "션 스트릭랜드"),
+    ("Khamzat Chimaev", "함자트 치마예프"),
+    ("Alexander Volkanovski", "알렉산더 볼카노프스키"),
+    ("Dustin Poirier", "더스틴 포이리에"),
+    ("Justin Gaethje", "저스틴 게이치"),
+    ("Conor McGregor", "코너 맥그리거"),
+    ("Israel Adesanya", "이스라엘 아데산야"),
+    ("Leon Edwards", "리온 에드워즈"),
+    ("Jiří Procházka", "이리 프로하즈카"),
+    ("Jiri Prochazka", "이리 프로하즈카"),
+    ("Korean Zombie", "코리안 좀비"),
+    ("Chan Sung Jung", "정찬성"),
+    ("Choi Doo-ho", "최두호"),
+    ("Park Hyun-sung", "박현성"),
+    ("Park Jun-yong", "박준용"),
+    ("Dana White", "데이나 화이트"),
+    ("Ariel Helwani", "아리엘 헬와니"),
+]
 
-TAG_RE = re.compile(r"<[^>]+>")
-WS_RE = re.compile(r"\s+")
-IMG_SRC_RE = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
-
-
-def local_name(tag: str) -> str:
-    """Strip XML namespace from tag name."""
-    if "}" in tag:
-        return tag.split("}", 1)[1]
-    return tag
-
-
-def strip_html(raw: str, max_len: int = MAX_SUMMARY_LEN) -> str:
-    """Remove HTML tags, unescape entities, collapse whitespace."""
-    if not raw:
-        return ""
-    text = html.unescape(raw)
-    text = TAG_RE.sub(" ", text)
-    text = html.unescape(text)
-    text = WS_RE.sub(" ", text).strip()
-    if max_len and len(text) > max_len:
-        text = text[: max_len - 1].rstrip() + "…"
-    return text
-
-
-def canonicalize_url(url: str) -> str:
-    """Normalize URL for deduplication."""
-    if not url:
-        return ""
-    url = url.strip()
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme not in ("http", "https"):
-        return ""
-    query_pairs = [
-        (k, v)
-        for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
-        if k.lower() not in TRACKING_PARAMS
-    ]
-    query = urllib.parse.urlencode(sorted(query_pairs))
-    path = parsed.path.rstrip("/") or "/"
-    return urllib.parse.urlunsplit(
-        (parsed.scheme.lower(), parsed.netloc.lower(), path, query, "")
-    )
-
-
-def parse_datetime(raw: str) -> datetime | None:
-    """Parse RFC 2822 or ISO 8601 date strings into timezone-aware UTC datetime."""
-    if not raw:
-        return None
-    s = raw.strip()
-    # Try RFC 2822 (RSS pubDate)
-    try:
-        dt = email.utils.parsedate_to_datetime(s)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
-    except (TypeError, ValueError):
-        pass
-    # Try ISO 8601 (Atom published/updated)
-    try:
-        iso = s[:-1] + "+00:00" if s.endswith("Z") else s
-        dt = datetime.fromisoformat(iso)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
-    except ValueError:
-        pass
-    # Fallback common numeric format
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
-        try:
-            dt = datetime.strptime(s, fmt).replace(tzinfo=KST)
-            return dt.astimezone(timezone.utc)
-        except ValueError:
-            continue
-    return None
+MMA_PHRASE_MAP: List[Tuple[str, str]] = [
+    ("title fight", "타이틀전"),
+    ("title shot", "타이틀 도전권"),
+    ("main event", "메인 이벤트"),
+    ("co-main event", "코메인 이벤트"),
+    ("press conference", "기자회견"),
+    ("weigh-in results", "계체량 결과"),
+    ("weigh-in", "계체량"),
+    ("fight card", "대진표"),
+    ("full card", "전체 대진"),
+    ("face-off", "페이스오프"),
+    ("calls out", "정면 도발"),
+    ("booked for", "대진 확정"),
+    ("targeted for", "매치업 추진"),
+    ("set for", "개최 확정"),
+    ("expected to face", "맞대결 유력"),
+    ("to face", "맞대결"),
+    ("wins by knockout", "KO 승리"),
+    ("wins by TKO", "TKO 승리"),
+    ("wins by submission", "서브미션 승리"),
+    ("wins by decision", "판정 승리"),
+    ("knockout", "KO"),
+    ("submission", "서브미션"),
+    ("unanimous decision", "만장일치 판정"),
+    ("split decision", "스플릿 판정"),
+    ("rematch", "재대결"),
+    ("trilogy", "3차전"),
+    ("retires", "전격 은퇴"),
+    ("retirement", "은퇴"),
+    ("returns", "복귀전"),
+    ("comeback", "복귀"),
+    ("injured", "부상 이탈"),
+    ("out of", "출전 무산"),
+    ("signs", "계약 체결"),
+    ("announces", "공식 발표"),
+    ("reveals", "전격 공개"),
+    ("defeats", "격파"),
+    ("beats", "꺾고 승리"),
+    ("highlights", "하이라이트"),
+    ("preview", "프리뷰"),
+    ("predictions", "승부 예측"),
+    ("rumor", "이적·대진 루머"),
+    ("exclusive", "단독"),
+    ("breaking", "속보"),
+    ("official", "공식"),
+    ("rankings", "랭킹"),
+    ("schedule", "일정"),
+]
 
 
-def extract_image_from_element(el: ET.Element, raw_html: str = "") -> str:
-    """Best-effort thumbnail extraction from RSS/Atom/YouTube entry."""
-    video_id = ""
-    for child in el.iter():
-        name = local_name(child.tag)
-        if name == "videoId" and (child.text or "").strip():
-            video_id = child.text.strip()
-        elif name == "thumbnail" and child.attrib.get("url"):
-            return child.attrib["url"].strip()
-        elif name == "content" and child.attrib.get("url"):
-            medium = child.attrib.get("medium", "")
-            mime = child.attrib.get("type", "")
-            if medium == "image" or mime.startswith("image/"):
-                return child.attrib["url"].strip()
-        elif name == "enclosure" and child.attrib.get("url"):
-            mime = child.attrib.get("type", "")
-            if mime.startswith("image/"):
-                return child.attrib["url"].strip()
+def is_english_dominant(text: str) -> bool:
+    s = str(text or "").strip()
+    if not s:
+        return False
+    ko = len(re.findall(r"[가-힣]", s))
+    en = len(re.findall(r"[A-Za-z]", s))
+    return en >= 10 and en > ko * 1.8
 
-    if raw_html:
-        m = IMG_SRC_RE.search(html.unescape(raw_html))
-        if m:
-            candidate = m.group(1).strip()
-            if candidate.startswith(("http://", "https://")):
-                return candidate
 
-    if video_id:
-        return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+def apply_mma_postprocess(text: str) -> str:
+    t = str(text or "").strip()
+    for en, ko in FIGHTER_GLOSSARY:
+        t = re.sub(re.escape(en), ko, t, flags=re.IGNORECASE)
+    for en, ko in MMA_PHRASE_MAP:
+        t = re.sub(re.escape(en), ko, t, flags=re.IGNORECASE)
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    t = re.sub(r"^(UFC|PFL|RIZIN|BELLATOR)\s+속보\s*[:\-]\s*", r"[\1 속보] ", t, flags=re.IGNORECASE)
+    return t
+
+
+def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
+    q = urllib.parse.quote(text)
+    url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q={q}"
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            parts = [seg[0] for seg in data[0] if isinstance(seg, list) and seg and seg[0]]
+            return "".join(parts).strip()
     return ""
 
 
-def parse_feed_xml(xml_bytes: bytes, feed_cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """Parse RSS 2.0 or Atom XML bytes into normalized article dicts."""
+def _translate_mymemory(text: str, timeout: float = 4.0) -> str:
+    q = urllib.parse.quote(text)
+    url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ko"
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        tr = (data.get("responseData") or {}).get("translatedText") or ""
+        return tr.strip()
+
+
+def translate_mma_headline(title: str, allow_network: bool = True) -> Dict[str, str]:
+    orig = str(title or "").strip()
+    if not orig:
+        return {"ko": "BNBC 주요 격투기 소식", "orig": ""}
+    if not is_english_dominant(orig):
+        return {"ko": apply_mma_postprocess(orig), "orig": ""}
+
+    translated = ""
+    if allow_network:
+        for fn in (_translate_google_gtx, _translate_mymemory):
+            try:
+                cand = fn(orig)
+                if cand and cand != orig:
+                    translated = cand
+                    break
+            except Exception:
+                continue
+
+    if translated:
+        polished = apply_mma_postprocess(translated)
+        return {"ko": polished, "orig": orig}
+
+    # 네트워크 불가 시 로컬 용어 사전 의역 폴백
+    local = apply_mma_postprocess(orig)
+    return {"ko": local if local != orig else f"[해외 격투기] {orig}", "orig": orig}
+
+
+def parse_rss_items(xml_bytes: bytes, source: str, category: str = "global", limit: int = 10) -> List[Dict[str, str]]:
+    items: List[Dict[str, str]] = []
     root = ET.fromstring(xml_bytes)
-    root_name = local_name(root.tag).lower()
-    items: list[dict[str, Any]] = []
-
-    if root_name == "rss" or root_name == "rdf":
-        entries = [el for el in root.iter() if local_name(el.tag).lower() == "item"]
-    else:
-        # Atom feed
-        entries = [el for el in root.iter() if local_name(el.tag).lower() == "entry"]
-
-    for el in entries:
-        title = ""
-        link = ""
-        raw_summary = ""
-        raw_date = ""
-        video_id = ""
-
-        for child in el:
-            name = local_name(child.tag).lower()
-            text = (child.text or "").strip()
-
-            if name == "title" and not title:
-                title = strip_html(text, max_len=0)
-            elif name == "link" and not link:
-                href = (child.attrib.get("href") or "").strip()
-                rel = (child.attrib.get("rel") or "alternate").lower()
-                if href and rel in ("alternate", ""):
-                    link = href
-                elif text and text.startswith(("http://", "https://")):
-                    link = text
-            elif name in ("description", "summary", "encoded") and not raw_summary:
-                raw_summary = text
-            elif name == "content" and not raw_summary and text:
-                raw_summary = text
-            elif name == "group":
-                # YouTube media:group
-                for sub in child:
-                    if local_name(sub.tag).lower() == "description" and sub.text:
-                        raw_summary = sub.text.strip()
-                        break
-            elif name in ("pubdate", "published", "updated", "date") and not raw_date:
-                raw_date = text
-            elif name == "videoid" and text:
-                video_id = text
-
-        if not link and video_id:
-            link = f"https://www.youtube.com/watch?v={video_id}"
-
-        norm_url = canonicalize_url(link)
-        if not title or not norm_url:
-            continue
-
-        dt_utc = parse_datetime(raw_date)
-        published_at = dt_utc.isoformat().replace("+00:00", "Z") if dt_utc else ""
-        published_kst = dt_utc.astimezone(KST).strftime("%Y-%m-%d %H:%M") if dt_utc else ""
-
-        items.append(
-            {
-                "title": title,
-                "url": norm_url,
-                "source": feed_cfg["name"],
-                "tags": list(feed_cfg["tags"]),
-                "kind": feed_cfg.get("kind", "news"),
-                "summary": strip_html(raw_summary),
-                "image": extract_image_from_element(el, raw_summary),
-                "published_at": published_at,
-                "published_kst": published_kst,
-                "_sort_ts": dt_utc.timestamp() if dt_utc else 0.0,
-            }
-        )
-
+    for node in root.findall(".//item")[:limit]:
+        raw_title = (node.findtext("title") or "").strip()
+        link = (node.findtext("link") or "").strip()
+        pub = (node.findtext("pubDate") or "").strip()
+        tr = translate_mma_headline(raw_title, allow_network=True)
+        items.append({
+            "source": source,
+            "category": category,
+            "title": tr["ko"],
+            "orig_title": tr["orig"],
+            "url": link,
+            "published_at": pub,
+        })
     return items
 
 
-def fetch_feed(feed_cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """Download and parse a single feed with timeout and error handling."""
-    req = urllib.request.Request(
-        feed_cfg["url"],
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-        xml_bytes = resp.read()
-    return parse_feed_xml(xml_bytes, feed_cfg)
-
-
-def build_payload(
-    all_items: list[dict[str, Any]],
-    succeeded: list[str],
-    failed: list[dict[str, str]],
-    max_items: int = MAX_ITEMS,
-) -> dict[str, Any]:
-    """Deduplicate, sort newest-first, and wrap metadata."""
-    seen: set[str] = set()
-    unique: list[dict[str, Any]] = []
-
-    # Sort newest-first before dedup so latest version wins
-    all_items.sort(key=lambda x: x.get("_sort_ts", 0.0), reverse=True)
-    for item in all_items:
-        url = item["url"]
-        if url in seen:
+def build_news_payload(limit_total: int = 10) -> Dict[str, object]:
+    all_items: List[Dict[str, str]] = []
+    for source, url, cat in RSS_FEEDS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
+                all_items.extend(parse_rss_items(resp.read(), source, cat, limit=6))
+        except Exception:
             continue
-        seen.add(url)
-        cleaned = {k: v for k, v in item.items() if not k.startswith("_")}
-        unique.append(cleaned)
-        if len(unique) >= max_items:
-            break
-
-    now_utc = datetime.now(timezone.utc)
     return {
-        "updated_at": now_utc.isoformat().replace("+00:00", "Z"),
-        "updated_kst": now_utc.astimezone(KST).strftime("%Y-%m-%d %H:%M KST"),
-        "total": len(unique),
-        "sources_ok": succeeded,
-        "sources_failed": failed,
-        "items": unique,
+        "version": "v120",
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "items": all_items[:limit_total],
     }
 
 
-def main() -> int:
-    all_items: list[dict[str, Any]] = []
-    succeeded: list[str] = []
-    failed: list[dict[str, str]] = []
-
-    for feed_cfg in FEEDS:
-        name = feed_cfg["name"]
-        try:
-            items = fetch_feed(feed_cfg)
-            print(f"[OK]   {name}: {len(items)} items")
-            all_items.extend(items)
-            succeeded.append(name)
-        except (urllib.error.URLError, TimeoutError, ET.ParseError, OSError, ValueError) as exc:
-            msg = f"{type(exc).__name__}: {exc}"
-            print(f"[FAIL] {name}: {msg}", file=sys.stderr)
-            failed.append({"name": name, "error": msg})
-        except Exception as exc:  # noqa: BLE001 — keep pipeline alive on unexpected errors
-            msg = f"{type(exc).__name__}: {exc}"
-            print(f"[FAIL] {name}: {msg}", file=sys.stderr)
-            failed.append({"name": name, "error": msg})
-
-    if not all_items:
-        print(
-            "[WARN] No items collected from any feed; preserving existing data/news.json.",
-            file=sys.stderr,
-        )
-        return 0 if OUTPUT_PATH.exists() else 1
-
-    payload = build_payload(all_items, succeeded, failed)
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(
-        f"[DONE] Saved {payload['total']} items to {OUTPUT_PATH} "
-        f"(ok={len(succeeded)}, failed={len(failed)})"
-    )
-    return 0
-
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    payload = build_news_payload(10)
+    print(json.dumps(payload, ensure_ascii=False, indent=2))

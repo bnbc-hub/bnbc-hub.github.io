@@ -3326,6 +3326,14 @@
   if (typeof document !== "undefined" && !document._v117FocusCampBound) {
     document._v117FocusCampBound = true;
     document.addEventListener("change", (ev) => {
+      const selEl = ev.target;
+      if (selEl && selEl.dataset && selEl.dataset.act === "selectSparFighter" && selEl.value) {
+        store.uiWeekly.selectedFighterId = selEl.value;
+        sparringSelectedOppKeyV103 = "AUTO";
+        persist();
+        render();
+        return;
+      }
       const sel = ev.target && ev.target.closest && ev.target.closest("select[data-focus-camp-id]");
       if (!sel) return;
       const fid = sel.getAttribute("data-focus-camp-id");
@@ -3341,7 +3349,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v119",
+      VERSION: "v121",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3357,7 +3365,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v119",
+      VERSION: "v121",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4152,7 +4160,7 @@
       const acc = gacha.createAccountState();
       pvp.ensureAccountPvpFields(acc);
       acc.gymName = name;
-      acc.sponsor = { name: "동네 정육점 후원", baseWeekly: 70, type: "safe" };
+      acc.sponsor = { name: "동네 정육점 후원", baseWeekly: 120, type: "safe" };
       const fL = gacha.generateFighter({ weightClass: "LIGHT", gradeCode: starterLightGrade, movesDb: moves });
       const fH = gacha.generateFighter({ weightClass: "HEAVY", gradeCode: starterHeavyGrade, movesDb: moves });
       pvp.ensureFighterPvpFields(fL);
@@ -4167,7 +4175,7 @@
       const guestAcc = gacha.createAccountState();
       pvp.ensureAccountPvpFields(guestAcc);
       guestAcc.gymName = displayName;
-      guestAcc.sponsor = { name: "동네 정육점 후원", baseWeekly: 70, type: "safe" };
+      guestAcc.sponsor = { name: "동네 정육점 후원", baseWeekly: 120, type: "safe" };
       guestAcc.roster = { LIGHT: [], HEAVY: [] };
       guestAcc.bench = [];
       guestAcc.pendingTray = [];
@@ -5477,8 +5485,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
     return `
       <div class="mma-card">
-        <div class="mma-card-head">
-          <div>
+        <div class="mma-card-head mma-scout-head-v120">
+          <div class="mma-scout-head-left-v120">
             <h2>글로벌 파이터 스카우트 (주간 최대 20회 · 20개국 인명 풀)</h2>
             <div class="mma-scout-rates">
               <span class="c-muted">확률 100.0%:</span>
@@ -5491,7 +5499,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               <span class="c-muted">(200회 메인카드 천장)</span>
             </div>
           </div>
-          <div class="mma-row">
+          <div class="mma-row mma-scout-banner-btns-v120">
             <button class="mma-btn ${gachaBannerWeight === "LIGHT" ? "primary" : ""}" data-act="bannerWc" data-wc="LIGHT">경량급 배너</button>
             <button class="mma-btn ${gachaBannerWeight === "HEAVY" ? "gold" : ""}" data-act="bannerWc" data-wc="HEAVY">중량급 배너</button>
           </div>
@@ -5812,6 +5820,40 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${(coreTxt || extTxt) ? `<div class="deltas">${coreTxt} ${extTxt}</div>` : ""}
             </div>`;
           })()) : "";
+          const myRosterAllV120 = getMyFighters();
+          const renderSparFighterPickerV120 = (tagId) => {
+            if (!myRosterAllV120.length) return "";
+            const curId = selF ? selF.id : "";
+            const chipsHtml = myRosterAllV120.map(rf => {
+              const isSel = rf.id === curId;
+              const wcLbl = rf.weightClass === "HEAVY" ? "중량급" : "경량급";
+              const wcCls = rf.weightClass === "HEAVY" ? "heavy" : "light";
+              const sKeys = ["STR","SPD","CRD","BJJ","WR","POW","CHN","MNT"];
+              const avg8 = Math.round(sKeys.reduce((acc, k) => acc + (Number((rf.stats && rf.stats[k]) || 0)), 0) / 8);
+              const mnt = Number((rf.stats && rf.stats.MNT) || 0);
+              const tMeta = getTierMetaV110(rf.effectiveGrade || rf.grade);
+              return `<button type="button" class="mma-spar-fchip ${wcCls}${isSel ? " active" : ""}" data-act="selectSparFighter" data-id="${esc(rf.id)}" title="${esc(rf.name)} · ${wcLbl} · 평균 ${avg8} · MNT ${mnt}">
+                <span class="wc-dot">${wcLbl}</span>
+                <strong>${esc(rf.name)}</strong>
+                <span class="meta">${esc(tMeta.name)} · AVG ${avg8}/MNT ${mnt}</span>
+              </button>`;
+            }).join("");
+            const optsHtml = myRosterAllV120.map(rf => {
+              const wcLbl = rf.weightClass === "HEAVY" ? "중량급" : "경량급";
+              const sKeys = ["STR","SPD","CRD","BJJ","WR","POW","CHN","MNT"];
+              const avg8 = Math.round(sKeys.reduce((acc, k) => acc + (Number((rf.stats && rf.stats[k]) || 0)), 0) / 8);
+              const mnt = Number((rf.stats && rf.stats.MNT) || 0);
+              const tMeta = getTierMetaV110(rf.effectiveGrade || rf.grade);
+              return `<option value="${esc(rf.id)}" ${rf.id === curId ? "selected" : ""}>[${wcLbl} · ${esc(tMeta.name)}] ${esc(rf.name)} (평균 ${avg8} · MNT ${mnt})</option>`;
+            }).join("");
+            return `<div class="mma-spar-fpicker-v120" data-picker="${tagId}">
+              <div class="fp-row">
+                <span class="fp-lbl">출전 선수 선택</span>
+                <select class="mma-spar-sel fp-sel" data-act="selectSparFighter">${optsHtml}</select>
+              </div>
+              <div class="fp-chips">${chipsHtml}</div>
+            </div>`;
+          };
           const bbCardHtml = `<div class="mma-spar-card-v105 official ${sp.canChallenge ? "open" : (sp.isWednesday ? "wed" : "closed")}">
             <div class="hd-row">
               <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWednesday ? "red" : "gold")}">${sp.canChallenge ? "● OPEN" : (sp.isWednesday ? "BB LIVE DAY" : "금·토·일 오픈")}</span>
@@ -5819,6 +5861,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               <span class="mma-spar-pill-v105 gold">PIN 유저 전용 · 금·토·일 · 하루 3회 · 5분 × 3R</span>
             </div>
             <div class="sub">실제 PIN 유저 보유 로스터끼리만 매칭 (AI 혼합 차단) · 오늘 잔여 <strong>${sp.remaining}/${sp.dailyLimit}회</strong> (${esc(sp.dateKey)} KST)</div>
+            ${renderSparFighterPickerV120("bb")}
             <div class="act-row">
               ${oppPool.length ? `<select data-act="selectSparOpp" class="mma-spar-sel">
                 <option value="AUTO" ${sparringSelectedOppKeyV103 === "AUTO" ? "selected" : ""}>자동 매칭 (PIN 유저 ${oppPool.length}명)</option>
@@ -5835,6 +5878,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               <span class="mma-spar-pill-v105 mint">vs AI · 3분 × 3R (총 9분)</span>
             </div>
             <div class="sub">체급별 AI 스파링 상대와 3분 3라운드(총 9분) 실전 연습 · 수요일 BB LIVE 진행일은 잠금</div>
+            ${renderSparFighterPickerV120("casual")}
             <div class="act-row">
               <select data-act="selectCasualAiTier" class="mma-spar-sel" ${cs.canChallenge ? "" : "disabled"}>
                 ${(cs.aiTiers || []).map(t => `<option value="${esc(t.code)}" ${casualSelectedAiTierV105 === t.code ? "selected" : ""}>AI 등급: ${esc(t.label)}</option>`).join("")}
@@ -6019,12 +6063,32 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const champLight = store.league && store.league.divisions && store.league.divisions.LIGHT && store.league.divisions.LIGHT.champion ? store.league.divisions.LIGHT.champion.fighterId : null;
     const champHeavy = store.league && store.league.divisions && store.league.divisions.HEAVY && store.league.divisions.HEAVY.champion ? store.league.divisions.HEAVY.champion.fighterId : null;
     const mergedAccounts = {};
-    if (store.accounts && typeof store.accounts === "object") {
-      Object.entries(store.accounts).forEach(([uid, acc]) => { mergedAccounts[uid] = acc; });
-    }
     if (bridge && typeof bridge.getHubAccounts === "function") {
       const hubAccs = bridge.getHubAccounts() || {};
       Object.entries(hubAccs).forEach(([uid, acc]) => { if (acc) mergedAccounts[uid] = acc; });
+    }
+    // v121: 현재 PIN 유저의 최신 로스터(신규 영입 포함)가 hub 스냅샷에 덮여 누락되지 않도록 우선 병합
+    if (store.accounts && typeof store.accounts === "object") {
+      Object.entries(store.accounts).forEach(([uid, acc]) => {
+        if (!acc) return;
+        const prev = mergedAccounts[uid];
+        if (!prev || uid === store.currentUserId) {
+          mergedAccounts[uid] = acc;
+        } else {
+          const mergeList = (aList = [], bList = []) => {
+            const out = [...bList];
+            const ids = new Set(out.map(x => x && x.id).filter(Boolean));
+            aList.forEach(x => { if (x && x.id && !ids.has(x.id)) { out.push(x); ids.add(x.id); } });
+            return out;
+          };
+          mergedAccounts[uid] = Object.assign({}, prev, acc, {
+            roster: {
+              LIGHT: mergeList(prev.roster && prev.roster.LIGHT, acc.roster && acc.roster.LIGHT),
+              HEAVY: mergeList(prev.roster && prev.roster.HEAVY, acc.roster && acc.roster.HEAVY)
+            }
+          });
+        }
+      });
     }
     const rows = [];
     const seen = new Set();
@@ -6411,6 +6475,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       else if (act === "release") actions.releaseFighter(btn.dataset.id);
       else if (act === "randomSparring") actions.runRandomSparring();
       else if (act === "casualSparring") actions.runCasualSparring();
+      else if (act === "selectSparFighter" && el.dataset && el.dataset.id) {
+        store.uiWeekly.selectedFighterId = el.dataset.id;
+        sparringSelectedOppKeyV103 = "AUTO";
+        persist();
+        render();
+      }
       else if (act === "rankFilter") { unifiedRankFilterV105 = btn.dataset.wc || "ALL"; unifiedRankExpandedV105 = false; render(); }
       else if (act === "toggleRankExpand") { unifiedRankExpandedV105 = !unifiedRankExpandedV105; render(); }
       else if (act === "viewerSpeed") {

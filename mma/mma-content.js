@@ -36,7 +36,7 @@
     { id: "WM_MATCH_FINISH", title: "수요일 BB LIVE 공식전 완주",          rewardTickets: 1, category: "MATCH" },
     { id: "WM_MATCH_WIN",    title: "수요일 BB LIVE 공식전 승리 달성",     rewardTickets: 1, category: "MATCH" },
     { id: "WM_MATCH_STOP",   title: "KO/TKO 또는 서브미션 피니시 승리", rewardTickets: 1, category: "MATCH" },
-    { id: "WM_BONUS_CLEAR",  title: "관장 긴급 보너스 미션 성공",       rewardTickets: 1, category: "MATCH" }
+    { id: "WM_BONUS_CLEAR",  title: "관장 긴급 보너스 미션 성공",       rewardTickets: 2, category: "MATCH" }
   ];
 
   function claimWeeklyTicketMission(account, weekKey, missionId, gachaEngine) {
@@ -59,18 +59,18 @@
   }
 
   const EMERGENCY_MATCH_MISSIONS = [
-    { id: "EM_01_R1_FINISH",  title: "1라운드 번개 피니시",  desc: "1라운드 안에 KO/TKO 또는 서브미션으로 승리", rewardCash: 350, rewardTickets: 1, check: (res, side) => res.winner === side && (res.method === "KO/TKO" || res.method === "SUB") && res.finishRound === 1 },
-    { id: "EM_02_KO_WIN",     title: "화끈한 넉아웃 승리",   desc: "KO/TKO로 경기 종료", rewardCash: 280, rewardTickets: 1, check: (res, side) => res.winner === side && res.method === "KO/TKO" },
-    { id: "EM_03_SUB_WIN",    title: "완벽한 탭아웃",        desc: "서브미션으로 상대 탭 받아내기", rewardCash: 300, rewardTickets: 1, check: (res, side) => res.winner === side && res.method === "SUB" },
-    { id: "EM_04_CLEAN_WIN",  title: "무결점 승리 (결장 0주)", desc: "부상 및 의무 결장 없이 승리", rewardCash: 260, rewardTickets: 1, check: (res, side) => res.winner === side && res.fighters[side].totalSuspensionWeeks === 0 },
-    { id: "EM_05_CALF_HUNTER",title: "카프킥 해체 작업",     desc: "상대 종아리(CALF)에 누적 피해 20 이상 기록", rewardCash: 240, rewardTickets: 1, check: (res, side) => (res.fighters[side === "A" ? "B" : "A"].damageTaken.CALF || 0) >= 20 },
-    { id: "EM_06_BODY_BREAKER",title: "바디 샷 집중 공략",   desc: "상대 복부(BODY)에 누적 피해 25 이상 기록", rewardCash: 240, rewardTickets: 1, check: (res, side) => (res.fighters[side === "A" ? "B" : "A"].damageTaken.BODY || 0) >= 25 },
-    { id: "EM_07_TD_MASTER",  title: "레슬링 지배자",        desc: "경기 중 테이크다운 2회 이상 성공", rewardCash: 250, rewardTickets: 1, check: (res, side) => (res.fighters[side].statsLog.takedownsLanded || 0) >= 2 },
-    { id: "EM_08_KNOCKDOWN",  title: "다운을 빼앗아라",      desc: "경기 중 유효 녹다운 1회 이상 기록 또는 KO 승리", rewardCash: 260, rewardTickets: 1, check: (res, side) => (res.fighters[side].statsLog.knockdowns || 0) >= 1 || (res.winner === side && res.method === "KO/TKO") },
-    { id: "EM_09_SIG_SHOW",   title: "필살기 쇼케이스",      desc: "시그니처 기술을 경기 중 2회 이상 적중", rewardCash: 270, rewardTickets: 1, check: (res, side) => (res.fighters[side].statsLog.sigUsed || 0) >= 2 },
-    { id: "EM_10_BLOOD_CUT",  title: "엘보우 출혈 유발",     desc: "상대 안면에 출혈(열상) 발생시키기", rewardCash: 300, rewardTickets: 1, check: (res, side) => Boolean(res.fighters[side === "A" ? "B" : "A"].bleeding) },
-    { id: "EM_11_VOLUME_STORM",title: "볼륨 타격 폭풍",      desc: "경기 중 유효타 8회 이상 적중", rewardCash: 230, rewardTickets: 1, check: (res, side) => (res.fighters[side].statsLog.strikesLanded || 0) >= 8 },
-    { id: "EM_12_FULL_SURVIVE",title: "강철 투혼 완주",      desc: "피니시당하지 않고 판정까지 완주", rewardCash: 180, rewardTickets: 1, check: (res) => res.method === "DEC" || res.method === "DRAW" }
+    { id: "EM_01_R1_FINISH",  title: "1라운드 번개 피니시",  desc: "1라운드 안에 KO/TKO 또는 서브미션으로 승리", rewardCash: 350, rewardTickets: 2, check: (res, side) => res.winner === side && (res.method === "KO/TKO" || res.method === "SUB") && res.finishRound === 1 },
+    { id: "EM_02_KO_WIN",     title: "화끈한 넉아웃 승리",   desc: "KO/TKO로 경기 종료", rewardCash: 280, rewardTickets: 2, check: (res, side) => res.winner === side && res.method === "KO/TKO" },
+    { id: "EM_03_SUB_WIN",    title: "완벽한 탭아웃",        desc: "서브미션으로 상대 탭 받아내기", rewardCash: 300, rewardTickets: 2, check: (res, side) => res.winner === side && res.method === "SUB" },
+    { id: "EM_04_CLEAN_WIN",  title: "무결점 승리 (결장 0주)", desc: "부상 및 의무 결장 없이 승리", rewardCash: 260, rewardTickets: 2, check: (res, side) => res.winner === side && res.fighters[side].totalSuspensionWeeks === 0 },
+    { id: "EM_05_CALF_HUNTER",title: "카프킥 해체 작업",     desc: "상대 종아리(CALF)에 누적 피해 20 이상 기록", rewardCash: 240, rewardTickets: 2, check: (res, side) => (res.fighters[side === "A" ? "B" : "A"].damageTaken.CALF || 0) >= 20 },
+    { id: "EM_06_BODY_BREAKER",title: "바디 샷 집중 공략",   desc: "상대 복부(BODY)에 누적 피해 25 이상 기록", rewardCash: 240, rewardTickets: 2, check: (res, side) => (res.fighters[side === "A" ? "B" : "A"].damageTaken.BODY || 0) >= 25 },
+    { id: "EM_07_TD_MASTER",  title: "레슬링 지배자",        desc: "경기 중 테이크다운 2회 이상 성공", rewardCash: 250, rewardTickets: 2, check: (res, side) => (res.fighters[side].statsLog.takedownsLanded || 0) >= 2 },
+    { id: "EM_08_KNOCKDOWN",  title: "다운을 빼앗아라",      desc: "경기 중 유효 녹다운 1회 이상 기록 또는 KO 승리", rewardCash: 260, rewardTickets: 2, check: (res, side) => (res.fighters[side].statsLog.knockdowns || 0) >= 1 || (res.winner === side && res.method === "KO/TKO") },
+    { id: "EM_09_SIG_SHOW",   title: "필살기 쇼케이스",      desc: "시그니처 기술을 경기 중 2회 이상 적중", rewardCash: 270, rewardTickets: 2, check: (res, side) => (res.fighters[side].statsLog.sigUsed || 0) >= 2 },
+    { id: "EM_10_BLOOD_CUT",  title: "엘보우 출혈 유발",     desc: "상대 안면에 출혈(열상) 발생시키기", rewardCash: 300, rewardTickets: 2, check: (res, side) => Boolean(res.fighters[side === "A" ? "B" : "A"].bleeding) },
+    { id: "EM_11_VOLUME_STORM",title: "볼륨 타격 폭풍",      desc: "경기 중 유효타 8회 이상 적중", rewardCash: 230, rewardTickets: 2, check: (res, side) => (res.fighters[side].statsLog.strikesLanded || 0) >= 8 },
+    { id: "EM_12_FULL_SURVIVE",title: "강철 투혼 완주",      desc: "피니시당하지 않고 판정까지 완주", rewardCash: 180, rewardTickets: 2, check: (res) => res.method === "DEC" || res.method === "DRAW" }
   ];
 
   function evaluateEmergencyMission(missionId, matchResult, side = "A") {
@@ -81,9 +81,9 @@
   }
 
   const TIER_PROMOTION = {
-    ROOKIE:    { next: "CONTENDER", training: 25, wins: 2, finishes: 0, minElo: 1000, statBonus: 2, ticketReward: 1, label: "컨텐더 승급전" },
-    CONTENDER: { next: "RANKER",    training: 50, wins: 5, finishes: 1, minElo: 1060, statBonus: 2, ticketReward: 1, label: "랭커 승급전" },
-    RANKER:    { next: "WORLD",     training: 75, wins: 9, finishes: 3, minElo: 1140, statBonus: 3, ticketReward: 2, label: "월드클래스 돌파" },
+    ROOKIE:    { next: "CONTENDER", training: 25, wins: 2, finishes: 0, minElo: 1000, statBonus: 2, ticketReward: 5, label: "컨텐더 승급전" },
+    CONTENDER: { next: "RANKER",    training: 50, wins: 5, finishes: 1, minElo: 1060, statBonus: 2, ticketReward: 5, label: "랭커 승급전" },
+    RANKER:    { next: "WORLD",     training: 75, wins: 9, finishes: 3, minElo: 1140, statBonus: 3, ticketReward: 5, label: "월드클래스 돌파" },
     WORLD:     null
   };
 

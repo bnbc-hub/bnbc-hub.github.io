@@ -2479,3 +2479,99 @@
   border: 1px solid rgba(251, 191, 36, 0.55);
   margin-right: 4px;
 }
+
+/* v120: 스카우트 헤더 경량급/중량급 배너 버튼 잘림 방지 (반응형 wrap) */
+#tab-mma-gym .mma-scout-head-v120 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 14px;
+  max-width: 100%;
+  overflow: visible;
+}
+#tab-mma-gym .mma-scout-head-left-v120 {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+#tab-mma-gym .mma-scout-banner-btns-v120 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+#tab-mma-gym .mma-scout-banner-btns-v120 .mma-btn {
+  white-space: nowrap;
+}
+
+/* v120: BB 스파링 & 평소 스파링 내 출전 선수 선택기 */
+#tab-mma-gym .mma-spar-fpicker-v120 {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+#tab-mma-gym .mma-spar-fpicker-v120 .fp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+#tab-mma-gym .mma-spar-fpicker-v120 .fp-lbl {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  letter-spacing: 0.02em;
+}
+#tab-mma-gym .mma-spar-fpicker-v120 .fp-sel {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+}
+#tab-mma-gym .mma-spar-fpicker-v120 .fp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#tab-mma-gym .mma-spar-fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.75);
+  color: #e2e8f0;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: 0.14s ease;
+}
+#tab-mma-gym .mma-spar-fchip .wc-dot {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+}
+#tab-mma-gym .mma-spar-fchip.heavy .wc-dot {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+#tab-mma-gym .mma-spar-fchip .meta {
+  font-size: 0.64rem;
+  color: #94a3b8;
+}
+#tab-mma-gym .mma-spar-fchip.active {
+  border-color: #2dd4bf;
+  background: rgba(20, 184, 166, 0.24);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.4);
+}
+#tab-mma-gym .mma-spar-fchip.heavy.active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.24);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4);
+}

@@ -102,10 +102,10 @@
   };
 
   const PURSE_TABLE = {
-    ROOKIE:    { LIGHT: { show: 200, win: 150, finish: 80 },  HEAVY: { show: 220, win: 180, finish: 150 } },
-    CONTENDER: { LIGHT: { show: 400, win: 300, finish: 150 }, HEAVY: { show: 450, win: 350, finish: 280 } },
-    RANKER:    { LIGHT: { show: 800, win: 600, finish: 300 }, HEAVY: { show: 900, win: 700, finish: 550 } },
-    WORLD:     { LIGHT: { show: 1600, win: 1200, finish: 600 }, HEAVY: { show: 1800, win: 1500, finish: 1100 } }
+    ROOKIE:    { LIGHT: { show: 256, win: 192, finish: 102 },   HEAVY: { show: 320, win: 262, finish: 218 } },
+    CONTENDER: { LIGHT: { show: 400, win: 300, finish: 150 },   HEAVY: { show: 450, win: 350, finish: 280 } },
+    RANKER:    { LIGHT: { show: 1180, win: 880, finish: 440 },  HEAVY: { show: 1176, win: 915, finish: 719 } },
+    WORLD:     { LIGHT: { show: 2400, win: 1800, finish: 900 }, HEAVY: { show: 2536, win: 2114, finish: 1550 } }
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
