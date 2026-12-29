@@ -1293,6 +1293,35 @@
           finalTime = Math.round(Math.min(roundSec, prevEv.timeSec + 1.85) * 10) / 10;
         }
       }
+      // v119: 연속 동일 moveId 반복 방지 (그라운드/페인트/풋워크/서브미션 변형 회전)
+      let outMoveId = payload.moveId || null;
+      let outMoveName = payload.moveName || "";
+      if (outMoveId && payload.phase !== "DIALOGUE" && payload.phase !== "FOUL") {
+        let sameStreak = 0;
+        for (let k = events.length - 1; k >= 0 && sameStreak < 3; k--) {
+          const pk = events[k];
+          if (pk.phase === "DIALOGUE" || pk.phase === "FOUL") continue;
+          if (pk.moveId === outMoveId) sameStreak += 1;
+          else break;
+        }
+        if (sameStreak >= 2) {
+          const variantMap = {
+            G_GNP: [["G_GNP_ELBOW", "숏 엘보 파운딩"], ["G_GNP_HAMMER", "해머피스트 파운딩"], ["G_GNP_BODY", "바디 파운딩"]],
+            G_HOLD: [["G_HOLD_CROSSFACE", "크로스페이스 압박"], ["G_HOLD_HIP", "힙 컨트롤"], ["G_HOLD_WRIST", "리스트 라이딩"]],
+            G_PASS: [["G_PASS_KNEE", "니 슬라이스 패스"], ["G_PASS_TOR", "토레안도 패스"], ["G_PASS_SMASH", "스매시 패스"]],
+            G_ESCAPE_FAIL: [["G_ESC_HIP", "힙 이스케이프 시도"], ["G_ESC_BRIDGE", "브릿지 탈출 시도"], ["G_ESC_SHRIMP", "새우빼기 시도"]],
+            FW_SHIFT: [["FW_ANGLE", "앵글 전환 스텝"], ["FW_CIRCLE", "사이드 서클링"], ["FW_CHECKSTEP", "체크 스텝"]],
+            FEINT_CTR: [["FEINT_CHECK_HOOK", "체크 훅 카운터"], ["FEINT_SLIP_CROSS", "슬립 크로스 카운터"], ["FEINT_LOWKICK", "리턴 로우킥 카운터"]]
+          };
+          const pool = variantMap[outMoveId] || [
+            [`${outMoveId}_V2`, `${outMoveName || outMoveId} (각도 전환)`],
+            [`${outMoveId}_V3`, `${outMoveName || outMoveId} (페인트 연계)`]
+          ];
+          const picked = pool[seq % pool.length];
+          outMoveId = picked[0];
+          outMoveName = picked[1];
+        }
+      }
       const ev = {
         seq,
         round: payload.round,
@@ -1304,8 +1333,8 @@
         groundPos: payload.groundPos || null,
         actor: payload.actor,
         defender: payload.defender,
-        moveId: payload.moveId || null,
-        moveName: payload.moveName || "",
+        moveId: outMoveId,
+        moveName: outMoveName,
         outcome: payload.outcome,
         defenseType: payload.defenseType || null,
         comboStep: payload.comboStep || 0,

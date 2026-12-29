@@ -479,13 +479,18 @@
       : (sched.isPostMatch ? 900 : 0);
     lastBellKey = "";
     viewerState.match = hydrated;
-    viewerState.timeline = buildViewerTimeline(hydrated);
-    viewerState.durationSec = 900;
+    const _tlHyd = buildViewerTimeline(hydrated);
+    const _durHyd = getTimelineDurationSecV119(hydrated, _tlHyd);
+    const _elapsedHyd = sched.isLiveNow
+      ? Math.min(_durHyd, Math.max(0, (Date.now() - sched.wedStartMs) / 1000))
+      : (sched.isPostMatch ? _durHyd : 0);
+    viewerState.timeline = _tlHyd;
+    viewerState.durationSec = _durHyd;
     viewerState.mode = sched.isLiveNow ? "LIVE" : "REPLAY";
     viewerState.speed = 1;
     viewerState.paused = false;
-    viewerState.elapsedSec = elapsed;
-    viewerState.revealed = elapsed >= 899.95;
+    viewerState.elapsedSec = _elapsedHyd;
+    viewerState.revealed = _elapsedHyd >= _durHyd - 0.05;
     lastSpoilerRevealed = viewerState.revealed;
     renderedLogCount = -1;
     saveActiveMatchStateV98(hydrated, { isCompleted: viewerState.revealed, lastSpeed: 1 });
@@ -778,6 +783,7 @@
       seed: hashStrV96(oppSeed),
       startedAtMs: sched.wedStartMs,
       weightClass: myF.weightClass,
+      roundSec: 300,
       totalRounds: sched.isNumbered ? 5 : 3,
       isTitle: sched.isNumbered,
       isAiSparring: false,
@@ -786,15 +792,17 @@
       sideB: { userId: "bb_official_opp", gymName: sched.isNumbered ? "BB 타이틀 컨텐더" : "BB 파이트 나이트", fighter: JSON.parse(JSON.stringify(aiF)) },
       result: simRes
     };
-    const elapsed = Math.min(900, Math.max(0, (Date.now() - sched.wedStartMs) / 1000));
+    const _tlOff = buildViewerTimeline(officialMatch);
+    const _durOff = getTimelineDurationSecV119(officialMatch, _tlOff);
+    const elapsed = Math.min(_durOff, Math.max(0, (Date.now() - sched.wedStartMs) / 1000));
     viewerState.match = officialMatch;
-    viewerState.timeline = buildViewerTimeline(officialMatch);
-    viewerState.durationSec = 900;
+    viewerState.timeline = _tlOff;
+    viewerState.durationSec = _durOff;
     viewerState.mode = "LIVE";
     viewerState.speed = 1;
     viewerState.paused = false;
     viewerState.elapsedSec = elapsed;
-    viewerState.revealed = elapsed >= 899.95;
+    viewerState.revealed = elapsed >= _durOff - 0.05;
     lastSpoilerRevealed = viewerState.revealed;
     renderedLogCount = -1;
     saveActiveMatchStateV98(officialMatch, { isCompleted: viewerState.revealed, lastSpeed: 1 });
@@ -948,25 +956,42 @@
     return getActiveTotalRoundsV105(match) * getActiveRoundSecV105(match);
   }
 
+  function getTimelineDurationSecV119(match, timeline) {
+    if (Array.isArray(timeline) && timeline.length) {
+      const lastT = Number(timeline[timeline.length - 1].tSec);
+      if (Number.isFinite(lastT) && lastT > 0) return Math.max(1, lastT);
+    }
+    return getActiveDurationSecV105(match);
+  }
+
+  // v119: 한국어 받침 판별 동적 조사 헬퍼 (이/가, 을/를, 과/와, 은/는)
+  function koParticleV119(word, withBatchim, withoutBatchim) {
+    const s = String(word || "").trim();
+    if (!s) return withBatchim;
+    const lastChar = s.charCodeAt(s.length - 1);
+    if (lastChar >= 0xAC00 && lastChar <= 0xD7A3) {
+      return ((lastChar - 0xAC00) % 28) !== 0 ? withBatchim : withoutBatchim;
+    }
+    return withBatchim;
+  }
+
   function mapElapsedToRound(elapsedSec, roundSec = 300, totalRounds = 3) {
     const rSec = Math.max(60, Number(roundSec) || 300);
     const tR = Math.max(1, Number(totalRounds) || 3);
     const total = rSec * tR;
-    const breakSec = 10;
-    const activeSec = Math.max(30, rSec - breakSec);
-    const e = Math.max(0, Math.min(total, Math.floor(elapsedSec)));
-    for (let r = 1; r <= tR; r++) {
-      const rStart = (r - 1) * rSec;
-      const rActiveEnd = rStart + activeSec;
-      const rEnd = r * rSec;
-      if (r < tR) {
-        if (e < rActiveEnd) return { round: r, isBreak: false, clockSec: e - rStart, label: `R${r}`, clockText: fmtMMSS(e - rStart) + " / " + fmtMMSS(activeSec) };
-        if (e < rEnd) return { round: r, isBreak: true, clockSec: e - rActiveEnd, label: `R${r} 휴식`, clockText: "00:" + String(rEnd - e).padStart(2, "0") };
-      } else {
-        return { round: r, isBreak: false, clockSec: Math.min(rSec, e - rStart), label: `R${r}`, clockText: fmtMMSS(Math.min(rSec, e - rStart)) + " / " + fmtMMSS(rSec) };
-      }
+    const e = Math.max(0, Math.min(total, Math.floor(Number(elapsedSec) || 0)));
+    if (e >= total) {
+      return { round: tR, isBreak: false, clockSec: rSec, label: `R${tR}`, clockText: fmtMMSS(rSec) + " / " + fmtMMSS(rSec) };
     }
-    return { round: tR, isBreak: false, clockSec: rSec, label: `R${tR}`, clockText: fmtMMSS(rSec) + " / " + fmtMMSS(rSec) };
+    const r = Math.min(tR, Math.floor(e / rSec) + 1);
+    const rClock = e - (r - 1) * rSec;
+    return {
+      round: r,
+      isBreak: false,
+      clockSec: rClock,
+      label: `R${r}`,
+      clockText: fmtMMSS(rClock) + " / " + fmtMMSS(rSec)
+    };
   }
 
   function fmtMMSS(sec) {
@@ -1444,13 +1469,16 @@
       };
     }
     // CORNER (owner/coach mention)
+    const pObj = koParticleV119(coachLabel, "을", "를");
+    const pAnd = koParticleV119(coachLabel, "과", "와");
+    const pSubj = koParticleV119(coachLabel, "이", "가");
     const pool = phase === "END" ? [
-      `${aName} 선수가 승리 직후 철창 너머 ${coachLabel}을(를) 향해 달려가 포효하며 감사를 전합니다!`,
+      `${aName} 선수가 승리 직후 철창 너머 ${coachLabel}${pObj} 향해 달려가 포효하며 감사를 전합니다!`,
       `${aName} 선수가 마이크를 가리키며 ${coachLabel}의 작전대로 준비한 결과가 그대로 나왔다고 기뻐합니다.`
     ] : [
-      `${aName} 선수가 케이지 쪽 ${coachLabel}과(와) 눈을 맞춘 뒤 지시받은 페인트-사이드스텝 플랜을 정확히 실행합니다!`,
-      `코너의 ${coachLabel}이(가) "거리 유지! 지금 템포 완벽해!"라고 외치자 ${aName} 선수가 짧게 고개를 끄덕입니다.`,
-      `${aName} 선수가 라운드 중반 ${coachLabel}이(가) 강조한 앞손 잽 셋업을 꺼내 들며 흐름을 단숨에 가져옵니다!`,
+      `${aName} 선수가 케이지 쪽 ${coachLabel}${pAnd} 눈을 맞춘 뒤 지시받은 페인트-사이드스텝 플랜을 정확히 실행합니다!`,
+      `코너의 ${coachLabel}${pSubj} "거리 유지! 지금 템포 완벽해!"라고 외치자 ${aName} 선수가 짧게 고개를 끄덕입니다.`,
+      `${aName} 선수가 라운드 중반 ${coachLabel}${pSubj} 강조한 앞손 잽 셋업을 꺼내 들며 흐름을 단숨에 가져옵니다!`,
       `위기 순간 ${coachLabel}의 "턱 당기고 숨 고르라"는 콜에 ${aName} 선수가 침착하게 클린치로 호흡을 정리합니다.`
     ];
     return {
@@ -1977,15 +2005,16 @@
       const winName = winActor === "A" ? nameA : nameB;
       const loseName = winActor === "A" ? nameB : nameA;
       const finPad = Math.min(24, Math.floor(roundSec * 0.12));
-      const finishBaseT = Math.min(totalDuration - finPad, activeRounds * roundSec - finPad);
-      const finClock = Math.max(20, Math.min(roundSec - 15, finishBaseT % roundSec));
+      const activeEndSec = activeRounds * roundSec;
+      const finishBaseT = Math.max(15, activeEndSec - finPad);
+      const finClock = Math.max(20, Math.min(roundSec - 15, finishBaseT - (activeRounds - 1) * roundSec));
       const finClockTxt = `${String(Math.floor(finClock / 60)).padStart(2, "0")}:${String(finClock % 60).padStart(2, "0")}`;
 
       if (winActor === "A") hpB = 0; else hpA = 0;
 
       const isSub = method.includes("SUB");
       events.push({
-        tSec: totalDuration - 12, round: activeRounds, clockSec: finClock,
+        tSec: finishBaseT, round: activeRounds, clockSec: finClock,
         actor: winActor, target: loseTarget,
         actionType: isSub ? "SUB" : "HOOK",
         moveName: finishMoveName, zone: isSub ? "목/관절" : "턱",
@@ -2022,29 +2051,32 @@
       const winCoach_fin = winActor === "A" ? coachA : coachB;
       const endTagFin = (resolvePersonalityV102(winF_fin).code === "RESPECTFUL" || rng() < 0.48) ? "RESPECT" : "CORNER";
       const endCommFin = buildAiCommLineV102(endTagFin, winF_fin, loseF_fin, winCoach_fin, activeRounds, finClockTxt, rng, "END");
-      if (endTagFin === "RESPECT") commBuckets[winActor].respect += 1; else commBuckets[winActor].corner += 1;
+      const finBadgeLabel = isSub ? "SUB FINISH" : "KO/TKO FINISH";
+      const cleanEndTxt = String(endCommFin.text || "")
+        .replace(/\[코너 교신\s*·\s*([^\]]+)\]/, "[승리 인터뷰 · $1]")
+        .replace(/\[리스펙트\s*·\s*([^\]]+)\]/, "[승리 소감 · $1]");
       events.push({
-        tSec: totalDuration - 5, round: activeRounds, clockSec: finClock,
+        tSec: Math.min(activeEndSec - 1, finishBaseT + 2), round: activeRounds, clockSec: finClock,
         actor: winActor, target: loseTarget,
-        actionType: "WIN_CELEBRATE", moveName: endCommFin.label, zone: "중앙", damage: 0, staminaCost: 0,
+        actionType: "WIN_CELEBRATE", moveName: "승리 인터뷰", category: "POST_FIGHT", zone: "중앙", damage: 0, staminaCost: 0,
         hpA, hpB, stA, stB, position: "standing", cageZone: "center", isCritical: false,
-        statsSnap: snapStats(), pos: endCommFin.label, callout: "",
-        tag: endTagFin, kind: endTagFin === "RESPECT" ? "respect" : "corner",
-        text: endCommFin.text
+        statsSnap: snapStats(), pos: finBadgeLabel, callout: "VICTORY!",
+        tag: "POST_FIGHT", phase: "POST_FIGHT", kind: "victory",
+        text: cleanEndTxt
       });
 
       events.push({
-        tSec: totalDuration, round: activeRounds, clockSec: finClock,
+        tSec: Math.min(activeEndSec, finishBaseT + 4), round: activeRounds, clockSec: finClock,
         actor: winActor, target: loseTarget,
         actionType: "WIN_CELEBRATE",
-        moveName: "경기 종료", zone: "중앙", damage: 0, staminaCost: 0,
+        moveName: "경기 종료", category: "VICTORY", zone: "중앙", damage: 0, staminaCost: 0,
         hpA, hpB, stA, stB,
         position: isSub ? "submission" : "standing",
         cageZone: "center",
         isCritical: false,
         statsSnap: snapStats(),
-        pos: "경기 종료", callout: isSub ? "SUB WIN!" : "KO / TKO!",
-        kind: "result",
+        pos: finBadgeLabel, callout: isSub ? "SUB WIN!" : "KO / TKO!",
+        tag: "VICTORY", phase: "POST_FIGHT", kind: "result",
         text: `=== 경기 종료: ${winName} 승리 (${method} · ${activeRounds}R ${finClockTxt} · ${finishMoveName}) ===\n옥타곤에 뜨거운 함성이 울려 퍼집니다. ${winName} 선수가 손을 번쩍 들어 승리를 만끽합니다!`
       });
     } else {
@@ -2074,16 +2106,21 @@
       });
     }
 
-    // 타임라인을 시간순으로 재정렬하고 정확히 durationSec=900 보장
+    // v119: 실제 종료 라운드 기준 단일 시간축 정렬 (조기 피니시 시 유령 3R 공백 제거)
     events.sort((a, b) => a.tSec - b.tSec);
-    if (events.length) events[events.length - 1].tSec = totalDuration;
+    if (events.length && !isFinish) events[events.length - 1].tSec = totalDuration;
     return events;
   }
 
   function buildViewerTimeline(match) {
     const movesDb = (typeof window !== "undefined" && window.MMA_MOVES_150) ? window.MMA_MOVES_150 : [];
     const choreo = (typeof window !== "undefined" && window.MMAChoreoEngine) ? window.MMAChoreoEngine : null;
-    if (match && Array.isArray(match.combatEvents) && match.combatEvents.length >= 20) {
+    const rawCombatEvents = (match && Array.isArray(match.combatEvents) && match.combatEvents.length >= 1)
+      ? match.combatEvents
+      : ((match && match.result && Array.isArray(match.result.events) && match.result.events.length >= 1)
+        ? match.result.events
+        : ((match && Array.isArray(match.events) && match.events.length >= 1) ? match.events : null));
+    if (rawCombatEvents) {
       const totalRounds = Number(match.totalRounds) || 3;
       const roundSec = getActiveRoundSecV105(match);
       const emptySide = () => ({ sigLanded: 0, sigAtt: 0, totalLanded: 0, totalAtt: 0, head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0, ctrlSec: 0, subAtt: 0, kd: 0, evade: 0 });
@@ -2112,10 +2149,12 @@
         };
       };
       let prevTimeSec = 0;
-      const out = match.combatEvents.map((ev, idx) => {
+      const out = rawCombatEvents.map((ev, idx) => {
         const r = Math.max(1, Math.min(totalRounds, Number(ev.round) || 1));
-        const rClock = Math.max(0, Number(ev.timeSec) || 0);
-        const tSec = (r - 1) * roundSec + rClock;
+        const rawClock = Math.max(0, Math.min(roundSec, Number(ev.timeSec) || 0));
+        let tSec = (r - 1) * roundSec + rawClock;
+        if (tSec < prevTimeSec) tSec = prevTimeSec;
+        const rClock = Math.max(0, Math.min(roundSec, tSec - (r - 1) * roundSec));
         const dtEv = Math.max(0, Math.min(18, tSec - prevTimeSec));
         prevTimeSec = tSec;
         const rb = buckets[r];
@@ -2155,14 +2194,16 @@
           : (ev.pocket === "P1_CLINCH" ? "케이지 클린치" : "스탠딩 거리전");
         const evTag = String(ev.tag || "").toUpperCase();
         const evTxt = String(ev.text || "");
-        const resolvedTag = evTag || (evTxt.includes("[리스펙트") ? "RESPECT" : (evTxt.includes("[트래쉬토크") ? "TRASH" : (evTxt.includes("[코너 교신") ? "CORNER" : "")));
-        let resolvedAction = isCrit && !isGr && !isSub ? "CRITICAL" : meta.actionType;
+        const isPostFightEv = ev.phase === "POST_FIGHT" || evTag === "POST_FIGHT" || evTag === "VICTORY" || /마이크를 가리키며|승리 직후|승리를 만끽|경기 종료:/.test(evTxt);
+        const resolvedTag = isPostFightEv ? "POST_FIGHT" : (evTag || (evTxt.includes("[리스펙트") ? "RESPECT" : (evTxt.includes("[트래쉬토크") ? "TRASH" : (evTxt.includes("[코너 교신") ? "CORNER" : ""))));
+        let resolvedAction = isPostFightEv ? "WIN_CELEBRATE" : (isCrit && !isGr && !isSub ? "CRITICAL" : meta.actionType);
         if (resolvedTag === "RESPECT") resolvedAction = "RESPECT";
         else if (resolvedTag === "TRASH") resolvedAction = "TAUNT";
         else if (resolvedTag === "CORNER") resolvedAction = "CORNER";
         else if (String(ev.moveId || "").startsWith("FW_")) resolvedAction = ev.moveId === "FW_APEX_CTR" ? "CROSS" : "FOOTWORK";
         else if (String(ev.moveId || "").startsWith("FEINT_")) resolvedAction = ev.moveId === "FEINT_CTR" ? "HOOK" : "FEINT";
-        const resolvedKind = resolvedTag === "RESPECT" ? "respect" : (resolvedTag === "TRASH" ? "trash" : (resolvedTag === "CORNER" ? "corner" : (isSub ? "sub" : (ev.sigTriggered ? "sig" : (isCrit ? "ko" : "hit")))));
+        const resolvedKind = isPostFightEv ? "victory" : (resolvedTag === "RESPECT" ? "respect" : (resolvedTag === "TRASH" ? "trash" : (resolvedTag === "CORNER" ? "corner" : (isSub ? "sub" : (ev.sigTriggered ? "sig" : (isCrit ? "ko" : "hit"))))));
+        const resolvedPos = isPostFightEv ? "VICTORY" : posLabel;
         return {
           tSec, round: r, clockSec: rClock, seq: ev.seq || idx + 1,
           actor, target,
@@ -2194,7 +2235,7 @@
           comboStep: Number(ev.comboStep) || 0,
           isCritical: isCrit,
           statsSnap: snap(),
-          pos: posLabel,
+          pos: resolvedPos,
           callout: ev.sigTriggered ? "SIGNATURE!" : (outcome === "KNOCKDOWN" ? "KNOCKDOWN!" : (isSub ? "SUB DANGER!" : (ev.slowMo ? "HIGHLIGHT!" : ""))),
           tag: resolvedTag,
           kind: resolvedKind,
@@ -3300,7 +3341,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v118",
+      VERSION: "v119",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3316,7 +3357,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v118",
+      VERSION: "v119",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -3745,7 +3786,8 @@
       if (ev.phase === "DIALOGUE" || /^\[대사\]/.test(ev.text || "")) {
         div.className = "mma-log-line dialogue mma-dialogue-line-v118";
         badgePrefix = `<span class="mma-dialogue-badge-v118${ev.outcome === "COACH_CALL" ? " coach" : ""}">${ev.outcome === "COACH_CALL" ? "관장 호출" : "대사"}</span> `;
-      } else if (ev.tag === "TRASH" || cls === "trash") badgePrefix = '<span class="mma-log-badge trash">트래쉬토크</span> ';
+      } else if (ev.tag === "POST_FIGHT" || ev.tag === "VICTORY" || ev.phase === "POST_FIGHT" || cls === "victory" || cls === "result") badgePrefix = '<span class="mma-log-badge victory">VICTORY</span> ';
+      else if (ev.tag === "TRASH" || cls === "trash") badgePrefix = '<span class="mma-log-badge trash">트래쉬토크</span> ';
       else if (ev.tag === "RESPECT" || cls === "respect") badgePrefix = '<span class="mma-log-badge respect">리스펙트</span> ';
       else if (ev.tag === "CORNER" || cls === "corner") badgePrefix = '<span class="mma-log-badge corner">코너 교신</span> ';
       else if (/강철 멘탈|침착하게|평정심|위기를 버텨|클러치/.test(ev.text || "")) badgePrefix = '<span class="mma-log-badge clutch">강철 멘탈!</span> ';
@@ -3781,16 +3823,32 @@
     const frame = getActiveViewerFrame(viewerState.elapsedSec);
     const complete = isPlaybackComplete();
 
-    if (roundEl) roundEl.textContent = complete ? "경기 종료 · FINAL" : ((viewerState.mode === "LIVE" && wed.isLive ? "● LIVE · " : "● LIVE 재생 · ") + rInfo.label);
-    if (clockEl) clockEl.textContent = rInfo.clockText;
-    if (posEl) posEl.textContent = frame.pos || "스탠딩 거리전";
+    const _mRes = (viewerState.match && viewerState.match.result) ? viewerState.match.result : null;
+    const _mMethod = String((_mRes && _mRes.method) || "").toUpperCase();
+    const _isFinMatch = _mRes && (_mMethod.includes("KO") || _mMethod.includes("SUB") || _mMethod.includes("TKO"));
+    const _rSecDisp = getActiveRoundSecV105(viewerState.match);
+    const _finRound = (complete && _mRes && Number(_mRes.finishRound) >= 1) ? Number(_mRes.finishRound) : ((frame && frame.round) || rInfo.round);
+    const _finClockTxt = (complete && _mRes && _mRes.finishTime)
+      ? String(_mRes.finishTime)
+      : fmtMMSS(Math.min(_rSecDisp, Math.max(0, Math.floor((frame && Number.isFinite(Number(frame.clockSec))) ? Number(frame.clockSec) : rInfo.clockSec))));
+    const _roundDisp = (frame && frame.round && frame.tSec > 0) ? `R${frame.round}` : rInfo.label;
+    const _clockDisp = complete
+      ? (_isFinMatch ? `${_finClockTxt} / ${fmtMMSS(_rSecDisp)}` : `${fmtMMSS(_rSecDisp)} / ${fmtMMSS(_rSecDisp)}`)
+      : ((frame && Number.isFinite(Number(frame.clockSec)) && frame.tSec > 0)
+        ? (fmtMMSS(Math.min(_rSecDisp, Math.max(0, Math.floor(frame.clockSec)))) + " / " + fmtMMSS(_rSecDisp))
+        : rInfo.clockText);
+    const _finalLabel = _isFinMatch ? `FINAL · R${_finRound} ${_finClockTxt}` : `FINAL · R${_finRound}`;
+    const _finalPosBadge = _isFinMatch ? (_mMethod.includes("SUB") ? "SUB FINISH" : "KO/TKO FINISH") : "VICTORY";
+    if (roundEl) roundEl.textContent = complete ? _finalLabel : ((viewerState.mode === "LIVE" && wed.isLive ? "● LIVE · " : "● LIVE 재생 · ") + _roundDisp);
+    if (clockEl) clockEl.textContent = _clockDisp;
+    if (posEl) posEl.textContent = complete ? _finalPosBadge : ((frame.tag === "POST_FIGHT" || frame.tag === "VICTORY") ? _finalPosBadge : (frame.pos || "스탠딩 거리전"));
     if (tickerEl) tickerEl.textContent = (frame.text || "").split("\n")[0];
     const hMove = containerEl.querySelector("#mma-v112-hud-move");
     const hCat = containerEl.querySelector("#mma-v112-hud-cat");
     const hDef = containerEl.querySelector("#mma-v112-hud-def");
     const hCnt = containerEl.querySelector("#mma-v112-hud-counters");
-    if (hMove) hMove.textContent = frame.moveName || "탐색 스텝";
-    if (hCat) hCat.textContent = frame.category || "READY";
+    if (hMove) hMove.textContent = complete ? _finalPosBadge : (frame.moveName || "탐색 스텝");
+    if (hCat) hCat.textContent = complete ? "VICTORY" : ((frame.tag === "POST_FIGHT" || frame.tag === "VICTORY") ? "VICTORY" : (frame.category || "READY"));
     if (hDef) hDef.textContent = frame.defenseLabel || frame.defenseType || "가드 유지";
     if (hCnt && frame.statsSnap) {
       const ss = frame.statsSnap;
@@ -4605,7 +4663,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       lastBellKey = "";
       viewerState.match = mockMatch;
       viewerState.timeline = buildViewerTimeline(mockMatch);
-      viewerState.durationSec = totalRounds * roundSec;
+      viewerState.durationSec = getTimelineDurationSecV119(mockMatch, viewerState.timeline);
       viewerState.mode = "REPLAY";
       viewerState.elapsedSec = 0;
       viewerState.speed = 1;
@@ -4692,7 +4750,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       lastBellKey = "";
       viewerState.match = mockMatch;
       viewerState.timeline = buildViewerTimeline(mockMatch);
-      viewerState.durationSec = durationSec;
+      viewerState.durationSec = getTimelineDurationSecV119(mockMatch, viewerState.timeline);
       viewerState.mode = "REPLAY";
       viewerState.elapsedSec = 0;
       viewerState.speed = 1;
@@ -4865,7 +4923,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
         viewerState.match = myMatch;
         viewerState.timeline = buildViewerTimeline(myMatch);
-        viewerState.durationSec = 900;
+        viewerState.durationSec = getTimelineDurationSecV119(myMatch, viewerState.timeline);
         viewerState.mode = "REPLAY";
         viewerState.elapsedSec = 0;
         viewerState.speed = 1;
@@ -6505,5 +6563,5 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     };
   }
 
-  return { mount, getWedLiveClockState, mapElapsedToRound, getKstScheduleV98, getMediaDayStateKstV114, buildRichTimelineV96, syncWeeklyPullLedgerV98 };
+  return { mount, getWedLiveClockState, mapElapsedToRound, getKstScheduleV98, getMediaDayStateKstV114, buildRichTimelineV96, buildViewerTimeline, getTimelineDurationSecV119, koParticleV119, syncWeeklyPullLedgerV98 };
 });

@@ -2465,3 +2465,17 @@
   z-index: 18 !important;
 }
 
+
+/* v119: 승리/피니시 엔딩 배지 (코너 교신 오태깅 방지) */
+.mma-log-badge.victory {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 179, 8, 0.16));
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  margin-right: 4px;
+}
