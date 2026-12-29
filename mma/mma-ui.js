@@ -3367,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v125",
+      VERSION: "v127",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3383,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v125",
+      VERSION: "v127",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4178,6 +4178,7 @@
       const acc = gacha.createAccountState();
       pvp.ensureAccountPvpFields(acc);
       acc.gymName = name;
+      acc.nickname = (userInfo && userInfo.nickname) ? userInfo.nickname : name.replace(/\s*짐\s*$/, "");
       acc.sponsor = { name: "동네 정육점 후원", baseWeekly: 120, type: "safe" };
       const fL = gacha.generateFighter({ weightClass: "LIGHT", gradeCode: starterLightGrade, movesDb: moves });
       const fH = gacha.generateFighter({ weightClass: "HEAVY", gradeCode: starterHeavyGrade, movesDb: moves });
@@ -6086,17 +6087,42 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const champLight = store.league && store.league.divisions && store.league.divisions.LIGHT && store.league.divisions.LIGHT.champion ? store.league.divisions.LIGHT.champion.fighterId : null;
     const champHeavy = store.league && store.league.divisions && store.league.divisions.HEAVY && store.league.divisions.HEAVY.champion ? store.league.divisions.HEAVY.champion.fighterId : null;
     const mergedAccounts = {};
+    const normKeyV126 = (k) => String(k || "").trim().toLowerCase();
+    const normRosterV126 = (r) => {
+      if (!r) return { LIGHT: [], HEAVY: [] };
+      if (Array.isArray(r)) {
+        return {
+          LIGHT: r.filter(f => f && f.weightClass !== "HEAVY"),
+          HEAVY: r.filter(f => f && f.weightClass === "HEAVY")
+        };
+      }
+      return { LIGHT: Array.isArray(r.LIGHT) ? r.LIGHT : [], HEAVY: Array.isArray(r.HEAVY) ? r.HEAVY : [] };
+    };
     if (bridge && typeof bridge.getHubAccounts === "function") {
       const hubAccs = bridge.getHubAccounts() || {};
-      Object.entries(hubAccs).forEach(([uid, acc]) => { if (acc) mergedAccounts[uid] = acc; });
+      Object.entries(hubAccs).forEach(([uid, acc]) => {
+        if (!acc) return;
+        mergedAccounts[normKeyV126(uid)] = Object.assign({}, acc, {
+          userId: uid,
+          roster: normRosterV126(acc.roster)
+        });
+      });
     }
     // v121: 현재 PIN 유저의 최신 로스터(신규 영입 포함)가 hub 스냅샷에 덮여 누락되지 않도록 우선 병합
     if (store.accounts && typeof store.accounts === "object") {
       Object.entries(store.accounts).forEach(([uid, acc]) => {
         if (!acc) return;
-        const prev = mergedAccounts[uid];
-        if (!prev || uid === store.currentUserId) {
-          mergedAccounts[uid] = acc;
+        const nk = normKeyV126(uid);
+        const curNk = normKeyV126(store.currentUserId);
+        const prev = mergedAccounts[nk];
+        const normAcc = Object.assign({}, acc, { userId: uid, roster: normRosterV126(acc.roster) });
+        if (!prev || nk === curNk) {
+          const curUser = (bridge && typeof bridge.getCurrentUser === "function") ? bridge.getCurrentUser() : null;
+          if (nk === curNk && curUser && curUser.isAuthenticated) {
+            normAcc.nickname = curUser.nickname;
+            if (!normAcc.gymName || isGuestGymName(normAcc.gymName)) normAcc.gymName = curUser.displayName;
+          }
+          mergedAccounts[nk] = normAcc;
         } else {
           const mergeList = (aList = [], bList = []) => {
             const out = [...bList];
@@ -6104,10 +6130,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             aList.forEach(x => { if (x && x.id && !ids.has(x.id)) { out.push(x); ids.add(x.id); } });
             return out;
           };
-          mergedAccounts[uid] = Object.assign({}, prev, acc, {
+          mergedAccounts[nk] = Object.assign({}, prev, normAcc, {
             roster: {
-              LIGHT: mergeList(prev.roster && prev.roster.LIGHT, acc.roster && acc.roster.LIGHT),
-              HEAVY: mergeList(prev.roster && prev.roster.HEAVY, acc.roster && acc.roster.HEAVY)
+              LIGHT: mergeList(prev.roster && prev.roster.LIGHT, normAcc.roster && normAcc.roster.LIGHT),
+              HEAVY: mergeList(prev.roster && prev.roster.HEAVY, normAcc.roster && normAcc.roster.HEAVY)
             }
           });
         }
@@ -6120,7 +6146,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (uid === "ai_sparring_npc" || uid === "AI_ROOKIE" || uid === "NPC") return;
       const isDummyGym = /^rival_/i.test(uid) || /^(호랑이 탑팀|바이퍼 MMA|아이언 케이지)$/.test(String(acc.gymName || ""));
       if (isDummyGym && !showDummyInRankV122) return;
-      const ownerNick = acc.nickname || acc.gymName || uid;
+      const ownerNick = String(acc.nickname || acc.gymName || uid).trim();
       const wcs = filterWc === "ALL" ? ["LIGHT", "HEAVY"] : [filterWc];
       wcs.forEach(wc => {
         const list = acc.roster[wc] || [];

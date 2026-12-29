@@ -30,6 +30,7 @@
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중" };
   const entryRegisteredV125 = Object.create(null);
+  let syncInflightPromiseV127 = null;
   function countActiveFightersV125(acc) {
     if (!acc || !acc.roster) return 0;
     const isAlive = function (f) { return f && !f.isRetired && !f.isAiSparring; };
@@ -294,7 +295,7 @@
 
     if (cachedHubAccounts && typeof cachedHubAccounts === "object") {
       Object.entries(cachedHubAccounts).forEach(function ([uid, acc]) {
-        if (uid === myUserId || !acc || !acc.roster) return;
+        if (String(uid || "").trim().toLowerCase() === String(myUserId || "").trim().toLowerCase() || !acc || !acc.roster) return;
         const pool = (acc.roster[wc] || []).filter(function (f) {
           return f && !f.isRetired && (f.suspensionWeeks || 0) === 0;
         });
@@ -416,11 +417,23 @@
               myAccount.cashResetEpoch = CASH_RESET_EPOCH_V123;
               try { localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(storeObj)); } catch (e2) {}
             }
+            // v126: 저장 직전 소유자 닉네임·체육관명·userId 정합성 보장 (타 유저 Pado 짐 오표기 차단)
+            myAccount.userId = user.userId;
+            myAccount.nickname = user.nickname;
+            if (!myAccount.gymName || isGuestGymName(myAccount.gymName)) {
+              myAccount.gymName = user.displayName;
+            }
             callRpc("save_bnbc_mma_account", {
               p_nickname: user.nickname,
               p_pin: user.pin,
               p_account_json: myAccount,
               p_week_key: storeObj.weekKey || ""
+            }).then(function (res) {
+              if (res && res.ok === false) {
+                const msg = "저장 거부: " + (res.error || res.message || "AUTH_REQUIRED");
+                updateSyncStatusFromCacheV122(false, msg);
+                console.warn("[BNBCMmaBridge]", msg);
+              }
             }).catch(function (err) {
               if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] 클라우드 저장 오류:", err);
             });
@@ -437,8 +450,10 @@
       },
 
       syncFromCloud: function () {
+        // v127: 동시 중복 허브 요청 방지 (in-flight 병합)
+        if (syncInflightPromiseV127) return syncInflightPromiseV127;
         const user = getCurrentUser();
-        return refreshBnbcRewardFeeds().then(function () {
+        syncInflightPromiseV127 = refreshBnbcRewardFeeds().then(function () {
           return callRpc("get_bnbc_mma_hub", { p_nickname: user.isAuthenticated ? user.nickname : null })
             .then(function (hub) {
               if (hub && hub.accounts && typeof hub.accounts === "object") {
@@ -471,6 +486,10 @@
               } else {
                 updateSyncStatusFromCacheV122(true, "");
               }
+              // v126: 허브 수신 즉시 열려 있는 MMA UI를 재렌더링해 타 PIN 유저가 바로 합산되도록 보장
+              if (mountedHandle && typeof mountedHandle.render === "function") {
+                try { mountedHandle.render(); } catch (eR) {}
+              }
               return hub;
             })
             .catch(function (err) {
@@ -479,7 +498,10 @@
               if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] 허브 로드 오류:", err);
               return null;
             });
+        }).finally(function () {
+          syncInflightPromiseV127 = null;
         });
+        return syncInflightPromiseV127;
       },
 
       // v125: PIN 인증 완료 후 MMA MANAGER 1회 진입 즉시 Supabase 자동 등록/동기화 (Pull -> Epoch 확인 -> 1회 Push -> 병합)
@@ -509,7 +531,20 @@
             });
             cachedHubAccounts = merged;
 
-            const serverAcc = existingAccounts[uid] || existingAccounts[user.nickname] || null;
+            // v127: 대소문자·공백·member_id/nickname 차이에도 기존 DB 계정을 놓치지 않고 매칭
+            const uidLow = String(uid || "").trim().toLowerCase();
+            const nickLow = String(user.nickname || "").trim().toLowerCase();
+            let serverAcc = existingAccounts[uid] || existingAccounts[user.nickname] || null;
+            if (!serverAcc) {
+              const foundKey = Object.keys(existingAccounts).find(function (k) {
+                const row = existingAccounts[k];
+                const kLow = String(k || "").trim().toLowerCase();
+                const rNick = row ? String(row.nickname || "").trim().toLowerCase() : "";
+                const rUid = row ? String(row.memberId || row.userId || "").trim().toLowerCase() : "";
+                return kLow === uidLow || kLow === nickLow || rNick === nickLow || rUid === uidLow;
+              });
+              if (foundKey) serverAcc = existingAccounts[foundKey];
+            }
             const localRaw = (function () {
               try {
                 const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + uid);
@@ -531,8 +566,11 @@
               hallOfFame: [],
               registeredAt: new Date().toISOString()
             };
-            if (isGuestGymName(myAcc.gymName)) {
-              myAcc.gymName = user.displayName || user.nickname;
+            // v126: 본인 인증 정보 기준으로 userId / nickname / gymName 강제 동기화
+            myAcc.userId = uid;
+            myAcc.nickname = user.nickname;
+            if (!myAcc.gymName || isGuestGymName(myAcc.gymName)) {
+              myAcc.gymName = user.displayName || (user.nickname + " 짐");
             }
             // DB Pull 기준 cashResetEpoch 안전 반영 (구버전 잔고 덮어쓰기 원천 차단)
             if (serverAcc && serverAcc.cashResetEpoch && serverAcc.cashResetEpoch !== myAcc.cashResetEpoch) {
@@ -553,10 +591,19 @@
                 p_pin: user.pin,
                 p_account_json: myAcc,
                 p_week_key: ""
-              }).then(function () {
+              }).then(function (res) {
+                if (res && res.ok === false) {
+                  const msg = "자동 등록 거부: " + (res.error || res.message || "AUTH_REQUIRED");
+                  updateSyncStatusFromCacheV122(false, msg);
+                  console.warn("[BNBCMmaBridge]", msg);
+                  return { ok: false, error: msg };
+                }
                 entryRegisteredV125[uid] = true;
                 cachedHubAccounts[uid] = myAcc;
                 updateSyncStatusFromCacheV122(true, "");
+                if (mountedHandle && typeof mountedHandle.render === "function") {
+                  try { mountedHandle.render(); } catch (eR) {}
+                }
                 return { ok: true, registered: !serverAcc, synced: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
               }).catch(function (err) {
                 const msg = isMissingDbError(err) ? "자동 등록 SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v122_fixed.sql 실행 필요)" : ("자동 등록 실패: " + ((err && err.message) || String(err)));
