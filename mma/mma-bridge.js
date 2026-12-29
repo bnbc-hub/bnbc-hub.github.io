@@ -22,11 +22,22 @@
   const FALLBACK_URL = "https://qvamlhpubjpzkqccnsor.supabase.co";
   const FALLBACK_KEY = "sb_publishable_V0XGipKZhQoHxv_Xh78afg_8y742U6l";
   const LOCAL_CACHE_PREFIX = "bnbc_mma_v95_cache_";
+  const CASH_RESET_EPOCH_V123 = "20261229_3000";
+  const CASH_RESET_AMOUNT_V123 = 3000;
 
   let cachedPredictionResult = null;
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중" };
+  const entryRegisteredV125 = Object.create(null);
+  function countActiveFightersV125(acc) {
+    if (!acc || !acc.roster) return 0;
+    const isAlive = function (f) { return f && !f.isRetired && !f.isAiSparring; };
+    if (Array.isArray(acc.roster)) return acc.roster.filter(isAlive).length;
+    const l = Array.isArray(acc.roster.LIGHT) ? acc.roster.LIGHT.filter(isAlive).length : 0;
+    const h = Array.isArray(acc.roster.HEAVY) ? acc.roster.HEAVY.filter(isAlive).length : 0;
+    return l + h;
+  }
   function updateSyncStatusFromCacheV122(ok, errMsg) {
     let uCnt = 0, fCnt = 0;
     Object.entries(cachedHubAccounts || {}).forEach(function ([uid, acc]) {
@@ -364,6 +375,12 @@
           if (isGuestGymName(myAcc.gymName)) {
             myAcc.gymName = user.displayName;
           }
+          // v123: 1회성 체육관 잔고 3,000만 원 안전 복구 (로스터·티켓·천장·전적·스탯·외형·HOF 100% 보존)
+          if (myAcc.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+            myAcc.cash = CASH_RESET_AMOUNT_V123;
+            myAcc.cashResetEpoch = CASH_RESET_EPOCH_V123;
+            try { localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(parsed)); } catch (e2) {}
+          }
           return parsed;
         } catch (e) {
           return null;
@@ -388,11 +405,16 @@
         if (user.isAuthenticated && user.pin) {
           const myAccount = storeObj.accounts && storeObj.accounts[user.userId];
           if (myAccount) {
-            // v122: DB에 더 최신 cashResetEpoch(예: 3,000만 일괄 복구)가 존재하면 로컬 구버전 현금 덮어쓰기 방지
+            // v123: DB Pull 전 구버전 로컬 잔고(예: 1,920만)가 DB 복구값(3,000만)을 덮어쓰는 것 원천 차단
             const cachedMe = cachedHubAccounts && cachedHubAccounts[user.userId];
             if (cachedMe && cachedMe.cashResetEpoch && cachedMe.cashResetEpoch !== myAccount.cashResetEpoch) {
               myAccount.cash = Number(cachedMe.cash);
               myAccount.cashResetEpoch = cachedMe.cashResetEpoch;
+              try { localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(storeObj)); } catch (e2) {}
+            } else if (myAccount.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+              myAccount.cash = CASH_RESET_AMOUNT_V123;
+              myAccount.cashResetEpoch = CASH_RESET_EPOCH_V123;
+              try { localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(storeObj)); } catch (e2) {}
             }
             callRpc("save_bnbc_mma_account", {
               p_nickname: user.nickname,
@@ -452,7 +474,7 @@
               return hub;
             })
             .catch(function (err) {
-              const msg = isMissingDbError(err) ? "SQL 미적용 (bnbc_mma_multiplayer_sync_v122.sql 실행 필요)" : ((err && err.message) || "네트워크 오류");
+              const msg = isMissingDbError(err) ? "SQL 미적용 (bnbc_mma_multiplayer_sync_v122_fixed.sql 실행 필요)" : ((err && err.message) || "네트워크 오류");
               updateSyncStatusFromCacheV122(false, msg);
               if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge] 허브 로드 오류:", err);
               return null;
@@ -460,14 +482,22 @@
         });
       },
 
-      // v113: PIN 인증 완료 후 MMA MANAGER 진입 시 Supabase 계정을 즉시 비파괴 등록/병합
+      // v125: PIN 인증 완료 후 MMA MANAGER 1회 진입 즉시 Supabase 자동 등록/동기화 (Pull -> Epoch 확인 -> 1회 Push -> 병합)
       ensurePinRegisteredOnEntry: function (optionalAccountSnapshot) {
         const user = getCurrentUser();
         if (!user.isAuthenticated || !user.pin || !user.nickname || isGuestGymName(user.displayName || user.nickname)) {
           return Promise.resolve({ ok: false, skipped: true, reason: "NOT_AUTHENTICATED_OR_GUEST" });
         }
+        const uid = user.userId;
+        if (entryRegisteredV125[uid] && !optionalAccountSnapshot) {
+          return Promise.resolve({ ok: true, skipped: true, throttled: true, userId: uid });
+        }
         return callRpc("get_bnbc_mma_hub", { p_nickname: user.nickname })
-          .catch(function () { return null; })
+          .catch(function (err) {
+            const msg = isMissingDbError(err) ? "SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v122_fixed.sql 실행 필요)" : ((err && err.message) || "네트워크 오류");
+            updateSyncStatusFromCacheV122(false, msg);
+            return null;
+          })
           .then(function (hub) {
             const existingAccounts = (hub && hub.accounts && typeof hub.accounts === "object") ? hub.accounts : {};
             const merged = Object.assign({}, cachedHubAccounts || {});
@@ -479,7 +509,6 @@
             });
             cachedHubAccounts = merged;
 
-            const uid = user.userId;
             const serverAcc = existingAccounts[uid] || existingAccounts[user.nickname] || null;
             const localRaw = (function () {
               try {
@@ -489,11 +518,14 @@
                 return (parsed && parsed.accounts && parsed.accounts[uid]) ? parsed.accounts[uid] : null;
               } catch (e) { return null; }
             })();
-            const myAcc = serverAcc || optionalAccountSnapshot || localRaw || {
+            const localCandidate = optionalAccountSnapshot || localRaw || null;
+            const myAcc = localCandidate || serverAcc || {
               userId: uid,
               gymName: user.displayName || user.nickname,
               nickname: user.nickname,
-              roster: [],
+              roster: { LIGHT: [], HEAVY: [] },
+              cash: CASH_RESET_AMOUNT_V123,
+              cashResetEpoch: CASH_RESET_EPOCH_V123,
               tickets: 0,
               pity: 0,
               hallOfFame: [],
@@ -502,21 +534,40 @@
             if (isGuestGymName(myAcc.gymName)) {
               myAcc.gymName = user.displayName || user.nickname;
             }
-            if (!serverAcc) {
+            // DB Pull 기준 cashResetEpoch 안전 반영 (구버전 잔고 덮어쓰기 원천 차단)
+            if (serverAcc && serverAcc.cashResetEpoch && serverAcc.cashResetEpoch !== myAcc.cashResetEpoch) {
+              myAcc.cash = Number(serverAcc.cash);
+              myAcc.cashResetEpoch = serverAcc.cashResetEpoch;
+            } else if (myAcc.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+              myAcc.cash = CASH_RESET_AMOUNT_V123;
+              myAcc.cashResetEpoch = CASH_RESET_EPOCH_V123;
+            }
+
+            const localCnt = countActiveFightersV125(localCandidate);
+            const serverCnt = countActiveFightersV125(serverAcc);
+            const shouldPush = !serverAcc || (localCnt > 0 && (serverCnt === 0 || localCnt >= serverCnt));
+
+            if (shouldPush) {
               return callRpc("save_bnbc_mma_account", {
                 p_nickname: user.nickname,
                 p_pin: user.pin,
                 p_account_json: myAcc,
                 p_week_key: ""
               }).then(function () {
+                entryRegisteredV125[uid] = true;
                 cachedHubAccounts[uid] = myAcc;
-                return { ok: true, registered: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
+                updateSyncStatusFromCacheV122(true, "");
+                return { ok: true, registered: !serverAcc, synced: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
               }).catch(function (err) {
-                if (isMissingDbError(err)) return { ok: false, offline: true, missingSql: true };
-                return { ok: false, error: err && err.message ? err.message : String(err) };
+                const msg = isMissingDbError(err) ? "자동 등록 SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v122_fixed.sql 실행 필요)" : ("자동 등록 실패: " + ((err && err.message) || String(err)));
+                updateSyncStatusFromCacheV122(false, msg);
+                console.warn("[BNBCMmaBridge] 자동 등록 실패:", msg);
+                return { ok: false, error: msg, missingSql: isMissingDbError(err) };
               });
             }
+            entryRegisteredV125[uid] = true;
             cachedHubAccounts[uid] = serverAcc;
+            updateSyncStatusFromCacheV122(true, "");
             return { ok: true, registered: false, alreadyExists: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
           });
       },

@@ -188,6 +188,8 @@
   let activeSubTab = "roster";
   let unifiedRankFilterV105 = "ALL";
   let showDummyInRankV122 = false;
+  const CASH_RESET_EPOCH_V123 = "20261229_3000";
+  const CASH_RESET_AMOUNT_V123 = 3000;
   let isSyncingRankV122 = false;
   const EN_SURNAME_KO_V122 = {
     "Sandhagen": "샌드하겐", "O'Malley": "오말리", "Pereira": "페레이라", "Volkanovski": "볼카노프스키",
@@ -3365,7 +3367,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v122",
+      VERSION: "v125",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3381,7 +3383,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v122",
+      VERSION: "v125",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4296,6 +4298,11 @@
     // 과거 v93/v94 캐시에서 잘못 저장된 게스트 체육관명이 남아 있으면 즉시 오너 짐 명칭으로 교정
     if (isGuestGymName(acc.gymName)) {
       acc.gymName = userInfo.displayName;
+    }
+    // v123: 1회성 체육관 잔고 3,000만 원 안전 복구 (나머지 모든 데이터 100% 보존)
+    if (acc.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+      acc.cash = CASH_RESET_AMOUNT_V123;
+      acc.cashResetEpoch = CASH_RESET_EPOCH_V123;
     }
     return loaded;
   }
@@ -6522,17 +6529,22 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         if (bridge && typeof bridge.syncFromCloud === "function") {
           isSyncingRankV122 = true;
           render();
-          Promise.resolve(bridge.saveState && bridge.saveState(store))
-            .then(() => bridge.syncFromCloud())
+          // v123: 반드시 DB Pull 먼저 수행 -> cashResetEpoch 반영 -> 그 다음 Push
+          Promise.resolve(bridge.syncFromCloud())
             .then(() => {
               const hub = (bridge && typeof bridge.getHubAccounts === "function") ? bridge.getHubAccounts() : null;
               const cloudMe = hub && hub[store.currentUserId];
               const localMe = store.accounts && store.accounts[store.currentUserId];
-              if (cloudMe && localMe && cloudMe.cashResetEpoch && cloudMe.cashResetEpoch !== localMe.cashResetEpoch) {
-                localMe.cash = Number(cloudMe.cash);
-                localMe.cashResetEpoch = cloudMe.cashResetEpoch;
-                persist();
+              if (localMe) {
+                if (cloudMe && cloudMe.cashResetEpoch && cloudMe.cashResetEpoch !== localMe.cashResetEpoch) {
+                  localMe.cash = Number(cloudMe.cash);
+                  localMe.cashResetEpoch = cloudMe.cashResetEpoch;
+                } else if (localMe.cashResetEpoch !== CASH_RESET_EPOCH_V123) {
+                  localMe.cash = CASH_RESET_AMOUNT_V123;
+                  localMe.cashResetEpoch = CASH_RESET_EPOCH_V123;
+                }
               }
+              persist();
             })
             .finally(() => {
               isSyncingRankV122 = false;
