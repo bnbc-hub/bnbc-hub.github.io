@@ -76,48 +76,70 @@
   }
 
   /**
-   * 현재 BNBC 상단 인증 바(PIN 인증) 기준 로그인 멤버 반환
+   * 게스트 전용 문구 판별 (v93/v94 레거시 문구 포함)
    */
-  function readUnifiedStoredSession() {
+  function isGuestGymName(name) {
+    const s = String(name || "").trim();
+    if (!s) return true;
+    return /게스트\s*체험|상단\s*PIN\s*로그인\s*필요|조회·미리보기|비로그인\s*미리보기/i.test(s);
+  }
+
+  /**
+   * 실제 PIN 로그인 시 게스트 체험용 localStorage 키를 완전히 제거하여
+   * 게스트 데이터(자금/선수/뽑기/스파링/로그)가 실제 오너 DB에 절대 섞이지 않게 격리
+   */
+  function clearGuestLocalStorage() {
     try {
-      const raw = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("bnbc_v78_auth_session"))
-        || (typeof localStorage !== "undefined" && localStorage.getItem("bnbc_v78_auth_session"))
-        || (typeof sessionStorage !== "undefined" && sessionStorage.getItem("bnbc_v72_auth_session"))
-        || (typeof localStorage !== "undefined" && localStorage.getItem("bnbc_v72_auth_session"))
-        || null;
-      if (!raw) return null;
-      const p = JSON.parse(raw);
-      if (!p || !p.pin || !(p.id || p.nickname || p.name)) return null;
-      if (Number(p.expiresAt || 0) <= Date.now()) return null;
-      return p;
+      if (typeof localStorage === "undefined") return 0;
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (
+          k === "bnbc_mma_v95_store" ||
+          /guest_preview/i.test(k) ||
+          /^bnbc_mma_v9[0-9]_(store|cache)_guest$/i.test(k) ||
+          /^bnbc_bb_sparring_v103_guest/i.test(k)
+        ) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach(function (k) {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      return toRemove.length;
     } catch (e) {
-      return null;
+      return 0;
     }
   }
 
+  /**
+   * 현재 BNBC 상단 인증 바(PIN 인증)와 동일한 단일 진실 공급원(Single Source of Truth) 반환
+   * - 1순위: window.BNBC_AUTH.getSession() (상단 헤더 updateTopAuthUI와 동일 함수)
+   * - 2순위: window.BNBC_SUPABASE_LIVE.getAuthenticatedMember() (단독 로드 호환)
+   */
   function getCurrentUser() {
     let auth = null;
     if (root.BNBC_AUTH && typeof root.BNBC_AUTH.getSession === "function") {
-      try { auth = root.BNBC_AUTH.getSession(); } catch (e) {}
-    }
-    if (!auth) {
+      try { auth = root.BNBC_AUTH.getSession(); } catch (e) { auth = null; }
+    } else {
       const live = getLive();
       if (live && typeof live.getAuthenticatedMember === "function") {
-        try { auth = live.getAuthenticatedMember(); } catch (e) {}
+        try { auth = live.getAuthenticatedMember(); } catch (e) { auth = null; }
       }
-    }
-    if (!auth) {
-      auth = readUnifiedStoredSession();
     }
 
     if (auth && (auth.id || auth.userId) && auth.pin) {
-      const uid = auth.id || auth.userId;
-      const nick = auth.nickname || auth.name || uid;
+      const uid = String(auth.id || auth.userId).trim();
+      const nick = String(auth.nickname || auth.name || uid).trim();
+      const displayLabel = String(auth.name || nick).trim();
       return {
         userId: uid,
-        displayName: (auth.name || nick) + " 짐",
+        displayName: displayLabel + " 짐",
         nickname: nick,
-        pin: auth.pin,
+        pin: String(auth.pin).trim(),
+        expiresAt: Number(auth.expiresAt || 0),
+        remainingMs: Number(auth.remainingMs || 0),
         isAuthenticated: true
       };
     }
@@ -127,6 +149,8 @@
       displayName: "게스트 체험 (조회·미리보기)",
       nickname: "게스트",
       pin: "",
+      expiresAt: 0,
+      remainingMs: 0,
       isAuthenticated: false
     };
   }
@@ -289,16 +313,38 @@
     return {
       getCurrentUser: getCurrentUser,
       requireAuth: requireAuth,
+      isGuestGymName: isGuestGymName,
+      clearGuestLocalStorage: clearGuestLocalStorage,
       getHubAccounts: function () { return cachedHubAccounts; },
       pickRandomOpponent: pickRandomOpponent,
 
       loadState: function (userId) {
+        const user = getCurrentUser();
+        const reqUid = String(userId || user.userId || "guest_preview").trim();
+        // 비로그인(게스트) 상태에서는 어떤 실제 오너 캐시도 절대 읽지 않음
+        if (!user.isAuthenticated) {
+          return null;
+        }
+        // 실제 로그인 시 요청 UID가 현재 인증 UID와 다르면 거부
+        if (reqUid !== user.userId) {
+          return null;
+        }
         try {
-          const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + (userId || "guest_preview"));
-          if (raw) return JSON.parse(raw);
-          // 이전 v93 캐시가 있으면 읽기 전용 호환 로드
-          const legacy = localStorage.getItem("bnbc_mma_v93_cache_" + (userId || "guest_preview"));
-          return legacy ? JSON.parse(legacy) : null;
+          // v108: v93/v94 레거시 캐시(bnbc_mma_v93_cache_*)는 "게스트 체험 짐" 오염 원인이므로 제거
+          const raw = localStorage.getItem(LOCAL_CACHE_PREFIX + user.userId);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.accounts || !parsed.league) return null;
+          if (String(parsed.currentUserId || "").trim().toLowerCase() !== user.userId.toLowerCase()) {
+            return null;
+          }
+          const myAcc = parsed.accounts[parsed.currentUserId];
+          if (!myAcc) return null;
+          // 과거 버전에서 잘못 저장된 게스트 체육관명이 남아 있으면 즉시 실제 오너 짐 명칭으로 교정
+          if (isGuestGymName(myAcc.gymName)) {
+            myAcc.gymName = user.displayName;
+          }
+          return parsed;
         } catch (e) {
           return null;
         }
@@ -307,6 +353,13 @@
       saveState: function (storeObj) {
         if (!storeObj) return;
         const user = getCurrentUser();
+        // 비로그인(게스트) 상태에서는 캐시를 영구 저장하지 않음 (오너 데이터 오염/승계 방지)
+        if (!user.isAuthenticated || !user.pin) {
+          return;
+        }
+        if (String(storeObj.currentUserId || "").trim().toLowerCase() !== user.userId.toLowerCase()) {
+          return;
+        }
         try {
           localStorage.setItem(LOCAL_CACHE_PREFIX + user.userId, JSON.stringify(storeObj));
         } catch (e) {}
@@ -434,20 +487,27 @@
 
     const adapter = createAdapter();
     const user = getCurrentUser();
+    if (user.isAuthenticated) {
+      clearGuestLocalStorage();
+    }
     lastAuthKey = user.userId + ":" + (user.isAuthenticated ? "1" : "0");
 
     mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
     adapter.syncFromCloud();
 
-    function syncAuthNow() {
+    function syncAuthNow(force) {
       const cur = getCurrentUser();
       const key = cur.userId + ":" + (cur.isAuthenticated ? "1" : "0");
-      if (key !== lastAuthKey) {
+      if (cur.isAuthenticated) {
+        clearGuestLocalStorage();
+      }
+      if (force || key !== lastAuthKey) {
         lastAuthKey = key;
         mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
         adapter.syncFromCloud();
       }
     }
+    root.__bnbcMmaSyncAuthNow = syncAuthNow;
 
     if (root.__bnbcMmaAuthListener) {
       try { root.removeEventListener("bnbc:auth-changed", root.__bnbcMmaAuthListener); } catch (e) {}
@@ -476,10 +536,17 @@
   return {
     getCurrentUser: getCurrentUser,
     requireAuth: requireAuth,
+    isGuestGymName: isGuestGymName,
+    clearGuestLocalStorage: clearGuestLocalStorage,
     getKstWeekKeys: getKstWeekKeys,
     refreshBnbcRewardFeeds: refreshBnbcRewardFeeds,
     pickRandomOpponent: pickRandomOpponent,
     createAdapter: createAdapter,
-    bootInBnbc: bootInBnbc
+    bootInBnbc: bootInBnbc,
+    syncAuthNow: function (force) {
+      if (typeof root.__bnbcMmaSyncAuthNow === "function") {
+        root.__bnbcMmaSyncAuthNow(!!force);
+      }
+    }
   };
 });

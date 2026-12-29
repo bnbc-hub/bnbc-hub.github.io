@@ -69,6 +69,35 @@
   };
   let eventsBound = false;
   let mountedOwnerKey = null;
+  let mountedAuthStateV108 = null;
+
+  function isGuestGymNameV108(name) {
+    const s = String(name || "").trim();
+    if (!s) return true;
+    return /게스트\s*체험|상단\s*PIN\s*로그인\s*필요|조회·미리보기|비로그인\s*미리보기/i.test(s);
+  }
+
+  function purgeGuestStorageOnLoginV108() {
+    if (bridge && typeof bridge.clearGuestLocalStorage === "function") {
+      try { bridge.clearGuestLocalStorage(); } catch (e) {}
+    }
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (
+          k === LOCAL_STORE_KEY ||
+          /guest_preview/i.test(k) ||
+          /^bnbc_mma_v9[0-9]_(store|cache)_guest$/i.test(k) ||
+          /^bnbc_bb_sparring_v103_guest/i.test(k)
+        ) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  }
   let soundEnabled = false;
   let lastBellKey = "";
   let bellBannerText = "";
@@ -2841,12 +2870,19 @@
   }
 
   function persist() {
+    const userInfo = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
+    if (bridge && userInfo && !userInfo.isAuthenticated) {
+      // 비로그인(게스트) 상태는 브라우저 저장소에 체험 데이터를 남기지 않아 실제 로그인 DB와 완전 격리
+      return;
+    }
     if (bridge && typeof bridge.saveState === "function") {
       try { bridge.saveState(store); } catch (e) { console.error("[MMAGymUI] bridge.saveState 오류:", e); }
     }
     try {
       const ok = getOwnerKeyV98();
-      localStorage.setItem(getPerOwnerStoreKeyV104(ok), JSON.stringify(store));
+      if (ok && ok !== "guest_preview") {
+        localStorage.setItem(getPerOwnerStoreKeyV104(ok), JSON.stringify(store));
+      }
     } catch (e) {}
   }
 
@@ -2882,32 +2918,50 @@
     }
   }
 
+  function normalizeAuthenticatedStoreV108(loaded, userInfo) {
+    if (!loaded || !loaded.accounts || !loaded.league || !userInfo || !userInfo.isAuthenticated) return null;
+    const expectedUid = String(userInfo.userId || "").trim();
+    const loadedUid = String(loaded.currentUserId || "").trim();
+    // 게스트 스토어나 타인 스토어는 절대 승계·병합하지 않음
+    if (!loadedUid || loadedUid === "guest_preview" || loadedUid.toLowerCase() !== expectedUid.toLowerCase()) {
+      return null;
+    }
+    const acc = loaded.accounts[loadedUid];
+    if (!acc) return null;
+    // 과거 v93/v94 캐시에서 잘못 저장된 게스트 체육관명이 남아 있으면 즉시 오너 짐 명칭으로 교정
+    if (isGuestGymNameV108(acc.gymName)) {
+      acc.gymName = userInfo.displayName;
+    }
+    return loaded;
+  }
+
   function loadInitialStore() {
     runOneTimeGuestResetV106();
     const userInfo = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
-    const expectedUid = (userInfo && userInfo.userId) || "guest_preview";
+    const isAuth = !(bridge && (!userInfo || !userInfo.isAuthenticated));
+
+    // 비로그인(게스트) 상태: 항상 깨끗한 임시 게스트 DB만 반환 (실제 오너 데이터 노출 0건)
+    if (!isAuth) {
+      return createDefaultStore(userInfo || { userId: "guest_preview", displayName: "게스트 체험 (조회·미리보기)", nickname: "게스트", isAuthenticated: false });
+    }
+
+    // 실제 PIN 로그인 상태: 게스트 로컬 저장소 완전 삭제(격리)
+    purgeGuestStorageOnLoginV108();
+
+    const expectedUid = (userInfo && userInfo.userId) || "user_local";
     const ok = sanitizeOwnerKeyV104(expectedUid);
+
     if (bridge && typeof bridge.loadState === "function") {
       try {
-        const loaded = bridge.loadState(expectedUid);
-        if (loaded && loaded.accounts && loaded.league) return loaded;
+        const loaded = normalizeAuthenticatedStoreV108(bridge.loadState(expectedUid), userInfo);
+        if (loaded) return loaded;
       } catch (e) { console.error("[MMAGymUI] bridge.loadState 오류:", e); }
     }
     try {
       const perRaw = localStorage.getItem(getPerOwnerStoreKeyV104(ok));
       if (perRaw) {
-        const parsed = JSON.parse(perRaw);
-        if (parsed && parsed.accounts && parsed.league) return parsed;
-      }
-    } catch (e) {}
-    // Legacy un-namespaced store fallback: ONLY use if owner matches to prevent cross-user bleed!
-    try {
-      const raw = localStorage.getItem(LOCAL_STORE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.accounts && parsed.league && sanitizeOwnerKeyV104(parsed.currentUserId) === ok) {
-          return parsed;
-        }
+        const parsed = normalizeAuthenticatedStoreV108(JSON.parse(perRaw), userInfo);
+        if (parsed) return parsed;
       }
     } catch (e) {}
     return createDefaultStore(userInfo);
@@ -3637,7 +3691,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const me = getMe();
     const gym = pvp.GYMS.find(g => g.tier === me.gymTier) || pvp.GYMS[0];
     const alignText = me.alignment >= 20 ? `선역 (+${me.alignment})` : me.alignment <= -20 ? `악역 (${me.alignment})` : `중립 (${me.alignment})`;
-    const user = bridge && bridge.getCurrentUser ? bridge.getCurrentUser() : { isAuthenticated: true, nickname: "로컬" };
+    const user = bridge && bridge.getCurrentUser ? bridge.getCurrentUser() : { isAuthenticated: true, nickname: "로컬", displayName: me.gymName };
+    if (user.isAuthenticated && isGuestGymNameV108(me.gymName)) {
+      me.gymName = user.displayName || `${user.nickname} 짐`;
+    }
+    const displayGymName = user.isAuthenticated
+      ? (isGuestGymNameV108(me.gymName) ? (user.displayName || `${user.nickname} 짐`) : me.gymName)
+      : (user.displayName || "게스트 체험 (조회·미리보기)");
 
     let banners = "";
     if (bridge && !user.isAuthenticated) {
@@ -3658,8 +3718,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-hud">
         <div class="mma-hud-top">
           <div class="mma-row">
-            <h1 class="mma-title"><span>${esc(me.gymName)}</span> · MMA MANAGER</h1>
-            <span class="mma-badge gold">${esc((window.BNBC_VERSION || "v107") + " · " + (window.BNBC_BUILD_DATE || "2026.12.29"))}</span>
+            <h1 class="mma-title"><span>${esc(displayGymName)}</span> · MMA MANAGER</h1>
+            <span class="mma-badge gold">${esc((window.BNBC_VERSION || "v108") + " · " + (window.BNBC_BUILD_DATE || "2026.12.29"))}</span>
             <span class="mma-badge purple">관장 유산 Lv.${me.legacyLevel} (+${me.legacyLevel * 5}%)</span>
             <span class="mma-badge ${me.alignment >= 20 ? "mint" : me.alignment <= -20 ? "red" : ""}">${alignText}</span>
           </div>
@@ -4001,7 +4061,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const cashLocked = me.cash < 0;
 
     const trayHtml = (me.pendingTray || []).length
-      ? `<div class="mma-card"><div class="mma-card-head"><h3>뽑기 임시 결과 트레이 (${me.pendingTray.length}명)</h3><button class="mma-btn danger sm" data-act="dismantleTray">남은 선수 일괄 방출 → 단련 교재 환원</button></div><div class="mma-grid-3">${me.pendingTray.map(f => {
+      ? `<div class="mma-card"><div class="mma-card-head"><h3>${(bridge && bridge.getCurrentUser && bridge.getCurrentUser().isAuthenticated) ? "스카우트 결과 보관함" : "뽑기 미리보기 결과"} (${me.pendingTray.length}명)</h3><button class="mma-btn danger sm" data-act="dismantleTray">남은 선수 일괄 방출 → 단련 교재 환원</button></div><div class="mma-grid-3">${me.pendingTray.map(f => {
           gacha.ensureFighterV95Fields(f);
           const gm = gacha.GRADES[f.grade];
           const sameSlots = me.roster[f.weightClass] || [];
@@ -4906,8 +4966,10 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
       return;
     }
     // === v104: Destructive v100 scout reset migration retired — never wipe user data on upgrade/reload/new browser ===
+    const curUserInfo = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
+    const nextAuthState = !(bridge && (!curUserInfo || !curUserInfo.isAuthenticated));
     const nextOwnerKey = getOwnerKeyV98();
-    const ownerChanged = mountedOwnerKey !== null && mountedOwnerKey !== nextOwnerKey;
+    const ownerChanged = mountedOwnerKey !== null && (mountedOwnerKey !== nextOwnerKey || mountedAuthStateV108 !== nextAuthState);
     if (ownerChanged) {
       clearInterval(viewerTimer);
       viewerTimer = null;
@@ -4928,13 +4990,18 @@ containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav
       if (typeof playbackIdx !== "undefined") playbackIdx = 0;
     }
     mountedOwnerKey = nextOwnerKey;
+    mountedAuthStateV108 = nextAuthState;
 
     store = loadInitialStore();
     const meAcc = getMe();
-    syncWeeklyPullLedgerV98(meAcc);
-    meAcc.matchHistory = loadMatchHistoryV98();
-    resumeActiveMatchIfPresentV98();
-    auditBbLiveAutoReplacementV100({}, true);
+    if (nextAuthState) {
+      syncWeeklyPullLedgerV98(meAcc);
+      meAcc.matchHistory = loadMatchHistoryV98();
+      resumeActiveMatchIfPresentV98();
+      auditBbLiveAutoReplacementV100({}, true);
+    } else {
+      meAcc.matchHistory = [];
+    }
     bindEvents();
     render();
     ensureViewerLoop();
