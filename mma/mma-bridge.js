@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v165";
+  const BRIDGE_VERSION_V133 = "v168";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -710,7 +710,14 @@
   };
 
   // v165: 직전 주 LV.1~LV.5 퀴즈 1등 유지 보상 서버 DB 검증 캐시 (최소 기준 점수 상수화)
-  const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 18000;
+  const QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 = {
+    1: 20000,
+    2: 25000,
+    3: 36000,
+    4: 42000,
+    5: 60000
+  };
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 20000;
   let cachedQuizLevelRewardsV162 = {
     ok: false,
     state: "idle",
@@ -797,7 +804,7 @@
 
     quizLevelRewardsInflightV162 = callRpc("get_bnbc_mma_weekly_quiz_level_rewards", {
       p_nickname: nick,
-      p_min_score: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162
+      p_min_score: null
     })
       .then(function (res) {
         if (res && res.ok === true && Array.isArray(res.levels)) {
@@ -828,13 +835,13 @@
                 const isFirst = userBest > 0 && userBest === topScore;
                 return {
                   level: lv,
-                  min_score: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+                  min_score: QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 20000,
                   top_score: topScore,
                   top_nickname: topRows.length ? topRows.map(function (r) { return String(r.nickname || r.nick || "익명"); }).join(", ") : null,
                   is_tied: topRows.length > 1,
                   user_best_score: userBest,
                   user_is_first: isFirst,
-                  user_qualified: isFirst && userBest >= QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+                  user_qualified: isFirst && userBest >= (QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 20000),
                   reward_tickets: 1,
                   reward_cash_man: cashMap[lv]
                 };

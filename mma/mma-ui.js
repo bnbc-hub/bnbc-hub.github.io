@@ -387,6 +387,56 @@
   }
 
 
+
+  // v167: 움직이는 상대 파이터 호버/탭 약점 툴팁 (getBoundingClientRect 캐싱으로 프레임 과호출 방지)
+  (function bindWeakHoverV167() {
+    if (typeof document === "undefined" || window.__bnbcWeakHoverV167Bound) return;
+    window.__bnbcWeakHoverV167Bound = true;
+    let cachedCanvas = null;
+    let cachedRect = null;
+    let cachedRectTs = 0;
+    const RECT_TTL_MS = 250; // v168: 250ms TTL로 스크롤/레이아웃 변화 즉시 반영 & 60fps 리플로우 방지
+    const refreshRect = (c) => {
+      if (c) { cachedCanvas = c; cachedRect = c.getBoundingClientRect(); cachedRectTs = Date.now(); }
+    };
+    window.__bnbcWeakHoverResetRectV168 = () => { cachedRect = null; cachedRectTs = 0; };
+    window.addEventListener("resize", () => { cachedRect = null; cachedRectTs = 0; }, { passive: true });
+    window.addEventListener("scroll", () => { cachedRect = null; cachedRectTs = 0; }, { passive: true });
+    const handlePointer = (ev, isTap) => {
+      const c = document.getElementById("mma-octagon-canvas");
+      if (!c || !window.MMACoachV167 || !drawOctagonFrame._lastHitboxes) return;
+      if (c !== cachedCanvas || !cachedRect || isTap || (Date.now() - cachedRectTs) > RECT_TTL_MS) refreshRect(c);
+      const r = cachedRect;
+      if (!r || !r.width || !r.height) return;
+      const px = ev.clientX;
+      const py = ev.clientY;
+      if (px < r.left || px > r.right || py < r.top || py > r.bottom) {
+        window.MMACoachV167.hideWeaknessTooltipV167();
+        return;
+      }
+      const hb = drawOctagonFrame._lastHitboxes;
+      const lx = ((px - r.left) / r.width) * hb.lw;
+      const ly = ((py - r.top) / r.height) * hb.lh;
+      const inBox = (b) => b && lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h;
+      const cp = document.getElementById("mma-coach-panel-v167");
+      const mySide = cp ? cp.getAttribute("data-side") : null;
+      let hit = null;
+      if (mySide === "A" && inBox(hb.b)) hit = hb.b.fighter;
+      else if (mySide === "B" && inBox(hb.a)) hit = hb.a.fighter;
+      else if (!mySide) {
+        if (inBox(hb.a)) hit = hb.a.fighter;
+        else if (inBox(hb.b)) hit = hb.b.fighter;
+      }
+      if (hit) window.MMACoachV167.showWeaknessTooltipV167(hit, px, py);
+      else window.MMACoachV167.hideWeaknessTooltipV167();
+    };
+    document.addEventListener("pointermove", (ev) => handlePointer(ev, false), { passive: true });
+    document.addEventListener("pointerdown", (ev) => {
+      if (ev.target && ev.target.id === "mma-octagon-canvas") handlePointer(ev, true);
+      else if (window.MMACoachV167) window.MMACoachV167.hideWeaknessTooltipV167();
+    }, { passive: true });
+  })();
+
   // v165: 관전 카드 호버 비교표 fixed 포털 (좌/우/상/하 잘림 0건)
   function ensureBoutVsPortalV164() {
     if (typeof document === "undefined") return null;
@@ -1202,6 +1252,16 @@
     if (!br || !br.matchups || !br.matchups.length) return;
     const target = br.matchups.find(x => x.matchId === matchId) || br.matchups[0];
     bbLiveSelectedMatchId = target.matchId;
+    // v168: 경기 전환 시 이전 경기 호버 약점 툴팁/히트박스/캐시 rect 즉시 초기화 (누수 차단)
+    drawOctagonFrame._lastHitboxes = null;
+    if (typeof window !== "undefined") {
+      if (window.MMACoachV167 && typeof window.MMACoachV167.clearMatchContextV167 === "function") {
+        window.MMACoachV167.clearMatchContextV167();
+      }
+      if (typeof window.__bnbcWeakHoverResetRectV168 === "function") {
+        window.__bnbcWeakHoverResetRectV168();
+      }
+    }
     const hydrated = hydrateBbLiveMatchForViewerV100(target, sched);
     if (!hydrated) return;
     const elapsed = sched.isLiveNow
@@ -4715,6 +4775,25 @@
       }
     }
 
+    // v167: 약점 공략 시 은은한 VFX (링 + 미세 골드/시안 스파크 + 틈 포착) + 경량 히트박스 저장
+    drawOctagonFrame._lastHitboxes = {
+      lw: lw,
+      lh: lh,
+      a: { x: drawAxV157 - 20, y: drawAyV157 - 36, w: 40, h: 60, fighter: fA },
+      b: { x: drawBxV157 - 20, y: drawByV157 - 36, w: 40, h: 60, fighter: fB }
+    };
+    if (!complete && typeof window !== "undefined" && window.MMACoachV167 && match) {
+      const _mid167 = match.matchId || "live";
+      const _stA167 = window.MMACoachV167.getCornerStateV167(_mid167, "A", elapsedSec);
+      const _stB167 = window.MMACoachV167.getCornerStateV167(_mid167, "B", elapsedSec);
+      if (_stA167 && _stA167.exploited) {
+        window.MMACoachV167.drawExploitVfxV167(bctx, drawBxV157, drawByV157, elapsedSec);
+      }
+      if (_stB167 && _stB167.exploited) {
+        window.MMACoachV167.drawExploitVfxV167(bctx, drawAxV157, drawAyV157, elapsedSec);
+      }
+    }
+
     bctx.restore();
 
     ctx.imageSmoothingEnabled = false;
@@ -4913,6 +4992,12 @@
     if (stBEl) stBEl.style.width = `${frame.stB}%`;
     if (canvas) {
       drawOctagonFrame(canvas, frame, viewerState.elapsedSec, viewerState.match);
+      if (typeof window !== "undefined" && window.MMACoachV167 && viewerState.match) {
+        const _cp = document.getElementById("mma-coach-panel-v167");
+        if (_cp) {
+          window.MMACoachV167.updateCoachHudDomV167(viewerState.match.matchId || "live", _cp.getAttribute("data-side") || "A", viewerState.elapsedSec || 0);
+        }
+      }
       const ov = drawOctagonFrame._lastOverlay;
       if (ov) {
         const tagA = containerEl.querySelector("#mma-tag-a");
@@ -7671,6 +7756,15 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <span class="mma-v112-badge def" id="mma-v112-hud-def">방어 대기</span>
           <span class="mma-v112-counter" id="mma-v112-hud-counters">유효 0:0 · 회피 0:0 · TD 0:0</span>
         </div>
+        ${(() => {
+          if (typeof window === "undefined" || !window.MMACoachV167 || !myMatch) return "";
+          const myAccId = (me && (me.userId || me.memberId || me.id)) || "";
+          const myGymNm = (me && me.gymName) || "";
+          const isSideA = Boolean(myMatch.sideA && ((myAccId && myMatch.sideA.userId === myAccId) || (myGymNm && myMatch.sideA.gymName === myGymNm)));
+          const isSideB = Boolean(myMatch.sideB && ((myAccId && myMatch.sideB.userId === myAccId) || (myGymNm && myMatch.sideB.gymName === myGymNm)));
+          const mySide = isSideA ? "A" : (isSideB ? "B" : null);
+          return mySide ? window.MMACoachV167.renderCoachPanelHtmlV167(myMatch, mySide, viewerState.elapsedSec || 0) : "";
+        })()}
         <div class="mma-live-cmp-always-v165" id="mma-live-cmp-always-v165">
           ${(sideAFighter || sideBFighter) ? renderFighterCompareTableV163(
             sideAFighter, sideBFighter,
@@ -7829,9 +7923,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               if ((!lr || lr.state === "idle") && bridge && typeof bridge.refreshQuizLevelRewards === "function") {
                 setTimeout(() => { try { bridge.refreshQuizLevelRewards(false); } catch (e) {} }, 0);
               }
-              const minSc = Number((lr && lr.minScore) || content.QUIZ_LEVEL_CHAMP_MIN_SCORE || 18000);
+              const minScoresMap = content.QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 || { 1: 20000, 2: 25000, 3: 36000, 4: 42000, 5: 60000 };
               const wkLabel = (lr && lr.prevWeekKey) ? lr.prevWeekKey : "직전 완료 주";
-              const headNote = `<div class="c-muted" style="font-size:0.78rem; margin-bottom:6px;">정산 기준: ${esc(wkLabel)} (KST) · 레벨별 최고점 1등 + 최소 <b>${minSc.toLocaleString()}점</b> 이상</div>`;
+              const headNote = `<div class="c-muted" style="font-size:0.78rem; margin-bottom:6px;">정산 기준: ${esc(wkLabel)} (KST) · 레벨별 최고점 1등 + 레벨별 최소 점수 이상 (LV.1 20,000 / LV.2 25,000 / LV.3 36,000 / LV.4 42,000 / LV.5 60,000)</div>`;
               const rewards = content.QUIZ_LEVEL_CHAMP_REWARDS || {
                 1: { tickets: 1, cashMan: 20, label: "20만 원" },
                 2: { tickets: 1, cashMan: 30, label: "30만 원" },
@@ -7841,9 +7935,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               };
               const rowsHtml = [1, 2, 3, 4, 5].map(lv => {
                 const rw = rewards[lv];
+                const row = (lr && Array.isArray(lr.levels)) ? lr.levels.find(x => Number(x && x.level) === lv) : null;
+                const lvMinSc = Number((row && row.min_score) || minScoresMap[lv] || 20000);
                 const cKey = (lr && lr.prevWeekKey) ? `QUIZ_LV1ST_${lr.prevWeekKey}_LV${lv}` : "";
                 const claimed = Boolean(cKey && me.claimedRewards && me.claimedRewards[cKey]);
-                const row = (lr && Array.isArray(lr.levels)) ? lr.levels.find(x => Number(x && x.level) === lv) : null;
                 let ctrl = "";
                 if (claimed) {
                   ctrl = `<span class="mma-badge mint">수령 완료</span>`;
@@ -7855,12 +7950,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                   ctrl = `<span class="mma-badge muted">기록 없음</span>`;
                 } else if (!row.user_is_first) {
                   ctrl = `<span class="mma-badge muted">1등 ${Number(row.top_score || 0).toLocaleString()}점</span>`;
-                } else if (Number(row.user_best_score || 0) < minSc) {
-                  ctrl = `<button class="mma-btn sm" disabled aria-disabled="true">기준 미달 (${Number(row.user_best_score || 0).toLocaleString()})</button>`;
+                } else if (Number(row.user_best_score || 0) < lvMinSc) {
+                  ctrl = `<button class="mma-btn sm" disabled aria-disabled="true">기준 미달 (${Number(row.user_best_score || 0).toLocaleString()} / ${lvMinSc.toLocaleString()})</button>`;
                 } else {
                   ctrl = `<button class="mma-btn sm" data-act="claimQuizLevelReward" data-lv="${lv}">1등 수령</button>`;
                 }
-                return `<div class="mma-kv"><span><b>LV.${lv}</b> · 뽑기권 +${rw.tickets} + ${esc(rw.label)}</span>${ctrl}</div>`;
+                return `<div class="mma-kv"><span><b>LV.${lv}</b> (최소 ${lvMinSc.toLocaleString()}점) · 뽑기권 +${rw.tickets} + ${esc(rw.label)}</span>${ctrl}</div>`;
               }).join("");
               return headNote + rowsHtml;
             })()}
@@ -8612,6 +8707,18 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "bbCancel") actions.cancelBbLiveFighter(btn.dataset.wc);
       else if (act === "forceResyncV150") actions.forceResyncV150();
       else if (act === "bbWcFilter") { bbLiveWeightFilter = btn.dataset.wc || "ALL"; render(); }
+      else if (act === "coachCmdV167" && typeof window !== "undefined" && window.MMACoachV167 && viewerState && viewerState.match) {
+        const cmdId = btn.dataset.cmd || "";
+        const side = btn.dataset.side || "A";
+        const m = viewerState.match;
+        const myF = side === "A" ? (m.sideA && m.sideA.fighter) : (m.sideB && m.sideB.fighter);
+        const oppF = side === "A" ? (m.sideB && m.sideB.fighter) : (m.sideA && m.sideA.fighter);
+        const res = window.MMACoachV167.issueCommandV167(m.matchId || "live", side, cmdId, viewerState.elapsedSec || 0, myF, oppF);
+        if (res && res.ok) {
+          window.MMACoachV167.updateCoachHudDomV167(m.matchId || "live", side, viewerState.elapsedSec || 0);
+          showToast(res.state.exploited ? `작전 지시: ${res.state.commandName} (20초 · 틈 포착!)` : `작전 지시: ${res.state.commandName} (20초 유지)`);
+        }
+      }
       else if (act === "bbSwitchBout") switchBbLiveBoutV100(btn.dataset.mid);
       else if (act === "toggleForced") actions.toggleForcedInjury(btn.dataset.id);
       else if (act === "payRehab") actions.payRehab(btn.dataset.id);

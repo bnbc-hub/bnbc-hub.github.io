@@ -33,7 +33,17 @@
     WM_QUIZ_PART1: 3,
     WM_QUIZ_PART2: 10
   };
-  const QUIZ_LEVEL_CHAMP_MIN_SCORE = 18000;
+  const QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 = {
+    1: 20000,
+    2: 25000,
+    3: 36000,
+    4: 42000,
+    5: 60000
+  };
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE = 20000;
+  function getQuizLevelChampMinScoreV167(level) {
+    return Number(QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[Number(level)] || QUIZ_LEVEL_CHAMP_MIN_SCORE);
+  }
   const QUIZ_LEVEL_CHAMP_REWARDS = {
     1: { level: 1, tickets: 1, cashMan: 20,  label: "20만 원" },
     2: { level: 2, tickets: 1, cashMan: 30,  label: "30만 원" },
@@ -60,7 +70,7 @@
       return { ok: false, unverified: true, grantedTickets: 0, grantedCashMan: 0, message: "DB 확인 중 / 재연동 필요 — 서버 검증 후 다시 시도해 주세요." };
     }
 
-    const minScore = Number(st.minScore != null ? st.minScore : QUIZ_LEVEL_CHAMP_MIN_SCORE);
+    const minScore = Number(st.minScore != null ? st.minScore : getQuizLevelChampMinScoreV167(lv));
     const userBest = Math.max(0, Number(st.userBestScore || 0));
     if (!st.userIsFirst) {
       return { ok: false, notFirst: true, grantedTickets: 0, grantedCashMan: 0, message: `직전 주(${wk}) LV.${lv} 1등 기록이 아닙니다.` };
@@ -537,7 +547,7 @@
   };
 
   return {
-    QUIZ_WEEKLY_MISSION_REQ, QUIZ_LEVEL_CHAMP_MIN_SCORE, QUIZ_LEVEL_CHAMP_REWARDS, claimQuizLevelChampionReward,
+    QUIZ_WEEKLY_MISSION_REQ, QUIZ_LEVEL_CHAMP_MIN_SCORES_V167, QUIZ_LEVEL_CHAMP_MIN_SCORE, getQuizLevelChampMinScoreV167, QUIZ_LEVEL_CHAMP_REWARDS, claimQuizLevelChampionReward,
     SKILL_LAB_CONFIG, WEEKLY_TICKET_MISSIONS, EMERGENCY_MATCH_MISSIONS, TIER_PROMOTION, DRAMA_EVENTS,
     claimWeeklyTicketMission, evaluateEmergencyMission, checkPromotionEligible, executeTierPromotion,
     pickWeeklyDramaEvent, learnNewMove, upgradeSignatureMove, setExtraSignatureSlot, shiftSpecialtyPocket,
