@@ -3454,3 +3454,182 @@
   #tab-mma-gym .mma-cmp163-head .side.b { text-align: center; }
   #tab-mma-gym .mma-bout-vs-pop-v163 { position: static; transform: none; width: 100%; margin-top: 6px; }
 }
+
+
+/* ===== v164: Fixed 포털 비교표 + BB LIVE 은빛 / 타이틀전 금빛 테두리 + 우선권 테이블 스크롤 ===== */
+#tab-mma-gym .mma-bout-card-wrap-v163 .mma-bout-vs-pop-v163 { display: none !important; }
+.mma-bout-vs-portal-v164 {
+  display: none;
+  position: fixed;
+  width: min(440px, calc(100vw - 24px));
+  z-index: 99999;
+  pointer-events: none;
+}
+.mma-bout-vs-portal-v164.is-visible { display: block; }
+.mma-bout-vs-portal-v164 .mma-cmp163-card {
+  background: rgba(11, 17, 32, 0.98);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+}
+.mma-bout-vs-portal-v164 .mma-cmp163-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+.mma-bout-vs-portal-v164 .mma-cmp163-head .side.a { text-align: left; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .side.b { text-align: right; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .nm { font-weight: 700; font-size: 0.82rem; color: #f8fafc; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .sub { font-size: 0.68rem; color: #cbd5e1; margin-top: 2px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .meta { font-size: 0.64rem; color: #94a3b8; margin-top: 1px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .mid { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .mid .tag { font-size: 0.62rem; color: #94a3b8; white-space: nowrap; }
+.mma-bout-vs-portal-v164 .mma-cmp163-head .mid .vs { font-size: 0.72rem; font-weight: 800; color: #fbbf24; letter-spacing: 0.06em; }
+.mma-bout-vs-portal-v164 .mma-cmp163-grid { display: flex; flex-direction: column; gap: 5px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-vals {
+  display: grid;
+  grid-template-columns: 38px 1fr 38px;
+  align-items: center;
+  font-size: 0.68rem;
+  margin-bottom: 2px;
+}
+.mma-bout-vs-portal-v164 .mma-cmp163-vals .a { text-align: left; color: #fca5a5; font-weight: 600; }
+.mma-bout-vs-portal-v164 .mma-cmp163-vals .b { text-align: right; color: #93c5fd; font-weight: 600; }
+.mma-bout-vs-portal-v164 .mma-cmp163-vals .a.lead { color: #f87171; font-weight: 800; }
+.mma-bout-vs-portal-v164 .mma-cmp163-vals .b.lead { color: #60a5fa; font-weight: 800; }
+.mma-bout-vs-portal-v164 .mma-cmp163-vals .lbl { text-align: center; color: #94a3b8; font-size: 0.66rem; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 5px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .ba,
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .bb { background: rgba(51, 65, 85, 0.75); border-radius: 99px; overflow: hidden; display: flex; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .ba { justify-content: flex-end; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .bb { justify-content: flex-start; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars i { display: block; height: 100%; border-radius: 99px; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .ba i { background: rgba(248, 113, 113, 0.65); }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .ba i.lead { background: #ef4444; }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .bb i { background: rgba(96, 165, 250, 0.65); }
+.mma-bout-vs-portal-v164 .mma-cmp163-bars .bb i.lead { background: #3b82f6; }
+
+/* 타이틀전 우선권 테이블 잘림 방지 */
+#tab-mma-gym .mma-table-scroll-v164 { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+#tab-mma-gym .mma-table-scroll-v164 .mma-table { width: 100%; min-width: 340px; }
+#tab-mma-gym .mma-table-scroll-v164 .mma-table th,
+#tab-mma-gym .mma-table-scroll-v164 .mma-table td { padding: 6px 6px; white-space: nowrap; }
+
+/* BB LIVE 은빛 메탈릭 테두리 */
+#tab-mma-gym .mma-oct-wrap.arena-theme-live {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#0b0f19, #0b0f19) padding-box,
+    linear-gradient(135deg, #cbd5e1 0%, #f8fafc 32%, #94a3b8 55%, #e2e8f0 80%, #64748b 100%) border-box;
+  box-shadow: 0 0 22px rgba(226, 232, 240, 0.28), inset 0 0 18px rgba(148, 163, 184, 0.14);
+}
+
+/* BB 타이틀전 금빛 메탈릭 테두리 + 은은한 shimmer glow */
+@keyframes mmaTitleGoldGlowV164 {
+  0%, 100% { box-shadow: 0 0 24px rgba(250, 204, 21, 0.35), inset 0 0 20px rgba(250, 204, 21, 0.16); }
+  50% { box-shadow: 0 0 36px rgba(253, 224, 71, 0.52), inset 0 0 26px rgba(245, 158, 11, 0.22); }
+}
+#tab-mma-gym .mma-oct-wrap.arena-theme-title {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#0b0f19, #0b0f19) padding-box,
+    linear-gradient(135deg, #b45309 0%, #fde047 28%, #f59e0b 52%, #fef08a 76%, #92400e 100%) border-box;
+  animation: mmaTitleGoldGlowV164 3.2s ease-in-out infinite;
+}
+
+/* 픽셀 도트 선명도 보장 */
+#tab-mma-gym canvas#mma-oct-canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+
+/* ===== v165: 레전드 20인 상체·얼굴 프로필 초상화 + 화려한 LEGEND 애니메이션 액자 ===== */
+@keyframes lmodLegendFrameGlowV165 {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.42), 0 0 24px rgba(168, 85, 247, 0.24), inset 0 0 10px rgba(254, 240, 138, 0.22);
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(253, 224, 71, 0.68), 0 0 32px rgba(56, 189, 248, 0.36), inset 0 0 14px rgba(255, 255, 255, 0.32);
+    filter: hue-rotate(12deg);
+  }
+}
+@keyframes lmodLegendShimmerV165 {
+  0% { transform: translateX(-130%) skewX(-22deg); }
+  100% { transform: translateX(230%) skewX(-22deg); }
+}
+#bnbc-v140-legend-modal .lmod-card-v165 {
+  border-color: rgba(253, 224, 71, 0.48);
+  background: linear-gradient(155deg, rgba(24, 19, 36, 0.96) 0%, rgba(15, 23, 42, 0.96) 65%, rgba(30, 24, 14, 0.96) 100%);
+}
+#bnbc-v140-legend-modal .lmod-top-v165 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+#bnbc-v140-legend-modal .lmod-head-info-v165 { flex: 1; min-width: 0; }
+#bnbc-v140-legend-modal .lmod-portrait-frame-v165 {
+  position: relative;
+  flex-shrink: 0;
+  width: 74px;
+  height: 74px;
+  padding: 3px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #b45309 0%, #fde047 22%, #f472b6 44%, #38bdf8 66%, #fef08a 84%, #a16207 100%);
+  animation: lmodLegendFrameGlowV165 3.4s ease-in-out infinite;
+  overflow: hidden;
+}
+#bnbc-v140-legend-modal .lmod-portrait-frame-v165::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
+  animation: lmodLegendShimmerV165 2.8s linear infinite;
+  pointer-events: none;
+}
+#bnbc-v140-legend-modal .lmod-portrait-inner-v165 {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #090d18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#bnbc-v140-legend-modal .lmod-portrait-img-v165 {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+#bnbc-v140-legend-modal .lmod-portrait-fallback-v165 { font-size: 1.5rem; }
+#bnbc-v140-legend-modal .lmod-portrait-badge-v165 {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  font-size: 0.5rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #1e1b09;
+  background: linear-gradient(90deg, #fde047, #fef9c3, #f59e0b);
+  border-radius: 99px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  z-index: 2;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  #bnbc-v140-legend-modal .lmod-portrait-frame-v165 { width: 64px; height: 64px; }
+}

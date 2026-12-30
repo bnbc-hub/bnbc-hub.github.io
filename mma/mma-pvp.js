@@ -2366,7 +2366,7 @@
     const dateKey = getKstDateKey(nowMs);
     const isWednesday = day === 3;
     const isWedBlocked = isWednesdayEveningBlockedKstV156(nowMs);
-    // v163: 수요일 00:00~18:00 KST 스파링 허용, 18:01~23:59 KST에만 잠금
+    // v165: 수요일 00:00~18:00 KST 스파링 허용, 18:01~23:59 KST에만 잠금
     const isOpenDay = BB_SPARRING_CONFIG.OPEN_DAYS_KST.includes(day) || (isWednesday && !isWedBlocked);
     const used = Math.max(0, Number(usedToday) || 0);
     const remaining = Math.max(0, BB_SPARRING_CONFIG.DAILY_LIMIT - used);

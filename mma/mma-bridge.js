@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v163";
+  const BRIDGE_VERSION_V133 = "v165";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -567,7 +567,7 @@
     return String(nick).trim();
   }
 
-  // v163: 주간 격투 퀴즈 미션 서버 DB 검증 캐시 (절대 로컬 추측 금지)
+  // v165: 주간 격투 퀴즈 미션 서버 DB 검증 캐시 (절대 로컬 추측 금지)
   let cachedWeeklyQuizProgressV161 = {
     ok: false,
     state: "idle",
@@ -679,7 +679,7 @@
         return applyErr(new Error((res && (res.message || res.error)) || "DB 응답 오류"));
       })
       .catch(function (err) {
-        // v163 RPC가 아직 Supabase에 미배포(404)된 경우 기존 주간 랭킹 RPC로 실제 DB 검증
+        // v165 RPC가 아직 Supabase에 미배포(404)된 경우 기존 주간 랭킹 RPC로 실제 DB 검증
         if (isMissingDbError(err)) {
           return callRpc("get_bnbc_quiz_ranking_weekly", { p_level: null, p_limit: 50 })
             .then(function (rows) {
@@ -709,7 +709,7 @@
     return fetchWeeklyQuizProgressV161(Boolean(force));
   };
 
-  // v163: 직전 주 LV.1~LV.5 퀴즈 1등 유지 보상 서버 DB 검증 캐시 (최소 기준 점수 상수화)
+  // v165: 직전 주 LV.1~LV.5 퀴즈 1등 유지 보상 서버 DB 검증 캐시 (최소 기준 점수 상수화)
   const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 18000;
   let cachedQuizLevelRewardsV162 = {
     ok: false,

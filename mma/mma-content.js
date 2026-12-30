@@ -28,7 +28,7 @@
     POCKET_SHIFT_CASH: 600
   };
 
-  // v163: 주간 퀴즈 미션 및 레벨별 1등 유지 보상 단일 기준 상수 (이곳만 수정하면 전체 반영)
+  // v165: 주간 퀴즈 미션 및 레벨별 1등 유지 보상 단일 기준 상수 (이곳만 수정하면 전체 반영)
   const QUIZ_WEEKLY_MISSION_REQ = {
     WM_QUIZ_PART1: 3,
     WM_QUIZ_PART2: 10
@@ -124,7 +124,7 @@
       return { ok: false, alreadyClaimed: true, grantedTickets: 0, message: "이미 이번 주에 수령한 미션입니다.", mission: def };
     }
 
-    // v163: QUIZ 미션은 반드시 서버 퀴즈 DB 검증 결과로만 수령 허용
+    // v165: QUIZ 미션은 반드시 서버 퀴즈 DB 검증 결과로만 수령 허용
     if (def.category === "QUIZ") {
       const req = QUIZ_WEEKLY_MISSION_REQ[missionId] || 3;
       const qp = quizProgress || null;
