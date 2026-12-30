@@ -3774,13 +3774,30 @@
 .mma-cmp163-head .meta,
 #tab-mma-gym .mma-cmp163-head .meta,
 #mma-bout-vs-portal-v165 .mma-cmp163-head .meta {
-  font-size: 0.65rem;
-  line-height: 1.4;
-  color: #94a3b8;
-  margin-top: 3px;
-  white-space: normal;
-  word-break: keep-all;
-  height: auto;
-  max-height: none;
-  overflow: visible;
+  font-size: 0.65rem !important;
+  line-height: 1.4 !important;
+  color: #94a3b8 !important;
+  margin-top: 3px !important;
+  white-space: normal !important;
+  word-break: keep-all !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* v180: 성장·업셋 배지 & 업셋 패배 페널티 한 줄 배지 */
+.mma-gbadges-v180 { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mma-gbadge-v180 {
+  display: inline-block; font-size: 0.62rem; font-weight: 700; line-height: 1.25;
+  padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.35);
+  background: rgba(15,23,42,0.75); color: #e2e8f0; white-space: nowrap;
+}
+.mma-gbadge-v180.counter { border-color: rgba(56,189,248,0.5); color: #7dd3fc; }
+.mma-gbadge-v180.synergy { border-color: rgba(167,139,250,0.55); color: #ddd6fe; }
+.mma-gbadge-v180.revenge { border-color: rgba(248,113,113,0.6); color: #fca5a5; }
+.mma-gbadge-v180.peak    { border-color: rgba(52,211,153,0.55); color: #6ee7b7; }
+.mma-gbadge-v180.rebound { border-color: rgba(251,191,36,0.6); color: #fde68a; }
+.mma-upset-badge-v180 {
+  margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 0.72rem; font-weight: 700;
+  color: #fecaca; background: rgba(127,29,29,0.35); border: 1px solid rgba(248,113,113,0.45);
 }

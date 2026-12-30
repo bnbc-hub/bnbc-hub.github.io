@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v173";
+  const BRIDGE_VERSION_V133 = "v187";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -416,6 +416,57 @@
     if (!weekKey || !boutId || !resultJson) return Promise.resolve(null);
     return callRpc("save_bnbc_mma_live_result", { p_week_key: String(weekKey), p_bout_id: String(boutId), p_result_json: resultJson })
       .catch(function () { return null; });
+  }
+
+  // ===== v174: 실시간 PvP BB 스파링 초대·수락 방 RPC (SQL 미실행 시 조용히 폴백) =====
+  let _cachedSparringRoomsV174 = [];
+  function createSparringInviteV174(payload) {
+    if (!payload) return Promise.resolve({ ok: false, fallback: true });
+    return callRpc("create_bnbc_mma_sparring_invite", {
+      p_host_id: String(payload.hostId || ""),
+      p_host_pin: String(payload.hostPin || ""),
+      p_guest_id: String(payload.guestId || ""),
+      p_weight_class: String(payload.weightClass || "LIGHT"),
+      p_match_seed: String(payload.matchSeed || ""),
+      p_payload_json: payload.payloadJson || {}
+    }).then(function (res) {
+      if (res && res.ok) return res;
+      return { ok: false, fallback: true, raw: res };
+    }).catch(function () { return { ok: false, fallback: true }; });
+  }
+  function listSparringRoomsV174(memberId) {
+    if (!memberId) return Promise.resolve([]);
+    return callRpc("list_bnbc_mma_sparring_rooms", { p_member_id: String(memberId) })
+      .then(function (res) {
+        if (res && res.ok && Array.isArray(res.rooms)) {
+          _cachedSparringRoomsV174 = res.rooms;
+          return res.rooms;
+        }
+        return [];
+      }).catch(function () { return []; });
+  }
+  function respondSparringInviteV174(roomId, guestId, guestPin, accept, startedAtMs) {
+    if (!roomId || !guestId) return Promise.resolve({ ok: false, fallback: true });
+    return callRpc("respond_bnbc_mma_sparring_invite", {
+      p_room_id: String(roomId),
+      p_guest_id: String(guestId),
+      p_guest_pin: String(guestPin || ""),
+      p_accept: Boolean(accept),
+      p_started_at: Number(startedAtMs) || Date.now()
+    }).then(function (res) {
+      return (res && res.ok) ? res : { ok: false, fallback: true, raw: res };
+    }).catch(function () { return { ok: false, fallback: true }; });
+  }
+  function finishSparringRoomV174(roomId, memberId, memberPin, resultJson) {
+    if (!roomId || !memberId || !resultJson) return Promise.resolve({ ok: false, fallback: true });
+    return callRpc("finish_bnbc_mma_sparring_room", {
+      p_room_id: String(roomId),
+      p_member_id: String(memberId),
+      p_member_pin: String(memberPin || ""),
+      p_result_json: resultJson
+    }).then(function (res) {
+      return (res && res.ok) ? res : { ok: false, fallback: true, raw: res };
+    }).catch(function () { return { ok: false, fallback: true }; });
   }
 
   function checkRosterSeedMismatchV172(localAcc, serverAcc) {
@@ -1213,6 +1264,11 @@
     upsertBbLiveCardV173: upsertBbLiveCardV173,
     saveBbLiveResultV173: saveBbLiveResultV173,
     getCachedBbLiveCardV173: function () { return _cachedLiveCardV173; },
+    createSparringInviteV174: createSparringInviteV174,
+    listSparringRoomsV174: listSparringRoomsV174,
+    respondSparringInviteV174: respondSparringInviteV174,
+    finishSparringRoomV174: finishSparringRoomV174,
+    getCachedSparringRoomsV174: function () { return _cachedSparringRoomsV174.slice(); },
     checkRosterSeedMismatchV172: checkRosterSeedMismatchV172,
     auditAccountAnomalies: auditAccountAnomaliesV138,
     scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
@@ -2129,6 +2185,11 @@
     upsertBbLiveCardV173: upsertBbLiveCardV173,
     saveBbLiveResultV173: saveBbLiveResultV173,
     getCachedBbLiveCardV173: function () { return _cachedLiveCardV173; },
+    createSparringInviteV174: createSparringInviteV174,
+    listSparringRoomsV174: listSparringRoomsV174,
+    respondSparringInviteV174: respondSparringInviteV174,
+    finishSparringRoomV174: finishSparringRoomV174,
+    getCachedSparringRoomsV174: function () { return _cachedSparringRoomsV174.slice(); },
     checkRosterSeedMismatchV172: checkRosterSeedMismatchV172,
     auditAccountAnomalies: auditAccountAnomaliesV138,
     scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,

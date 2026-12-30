@@ -508,8 +508,11 @@
     const statDeltas = {};
     if (room.stats && typeof room.stats === "object") {
       if (!fighter.stats || typeof fighter.stats !== "object") fighter.stats = {};
+      const _curWkNum180 = Number((opts && opts.currentWeekNumber) || 0) || 1;
+      const _reboundActive180 = Number(fighter.reboundBoostUntilWeek || 0) >= _curWkNum180 && Number(fighter.reboundBoostUntilWeek || 0) > 0;
+      const _reboundMult180 = _reboundActive180 ? 1.25 : 1.0;
       Object.keys(room.stats).forEach(sk => {
-        const inc = Number(room.stats[sk] || 0);
+        const inc = round2(Number(room.stats[sk] || 0) * _reboundMult180);
         if (inc > 0) {
           const prev = round2(Number(fighter.stats[sk] || 50));
           const roomStatCap = Math.max(100, Math.min(120, Number(fighter.pa) || 100));
@@ -722,18 +725,22 @@
     const shortType = isNumbered ? "넘버링 (BB 타이틀전)" : "파이트 나이트";
     const weekStartMs = anchorMs + weekIndex * weekMs;
     const weekEndMs = weekStartMs + weekMs;
-    // 이번 주 수요일 18:00 KST 마감 / 20:00 KST 라이브 시작 / 20:15 KST 종료
+    // 이번 주 수요일 18:00 KST 마감 / 20:00 KST 시작 / 20:15 KST 종료 / 20:20 KST 집계 완료
     const wedRegDeadlineMs = weekStartMs + 2 * 24 * 60 * 60 * 1000 + 18 * 60 * 60 * 1000;
     const wedStartMs = weekStartMs + 2 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000;
     const wedEndMs = wedStartMs + 15 * 60 * 1000;
+    const wedTallyMs = wedEndMs + 5 * 60 * 1000;
+    const tallyTimeKst = "20:20";
     const kstDate = new Date(nowMs + KST_OFFSET);
     const kstDay = kstDate.getUTCDay(); // 0=일, 3=수
     const isWednesdayKst = kstDay === 3;
     const isLiveNow = nowMs >= wedStartMs && nowMs < wedEndMs;
+    const isTallying = nowMs >= wedEndMs && nowMs < wedTallyMs;
+    const isTallyDone = nowMs >= wedTallyMs;
     const regOpen = nowMs < wedRegDeadlineMs;
     const isLocked = nowMs >= wedRegDeadlineMs && nowMs < wedStartMs;
     const isPostMatch = nowMs >= wedEndMs;
-    const phase = regOpen ? "REG_OPEN" : (isLocked ? "LOCKED_PREVIEW" : (isLiveNow ? "LIVE_NOW" : "POST_MATCH"));
+    const phase = regOpen ? "REG_OPEN" : (isLocked ? "LOCKED_PREVIEW" : (isLiveNow ? "LIVE_NOW" : (isTallying ? "TALLYING" : "POST_MATCH")));
     const regCountdownMs = Math.max(0, wedRegDeadlineMs - nowMs);
     const liveCountdownMs = Math.max(0, wedStartMs - nowMs);
     // 다음 수요일 20:00 KST
@@ -745,15 +752,19 @@
       : phase === "LOCKED_PREVIEW"
       ? "대진표 자동 확정 완료 · 20:00 BB LIVE 시작"
       : phase === "LIVE_NOW"
-      ? "BB LIVE 실시간 동시 진행 중 · 전 경기 선택 관전"
-      : "BB LIVE 경기 종료 · 결과/다시보기 및 다음 주 준비";
+      ? "BB LIVE 실시간 동시 진행 중 · 수 20:00~20:15 (20:20 집계 완료)"
+      : phase === "TALLYING"
+      ? "BB LIVE 경기 종료 · 공식 전적/랭킹 집계 중 (20:20 KST 완료)"
+      : "BB LIVE 20:20 집계 완료 · 결과/다시보기 및 다음 주 준비";
     const bannerSubText = phase === "REG_OPEN"
-      ? "경량급·중량급 각 1명 지정 가능 (체급별 1/1) · 홀수 시 AI 루키 자동 매칭"
+      ? "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료 · 체급별 1명 지정"
       : phase === "LOCKED_PREVIEW"
-      ? "20:00 KST부터 경량급·중량급 전 경기가 동시에 라이브로 시작됩니다."
+      ? "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료 예정입니다."
       : phase === "LIVE_NOW"
-      ? "매치 선택 탭에서 진행 중인 경기를 자유롭게 전환해 관전하세요."
-      : "이번 주 경기가 종료되었습니다. 경기 히스토리에서 다시보기를 확인하세요.";
+      ? "매치 선택 탭에서 진행 중인 경기를 관전하세요. 결과는 20:15 종료 후 20:20 집계 완료됩니다."
+      : phase === "TALLYING"
+      ? "전체 공식 경기 결과를 집계하고 있습니다. 20:20 KST에 랭킹·벨트·H2H가 일괄 반영됩니다."
+      : "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료되었습니다.";
     const bannerCta = phase === "REG_OPEN"
       ? "사전 참가 신청 →"
       : phase === "LOCKED_PREVIEW"
@@ -775,11 +786,15 @@
       wedRegDeadlineMs,
       wedStartMs,
       wedEndMs,
+      wedTallyMs,
+      tallyTimeKst,
       isWednesdayKst,
       phase,
       regOpen,
       isLocked,
       isLiveNow,
+      isTallying,
+      isTallyDone,
       isPostMatch,
       regCountdownMs,
       liveCountdownMs,
@@ -2099,7 +2114,9 @@
         } else {
           if (!f.statProgress || typeof f.statProgress !== "object") f.statProgress = {};
         }
-        const trainMult = (1 + gym.trainBonus + acc.legacyLevel * 0.05 + (f.traits.includes("T_M01") ? 0.20 : 0) + (hasSparringMentor ? 0.15 : 0)) * sidePenalty;
+        const _sunWkNum180 = Number((league && league.currentWeek) || 1) || 1;
+        const _sunRebound180 = (Number(f.reboundBoostUntilWeek || 0) >= _sunWkNum180 && Number(f.reboundBoostUntilWeek || 0) > 0) ? 1.25 : 1.0;
+        const trainMult = (1 + gym.trainBonus + acc.legacyLevel * 0.05 + (f.traits.includes("T_M01") ? 0.20 : 0) + (hasSparringMentor ? 0.15 : 0)) * sidePenalty * _sunRebound180;
         const baseProg = isHigh ? (0.55 + rng() * 0.30) : (0.35 + rng() * 0.30);
         const traitBonusProg = f.traits.includes("T_F05") ? 0.10 : 0;
         const expGain = Math.max(3, Math.min(5, Math.round((isHigh ? 4.4 : 3.2) * Math.max(0.85, trainMult))));
@@ -2423,26 +2440,130 @@
     return new Date(nowMs + KST_OFFSET).getUTCDay(); // 0=일..6=토
   }
 
+  // v178: 메인카드 이상 업셋 패배 페널티 (BB LIVE & BB 스파링 전용, 결정론적 중복 없는 4개 스탯 -1)
+  const _UPSET_TIER_RANK_V178 = {
+    STREET: 0, ROOKIE: 0, LOCAL: 1, UNDERCARD: 2, MAINCARD: 3, TITLE: 4, BLACK_POT: 5, BLACK: 6, LEGEND: 7
+  };
+  const _UPSET_STAT_KEYS_V178 = ["STR", "POW", "SPD", "WR", "BJJ", "CRD", "CHN", "MNT"];
+  const _UPSET_STAT_LABELS_V178 = {
+    STR: "타격", POW: "파워", SPD: "스피드", WR: "레슬링", BJJ: "주짓수", CRD: "체력", CHN: "맷집", MNT: "멘탈"
+  };
+  function _getTierRankV178(f) {
+    if (!f) return 0;
+    const raw = String(f.effectiveGrade || f.grade || f.tier || "STREET").toUpperCase();
+    return Object.prototype.hasOwnProperty.call(_UPSET_TIER_RANK_V178, raw) ? _UPSET_TIER_RANK_V178[raw] : 0;
+  }
+  function _hashStrV178(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+  function applyUpsetDefeatPenaltyV178(loserFighter, winnerFighter, boutKey, isRankedMode) {
+    if (!isRankedMode || !loserFighter || !winnerFighter) return { applied: false, reason: "NOT_APPLICABLE", drops: [], summary: "" };
+    const loserRank = _getTierRankV178(loserFighter);
+    const winnerRank = _getTierRankV178(winnerFighter);
+    // MAINCARD(3) 이상이면서 상대가 엄격히 낮은 티어일 때만 발동
+    if (loserRank < 3 || winnerRank >= loserRank) {
+      return { applied: false, reason: "TIER_CONDITION_NOT_MET", loserRank, winnerRank, drops: [], summary: "" };
+    }
+    if (!loserFighter.stats || typeof loserFighter.stats !== "object") loserFighter.stats = {};
+    if (!Array.isArray(loserFighter.appliedUpsetPenaltyIdsV178)) loserFighter.appliedUpsetPenaltyIdsV178 = [];
+    const key = String(boutKey || "");
+    if (key && loserFighter.appliedUpsetPenaltyIdsV178.includes(key)) {
+      return { applied: false, reason: "ALREADY_APPLIED", boutKey: key, drops: [], summary: "" };
+    }
+    // 결정론적 Fisher-Yates 셔플로 중복 없는 4개 스탯 선택
+    const pool = _UPSET_STAT_KEYS_V178.slice();
+    let seed = _hashStrV178(`${key}::UPSET_PENALTY::${loserFighter.id || loserFighter.name || "L"}`);
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    const chosen = pool.slice(0, 4);
+    const drops = [];
+    for (const k of chosen) {
+      const cur = Number(loserFighter.stats[k]);
+      const base = Number.isFinite(cur) ? cur : 50;
+      const next = Math.max(1, Math.round((base - 1) * 100) / 100);
+      loserFighter.stats[k] = next;
+      drops.push({ key: k, label: _UPSET_STAT_LABELS_V178[k] || k, delta: -1, before: base, after: next });
+    }
+    if (key) {
+      loserFighter.appliedUpsetPenaltyIdsV178.push(key);
+      if (loserFighter.appliedUpsetPenaltyIdsV178.length > 200) loserFighter.appliedUpsetPenaltyIdsV178.shift();
+    }
+    // v179: 업셋 패배 직후 1주간 반등 투지(+25% 훈련 효율) 자동 부여
+    const _curWkNum = Number((arguments[4] && arguments[4].currentWeekNumber) || 1) || 1;
+    loserFighter.reboundBoostUntilWeek = _curWkNum + 1;
+    const summary = `업셋 패배 페널티: ${drops.map(d => `${d.label} -1`).join(" · ")} · 반등 투지 (+25%) 부여`;
+    return { applied: true, boutKey: key, loserRank, winnerRank, drops, reboundBoostUntilWeek: loserFighter.reboundBoostUntilWeek, summary };
+  }
+
+  // v177: BB 스파링 금·토·일 일일 3회 신청 한도 & 주 1회 강제 도전(100만 원)
+  const FORCED_SPARRING_COST_V177 = 100;
+
+  function checkAndConsumeDailySparLimitV177(account, nowMs = Date.now()) {
+    if (!account) return { ok: false, reason: "NO_ACCOUNT", used: 0, remaining: 0, dailyLimit: 3 };
+    const status = getBbSparringStatus(nowMs, 0);
+    if (!status.isOpenDay) {
+      return { ok: false, reason: status.reason, used: 0, remaining: 0, dailyLimit: BB_SPARRING_CONFIG.DAILY_LIMIT, dateKey: status.dateKey };
+    }
+    if (!account.sparDailyCount || typeof account.sparDailyCount !== "object") account.sparDailyCount = {};
+    const dateKey = status.dateKey;
+    const used = Math.max(0, Number(account.sparDailyCount[dateKey]) || 0);
+    const limit = BB_SPARRING_CONFIG.DAILY_LIMIT || 3;
+    if (used >= limit) {
+      return { ok: false, reason: `오늘(${dateKey}) BB 스파링 일일 신청 한도(${limit}/${limit}회)를 모두 사용했습니다.`, used, remaining: 0, dailyLimit: limit, dateKey };
+    }
+    account.sparDailyCount[dateKey] = used + 1;
+    return { ok: true, used: used + 1, remaining: Math.max(0, limit - (used + 1)), dailyLimit: limit, dateKey };
+  }
+
+  function canUseForcedSparringV177(account, weekKey, nowMs = Date.now()) {
+    if (!account) return { ok: false, reason: "계정 정보가 없습니다." };
+    const status = getBbSparringStatus(nowMs, 0);
+    if (!status.isOpenDay) return { ok: false, reason: "BB 스파링은 금·토·일요일(KST)에만 진행됩니다." };
+    if (weekKey && String(account.forcedSparUsedWeekKey || "") === String(weekKey)) {
+      return { ok: false, reason: "이번 주 강제 도전(주 1회)을 이미 사용했습니다." };
+    }
+    const cash = Number(account.cash) || 0;
+    if (cash < FORCED_SPARRING_COST_V177) {
+      return { ok: false, reason: `강제 도전 비용(${FORCED_SPARRING_COST_V177}만 원)이 부족합니다. (현재 ${cash}만 원)` };
+    }
+    return { ok: true, cost: FORCED_SPARRING_COST_V177, cashAfter: cash - FORCED_SPARRING_COST_V177, weekKey: String(weekKey || "") };
+  }
+
+  function consumeForcedSparringV177(account, weekKey, nowMs = Date.now()) {
+    const chk = canUseForcedSparringV177(account, weekKey, nowMs);
+    if (!chk.ok) return chk;
+    account.cash = Math.max(0, (Number(account.cash) || 0) - FORCED_SPARRING_COST_V177);
+    account.forcedSparUsedWeekKey = String(weekKey || "");
+    return { ok: true, cost: FORCED_SPARRING_COST_V177, cashAfter: account.cash, weekKey: account.forcedSparUsedWeekKey };
+  }
+
   function getBbSparringStatus(nowMs = Date.now(), usedToday = 0) {
     const day = getKstDayOfWeek(nowMs);
     const dateKey = getKstDateKey(nowMs);
     const isWednesday = day === 3;
     const isWedBlocked = isWednesdayEveningBlockedKstV156(nowMs);
-    // v165: 수요일 00:00~18:00 KST 스파링 허용, 18:01~23:59 KST에만 잠금
-    const isOpenDay = BB_SPARRING_CONFIG.OPEN_DAYS_KST.includes(day) || (isWednesday && !isWedBlocked);
+    // v174: BB 스파링은 금·토·일요일(KST)에만 개방 (월~목 잠금)
+    const allowedDays = [5, 6, 0];
+    const isOpenDay = allowedDays.includes(day);
     const used = Math.max(0, Number(usedToday) || 0);
     const remaining = Math.max(0, BB_SPARRING_CONFIG.DAILY_LIMIT - used);
     const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
-    const canChallenge = isOpenDay && !isWedBlocked && remaining > 0;
+    const canChallenge = isOpenDay && remaining > 0;
     let reason = "";
-    if (isWedBlocked) {
-      reason = "수요일 18:01~23:59 KST는 공식 BB LIVE 준비·진행 시간이라 BB 스파링이 잠시 잠깁니다.";
-    } else if (isWednesday) {
-      reason = remaining <= 0
-        ? `오늘(${dateKey}) ${BB_SPARRING_CONFIG.LABEL} 도전 횟수(${BB_SPARRING_CONFIG.DAILY_LIMIT}/${BB_SPARRING_CONFIG.DAILY_LIMIT})를 모두 사용했습니다.`
-        : "수요일 18:00 KST까지 BB 스파링 가능 (18:01~23:59 공식 BB LIVE 준비·진행으로 잠금)";
-    } else if (!isOpenDay) {
-      reason = `${BB_SPARRING_CONFIG.LABEL}은 매주 금·토·일 및 수요일 18:00 이전(KST)에 열립니다. (오늘은 ${dayNames[day]}요일)`;
+    if (!isOpenDay) {
+      reason = "BB 스파링은 금·토·일요일(KST)에만 진행됩니다.";
     } else if (remaining <= 0) {
       reason = `오늘(${dateKey}) ${BB_SPARRING_CONFIG.LABEL} 도전 횟수(${BB_SPARRING_CONFIG.DAILY_LIMIT}/${BB_SPARRING_CONFIG.DAILY_LIMIT})를 모두 사용했습니다.`;
     }
@@ -2768,6 +2889,8 @@
   }
 
   return {
+    applyUpsetDefeatPenaltyV178, applyUnifiedMatchGrowth,
+    FORCED_SPARRING_COST_V177, checkAndConsumeDailySparLimitV177, canUseForcedSparringV177, consumeForcedSparringV177,
     PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, SPONSORS_V143, TIER_FALLBACK_SPONSOR_V147, getSponsorDefV143, getFallbackSponsorByTierV147, getAvailableSponsorsForTierV147, accountHasChampionBeltV143, enforceGlobalSponsorEligibilityV143, enforceGymTierSponsorCompatibilityV147, applySponsorPenaltyV143, getFighterOwnedMovesV142, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
     ensureFighterModeRecords: ensureFighterModeRecordsPvp,
     resolveMatchModeKey, ensureAccountPvpFields,

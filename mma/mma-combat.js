@@ -718,14 +718,23 @@
       if (target.blackPerk === "APEX_FIGHT_IQ" && round >= 2) koProb *= 0.75;
       if (actor.traits.has("T_C10") && actor.damage.HEAD > target.damage.HEAD + 15) koProb *= 1.18;
 
+      // v174: 티어 무관 역전 타격 KO 보너스
+      const _cbKo174 = (part === "HEAD" && move.koMultiplier > 0)
+        ? computeComebackKoBonusV174(actor, target, { coachActive: Boolean(actor.coachCommandActive) })
+        : { bonus: 0, triggered: false };
+      if (_cbKo174.triggered) koProb += _cbKo174.bonus;
+
       if (visionSavedNote) koProb *= 0.65;
-      if (koProb > 0 && rng() < clamp(koProb, 0, 0.72)) {
-        const koType = part === "BODY" ? "바디 샷 TKO" : (part === "CALF" || part === "THIGH") ? "레그 데미지 TKO" : "KO/TKO";
-        logs.push(`[${round}R ${turnTime}] ${sigTag}${switchTag}${actor.name}의 ${move.name} 정타! ${target.name}가 쓰러지며 심판이 경기를 중단합니다! (${koType})`);
-        return { finished: true, winner: actor.side, method: "KO/TKO", finishTime: turnTime, finishMove: move.name };
+      const _koCap174 = _cbKo174.triggered ? 0.76 : 0.72;
+      if (koProb > 0 && rng() < clamp(koProb, 0, _koCap174)) {
+        const koType = part === "BODY" ? "바디 샷 TKO" : (part === "CALF" || part === "THIGH") ? "레그 데미지 TKO" : (_cbKo174.triggered ? "대역전 KO/TKO" : "KO/TKO");
+        const cbPrefix = _cbKo174.triggered ? "[역전 드라마!] " : "";
+        logs.push(`[${round}R ${turnTime}] ${cbPrefix}${sigTag}${switchTag}${actor.name}의 ${move.name} 정타! ${target.name}가 쓰러지며 심판이 경기를 중단합니다! (${koType})`);
+        return { finished: true, winner: actor.side, method: "KO/TKO", finishTime: turnTime, finishMove: move.name, isComebackKo: _cbKo174.triggered };
       }
 
-      if (part === "HEAD" && dmg >= 19 && rng() < 0.24) {
+      const _kdChance174 = _cbKo174.triggered ? 0.34 : 0.24;
+      if (part === "HEAD" && dmg >= 19 && rng() < _kdChance174) {
         const tMntKd = (target.stats && target.stats.MNT) || 55;
         let kdNote = "";
         if (tMntKd >= 80 && rng() < 0.45) {
@@ -819,9 +828,15 @@
       if (actor.blackPerk === "APEX_FIGHT_IQ" && round >= 2) subChance *= 1.22;
       if (move.id === "M150_SUB_CALF_SLICER" && target.damage.CALF >= 18) subChance += 0.15;
 
-      if (rng() < clamp(subChance, 0.04, 0.68)) {
-        logs.push(`[${round}R ${turnTime}] ${sigTag}서브미션 완성! ${actor.name}가 ${move.name}을 깊게 잠그며 ${target.name}의 탭을 받아냅니다!`);
-        return { finished: true, winner: actor.side, method: "SUB", finishTime: turnTime, finishMove: move.name, finishSubType: move.subType };
+      // v174: 티어 무관 이변 서브미션 보너스
+      const _upSub174 = computeUpsetSubBonusV174(actor, target, { coachActive: Boolean(actor.coachCommandActive) });
+      if (_upSub174.bonus > 0) subChance += _upSub174.bonus;
+      const _subCap174 = _upSub174.triggered ? 0.74 : 0.68;
+
+      if (rng() < clamp(subChance, 0.04, _subCap174)) {
+        const upTag = _upSub174.triggered ? "[이변 서브미션!] " : "";
+        logs.push(`[${round}R ${turnTime}] ${upTag}${sigTag}서브미션 완성! ${actor.name}가 ${move.name}을 깊게 잠그며 ${target.name}의 탭을 받아냅니다!`);
+        return { finished: true, winner: actor.side, method: "SUB", finishTime: turnTime, finishMove: move.name, finishSubType: move.subType, isUpsetSub: _upSub174.triggered };
       }
 
       target.stamina = clamp(target.stamina - 6, 0, 100);
@@ -1135,6 +1150,44 @@
     const isBigMatch = isRivalMatch || isTitleMatch;
     const A = createRuntimeFighter(rawA, "A", movesMap, movesDb, isBigMatch);
     const B = createRuntimeFighter(rawB, "B", movesMap, movesDb, isBigMatch);
+
+    // v179: 성장·업셋 4종 실효 보정 (상성 카운터/시너지 콤보/리벤지 각성/피크 폼, 엄격 캡핑)
+    const _gr179 = root.MMAGrowthV179 || null;
+    if (_gr179 && typeof _gr179.computeGrowthCombatModsV179 === "function") {
+      const _gA = _gr179.computeGrowthCombatModsV179(A, B, { currentWeekNumber: options.currentWeekNumber || 1 });
+      const _gB = _gr179.computeGrowthCombatModsV179(B, A, { currentWeekNumber: options.currentWeekNumber || 1 });
+      if (_gA.atkBonus > 0 && A.stats) { A.stats.STR = Math.min(99, (A.stats.STR || 50) * (1 + _gA.atkBonus)); A.stats.POW = Math.min(99, (A.stats.POW || 50) * (1 + _gA.atkBonus * 0.6)); }
+      if (_gA.defBonus > 0 && A.stats) { A.stats.CHN = Math.min(99, (A.stats.CHN || 50) * (1 + _gA.defBonus)); A.stats.SPD = Math.min(99, (A.stats.SPD || 50) * (1 + _gA.defBonus * 0.5)); }
+      if (_gA.mntBonus > 0 && A.stats) A.stats.MNT = Math.min(99, (A.stats.MNT || 50) + _gA.mntBonus);
+      if (_gB.atkBonus > 0 && B.stats) { B.stats.STR = Math.min(99, (B.stats.STR || 50) * (1 + _gB.atkBonus)); B.stats.POW = Math.min(99, (B.stats.POW || 50) * (1 + _gB.atkBonus * 0.6)); }
+      if (_gB.defBonus > 0 && B.stats) { B.stats.CHN = Math.min(99, (B.stats.CHN || 50) * (1 + _gB.defBonus)); B.stats.SPD = Math.min(99, (B.stats.SPD || 50) * (1 + _gB.defBonus * 0.5)); }
+      if (_gB.mntBonus > 0 && B.stats) B.stats.MNT = Math.min(99, (B.stats.MNT || 50) + _gB.mntBonus);
+    }
+
+    // v175: 실시간 코치 작전 개입 보정 (활성 시 전투 능력치·이변 서브미션·대역전 KO 보너스 연동)
+    const _cc175 = (options && options.coachCommand && options.coachCommand.active !== false) ? options.coachCommand : null;
+    if (_cc175 && (_cc175.side === "A" || _cc175.side === "B")) {
+      const _cf = _cc175.side === "A" ? A : B;
+      const _of = _cc175.side === "A" ? B : A;
+      const _atk = Math.max(0.95, Math.min(1.28, Number(_cc175.atkMult) || 1.06));
+      const _def = Math.max(0.95, Math.min(1.25, Number(_cc175.defMult) || 1.04));
+      const _eva = Math.max(0, Math.min(0.18, Number(_cc175.evaBonus) || 0.03));
+      const _tdd = Math.max(0, Math.min(0.18, Number(_cc175.tdDefBonus) || 0.03));
+      _cf.coachCommandActive = true;
+      _cf.coachModV175 = _cc175;
+      if (_cf.stats) {
+        _cf.stats.STR = Math.min(99, (_cf.stats.STR || 50) * _atk);
+        _cf.stats.POW = Math.min(99, (_cf.stats.POW || 50) * _atk);
+        _cf.stats.SPD = Math.min(99, (_cf.stats.SPD || 50) + _eva * 100);
+        _cf.stats.WR  = Math.min(99, (_cf.stats.WR  || 50) + _tdd * 60);
+        _cf.stats.BJJ = Math.min(99, (_cf.stats.BJJ || 50) + (_atk - 1) * 45);
+        _cf.stats.CHN = Math.min(99, (_cf.stats.CHN || 50) * _def);
+        _cf.stats.MNT = Math.min(99, (_cf.stats.MNT || 50) * (1 + (_def - 1) * 0.7));
+      }
+      if (_of.extStats) {
+        _of.extStats.TDD = Math.max(10, (_of.extStats.TDD || _of.stats.WR || 50) - (_atk - 1) * 35);
+      }
+    }
 
     // Link v112 physique if present (non-destructive)
     const physA = (rawA && rawA.physique && typeof rawA.physique === "object") ? rawA.physique : null;
@@ -2293,5 +2346,128 @@
     };
   }
 
-  return { POCKETS, POCKET_LABEL, POSITION_LABEL, WEIGHT_RULES, TACTIC_FOCUS, TACTIC_PACE, UFC_FOULS_V117, simulateMatchV2 };
+  const _TIER_RANK_V174 = {
+    STREET: 0, ROOKIE: 0, LOCAL: 1, UNDERCARD: 2, MAINCARD: 3, TITLE: 4, BLACK_POT: 5, BLACK: 6, LEGEND: 7
+  };
+
+  function _getStatValV174(f, k, fallback) {
+    if (!f) return fallback;
+    if (f.stats && f.stats[k] != null) return Number(f.stats[k]) || fallback;
+    if (f[k] != null) return Number(f[k]) || fallback;
+    return fallback;
+  }
+
+  function computeUpsetSubBonusV174(actor, target, opts) {
+    opts = opts || {};
+    const actorWR = _getStatValV174(actor, "WR", 50);
+    const targetWR = _getStatValV174(target, "WR", 50);
+    const actorBJJ = _getStatValV174(actor, "BJJ", 50);
+    const targetBJJ = _getStatValV174(target, "BJJ", 50);
+    const grappleDiff = Math.max(actorWR - targetWR, actorBJJ - targetBJJ);
+    let bonus = 0;
+    if (grappleDiff >= 18) bonus += 0.12;
+    else if (grappleDiff >= 12) bonus += 0.08;
+    else if (grappleDiff >= 8) bonus += 0.04;
+    const coachActive = Boolean(opts.coachActive || (actor && actor.coachCommandActive));
+    if (bonus > 0 && coachActive) bonus += 0.06;
+    return { grappleDiff, bonus, coachActive, triggered: bonus > 0 };
+  }
+
+  function computeComebackKoBonusV174(actor, target, opts) {
+    opts = opts || {};
+    const aHeadDmg = Number((actor && actor.damage && actor.damage.HEAD) || 0);
+    const tHeadDmg = Number((target && target.damage && target.damage.HEAD) || 0);
+    const aStam = Number((actor && actor.stamina != null) ? actor.stamina : 100);
+    const tStam = Number((target && target.stamina != null) ? target.stamina : 100);
+    const aRank = _TIER_RANK_V174[(actor && (actor.effectiveGrade || actor.grade || actor.tier)) || ""] ?? 2;
+    const tRank = _TIER_RANK_V174[(target && (target.effectiveGrade || target.grade || target.tier)) || ""] ?? 2;
+    const isTrailing = (aHeadDmg > tHeadDmg + 8) || (aStam + 10 < tStam) || (aRank < tRank);
+    const targetCHN = _getStatValV174(target, "CHN", 55);
+    const lowTargetDefense = (tStam < 65) || (targetCHN <= 52);
+    const actorVIS = _getStatValV174(actor, "VIS", _getStatValV174(actor, "MNT", 50));
+    const actorUNX = _getStatValV174(actor, "UNX", _getStatValV174(actor, "SPD", 50));
+    const actorPOW = _getStatValV174(actor, "POW", 50);
+    const highActorIQ = (actorVIS >= 60) || (actorUNX >= 60) || (actorPOW >= 62);
+    if (!(isTrailing && lowTargetDefense && highActorIQ)) {
+      return { bonus: 0, triggered: false, isTrailing, lowTargetDefense, highActorIQ };
+    }
+    let bonus = 0.045;
+    if (actorPOW - targetCHN >= 8) bonus += 0.03;
+    const coachActive = Boolean(opts.coachActive || (actor && actor.coachCommandActive));
+    if (coachActive) bonus += 0.05;
+    return { bonus, triggered: true, isTrailing, lowTargetDefense, highActorIQ, coachActive };
+  }
+
+  function resimulateFromCoachCommandV175(match, elapsedSec, coachSide, coachMod, opts) {
+    opts = opts || {};
+    if (!match || !match.sideA || !match.sideB) {
+      return { applied: false, reason: "INVALID_MATCH" };
+    }
+    const side = (coachSide === "B") ? "B" : "A";
+    const tSec = Math.max(0, Number(elapsedSec) || 0);
+    const roundSec = Math.max(60, Number(match.roundSec) || 300);
+    const totalRounds = Number(match.totalRounds) || 3;
+    const startRound = Math.min(totalRounds, Math.max(1, Math.floor(tSec / roundSec) + 1));
+    const baseSeed = match.seed || 175001;
+    const cmdId = (coachMod && coachMod.commandId) || "CMD_COACH";
+    const newSeed = `${baseSeed}|COACH|${side}|${cmdId}|${Math.floor(tSec)}`;
+    const prevWinner = (match.result && match.result.winner) || null;
+    const prevMethod = (match.result && match.result.method) || null;
+
+    const fA = JSON.parse(JSON.stringify(match.sideA.fighter || {}));
+    const fB = JSON.parse(JSON.stringify(match.sideB.fighter || {}));
+    const stateAtT = opts.stateAtT || null;
+    if (stateAtT && typeof stateAtT === "object") {
+      if (stateAtT.hpA != null && fA.stats) fA.startHpPct = Math.max(15, Number(stateAtT.hpA) || 100);
+      if (stateAtT.hpB != null && fB.stats) fB.startHpPct = Math.max(15, Number(stateAtT.hpB) || 100);
+      if (stateAtT.stA != null) fA.startStaminaPct = Math.max(15, Number(stateAtT.stA) || 100);
+      if (stateAtT.stB != null) fB.startStaminaPct = Math.max(15, Number(stateAtT.stB) || 100);
+    }
+
+    const activeMod = Object.assign({
+      active: true,
+      side,
+      startSec: tSec,
+      endSec: tSec + 20,
+      commandId: cmdId,
+      atkMult: 1.06,
+      defMult: 1.04,
+      evaBonus: 0.03,
+      tdDefBonus: 0.03
+    }, coachMod || {});
+
+    const movesDb = Array.isArray(opts.movesDb) ? opts.movesDb : (root.MMA_MOVES_150 || []);
+    const newRes = simulateMatchV2(fA, fB, {
+      weightClass: match.weightClass || fA.weightClass || "LIGHT",
+      totalRounds,
+      roundSec,
+      isRivalMatch: Boolean(match.isTitle || match.isRival),
+      seed: newSeed,
+      movesDb,
+      coachCommand: activeMod
+    });
+
+    if (newRes && Array.isArray(newRes.logs)) {
+      newRes.logs.unshift(`[코치 작전 개입 ${Math.floor(tSec)}초] ${side === "A" ? fA.name : fB.name} 코너 작전 반영 → 잔여 전개 실시간 재연산`);
+    }
+
+    return {
+      applied: true,
+      coachSide: side,
+      elapsedSec: tSec,
+      startRound,
+      commandId: cmdId,
+      seedUsed: newSeed,
+      prevWinner,
+      prevMethod,
+      winnerChanged: Boolean(prevWinner && newRes && newRes.winner !== prevWinner),
+      methodChanged: Boolean(prevMethod && newRes && newRes.method !== prevMethod),
+      result: newRes
+    };
+  }
+
+  return {
+    POCKETS, POCKET_LABEL, POSITION_LABEL, WEIGHT_RULES, TACTIC_FOCUS, TACTIC_PACE, UFC_FOULS_V117,
+    simulateMatchV2, computeUpsetSubBonusV174, computeComebackKoBonusV174, resimulateFromCoachCommandV175
+  };
 });

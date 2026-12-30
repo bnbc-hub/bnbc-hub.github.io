@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -197,13 +198,24 @@ def build_news_payload(limit_total: int = 10) -> Dict[str, object]:
     all_items: List[Dict[str, str]] = []
     for source, url, cat in RSS_FEEDS:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+            req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.81"})
             with urllib.request.urlopen(req, timeout=6.0) as resp:
-                all_items.extend(parse_rss_items(resp.read(), source, cat, limit=6))
-        except Exception:
+                status = getattr(resp, "status", resp.getcode())
+                body = resp.read()
+                parsed = parse_rss_items(body, source, cat, limit=6)
+                print(
+                    f"[fetch_news] {source}: HTTP {status}, parsed {len(parsed)} items",
+                    file=sys.stderr,
+                )
+                all_items.extend(parsed)
+        except Exception as exc:
+            print(
+                f"[fetch_news] {source}: FAILED ({type(exc).__name__}: {exc})",
+                file=sys.stderr,
+            )
             continue
     return {
-        "version": "v120",
+        "version": "v181",
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "items": all_items[:limit_total],
     }
@@ -211,4 +223,7 @@ def build_news_payload(limit_total: int = 10) -> Dict[str, object]:
 
 if __name__ == "__main__":
     payload = build_news_payload(10)
+    if not payload["items"]:
+        print("[fetch_news] ERROR: 0 news items collected across all RSS feeds.", file=sys.stderr)
+        sys.exit(1)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
