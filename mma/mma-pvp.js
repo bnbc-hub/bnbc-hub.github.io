@@ -995,6 +995,18 @@
   }
 
 
+  // ===== v157: 타이틀전 우선권 & 랭킹전 비중 공식 (KO > SUB > TKO > DEC · AI 루키전 ×0.35) =====
+  const METHOD_WEIGHTS_V157 = { KO: 4.0, SUB: 3.0, TKO: 2.0, DEC: 1.0 };
+  const AI_ROOKIE_MATCH_WEIGHT_V157 = 0.35;
+
+  function classifyFinishMethodV157(methodStr) {
+    const m = String(methodStr || "").toUpperCase();
+    if (/SUB|TAP|CHOKE|LOCK|서브/.test(m)) return "SUB";
+    if (/TKO/.test(m)) return "TKO";
+    if (/\bKO\b|KNOCKOUT|KO\/TKO/.test(m)) return "KO";
+    return "DEC";
+  }
+
   function computeTitlePriorityMetrics(fighter) {
     const f = ensureFighterPvpFields(Object.assign({}, fighter || {}));
     const wins = Number(f.wins) || 0;
@@ -1004,16 +1016,38 @@
     const finishes = Number(f.finishes) || 0;
     const finishRate = wins > 0 ? round2((finishes / wins) * 100) : 0;
     const hist = Array.isArray(f.finishHistory) ? f.finishHistory : [];
-    const recentFinishes = hist.slice(0, 3).filter(x => x && (x.method === "KO/TKO" || x.method === "SUB")).length;
+    const recentFinishes = hist.slice(0, 3).filter(x => x && classifyFinishMethodV157(x.method) !== "DEC").length;
+    const methodCounts = { KO: 0, SUB: 0, TKO: 0, DEC: 0 };
+    let weightedWinScore = 0;
+    let aiRookieWins = 0;
+    if (hist.length > 0) {
+      for (const h of hist) {
+        if (!h || h.isWin === false) continue;
+        const mKey = classifyFinishMethodV157(h.method);
+        methodCounts[mKey] = (methodCounts[mKey] || 0) + 1;
+        const isAi = Boolean(h.isAiRookie || h.isAiSparring || h.vsAi);
+        if (isAi) aiRookieWins += 1;
+        weightedWinScore += (METHOD_WEIGHTS_V157[mKey] || 1.0) * (isAi ? AI_ROOKIE_MATCH_WEIGHT_V157 : 1.0);
+      }
+      weightedWinScore = round2(weightedWinScore);
+    } else if (wins > 0) {
+      // finishHistory 미기록 계정은 피니시/판정 비율 기반 근사 가중치
+      const estFin = Math.min(wins, finishes);
+      const estDec = Math.max(0, wins - estFin);
+      weightedWinScore = round2(estFin * 3.0 + estDec * 1.0);
+    }
     const elo = Number(f.elo) || PVP_CONFIG.INITIAL_ELO;
-    // 정렬 점수 (가독성용 종합 점수: 연승 최우선 → 피니쉬 수 → 피니쉬율 → 최근 피니쉬 → ELO)
-    const score = winStreak * 10000 + finishes * 500 + Math.round(finishRate * 3) + recentFinishes * 100 + Math.round(elo * 0.1);
+    // 정렬 점수: 연승 → KO(4) > SUB(3) > TKO(2) > DEC(1) (AI 루키전 ×0.35) → 피니쉬 수 → 피니쉬율 → ELO
+    const score = winStreak * 10000 + Math.round(weightedWinScore * 1000) + finishes * 200 + Math.round(finishRate * 3) + recentFinishes * 50 + Math.round(elo * 0.1);
     return {
       fighterId: f.id,
       winStreak,
       finishes,
       finishRate,
       recentFinishes,
+      weightedWinScore,
+      methodCounts,
+      aiRookieWins,
       wins,
       losses,
       totalFights: total,
@@ -1031,8 +1065,9 @@
       return Object.assign({}, e, { priority: m, isChampion: isChamp });
     });
     ranked.sort((a, b) => {
-      // ① 연승 → ② 피니쉬 수 → ③ 피니쉬율 → ④ 최근 피니쉬 → ⑤ ELO
+      // ① 연승 → ② KO>SUB>TKO>DEC 가중 점수(AI 루키전 ×0.35) → ③ 피니쉬 수 → ④ 피니쉬율 → ⑤ 최근 피니쉬 → ⑥ ELO
       return (b.priority.winStreak - a.priority.winStreak) ||
+        (b.priority.weightedWinScore - a.priority.weightedWinScore) ||
         (b.priority.finishes - a.priority.finishes) ||
         (b.priority.finishRate - a.priority.finishRate) ||
         (b.priority.recentFinishes - a.priority.recentFinishes) ||
@@ -2669,7 +2704,7 @@
     resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
-    computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
+    METHOD_WEIGHTS_V157, AI_ROOKIE_MATCH_WEIGHT_V157, classifyFinishMethodV157, computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
     findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
     BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, FOCUS_CAMP_STATS_V117, getSparringCapV117, getCasualCapV117, applyUnifiedMatchGrowth, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, isWednesdayEveningBlockedKstV156, computeBoutInjuryChanceV156, rollBoutInjuryV156, computeBbSparringGrowth,
     validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,
