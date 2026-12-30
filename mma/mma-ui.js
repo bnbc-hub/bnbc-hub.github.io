@@ -309,6 +309,83 @@
       sponsor: (sponsorObj && typeof sponsorObj === "object" && sponsorObj.name) ? { name: String(sponsorObj.name), baseWeekly: Number(sponsorObj.baseWeekly || 0) } : null
     };
   }
+
+  // v163: 1:1 파이터 스탯 비교표 (BB LIVE 관전 호버 + 공식 중계석 상시 + BB 스파링 선택 매치업 공용)
+  function renderFighterCompareTableV163(fA, fB, gymA, gymB, wcLabel, sponsorA, sponsorB, opts) {
+    opts = opts || {};
+    if (!fA && !fB) return "";
+    const core = [
+      { k: "STR", l: "타격" }, { k: "POW", l: "파워" }, { k: "SPD", l: "스피드" }, { k: "WR", l: "레슬링" },
+      { k: "BJJ", l: "주짓수" }, { k: "CRD", l: "체력" }, { k: "CHN", l: "맷집" }, { k: "MNT", l: "멘탈" }
+    ];
+    const safeF = (f) => (f && typeof f === "object") ? f : {};
+    const a = safeF(fA), b = safeF(fB);
+    const getSt = (f, k) => Math.max(0, Math.round(Number((f.stats && f.stats[k]) || f[k] || 0)));
+    const avgOf = (f) => {
+      const vals = core.map(c => getSt(f, c.k)).filter(v => v > 0);
+      if (!vals.length) return Number(f.ovr || f.overall || 0) || 0;
+      return Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
+    };
+    const avgA = avgOf(a), avgB = avgOf(b);
+    const nameA = esc(normalizeFighterNameV122(a.name || "RED 코너"));
+    const nameB = esc(normalizeFighterNameV122(b.name || "BLUE 코너"));
+    const styleA = esc(a.style || a.archetype || "-");
+    const styleB = esc(b.style || b.archetype || "-");
+    const stanceA = esc(a.stance || "-");
+    const stanceB = esc(b.stance || "-");
+    const recA = `${Number(a.wins || 0)}-${Number(a.losses || 0)}`;
+    const recB = `${Number(b.wins || 0)}-${Number(b.losses || 0)}`;
+    const phys = (f) => {
+      const h = f.heightCm || f.height;
+      const r = f.reachCm || f.reach;
+      return (h || r) ? `${h ? h + "cm" : "-"} / ${r ? r + "cm" : "-"}` : "-";
+    };
+    const spA = sponsorA ? renderSponsorBadgeV142(sponsorA, true) : (a.sponsor ? renderSponsorBadgeV142(a.sponsor, true) : "");
+    const spB = sponsorB ? renderSponsorBadgeV142(sponsorB, true) : (b.sponsor ? renderSponsorBadgeV142(b.sponsor, true) : "");
+    const gA = a.effectiveGrade || a.grade;
+    const gB = b.effectiveGrade || b.grade;
+    const rowsHtml = core.map(c => {
+      const va = getSt(a, c.k), vb = getSt(b, c.k);
+      const tot = va + vb;
+      const pa = tot > 0 ? Math.round((va / tot) * 100) : 50;
+      const pb = 100 - pa;
+      const winA = va > vb ? "lead" : "";
+      const winB = vb > va ? "lead" : "";
+      return `<div class="mma-cmp163-row">
+        <div class="mma-cmp163-vals">
+          <span class="a ${winA}">${va || "-"}</span>
+          <span class="lbl">${c.l} (${c.k})</span>
+          <span class="b ${winB}">${vb || "-"}</span>
+        </div>
+        <div class="mma-cmp163-bars">
+          <div class="ba"><i class="${winA}" style="width:${pa}%"></i></div>
+          <div class="bb"><i class="${winB}" style="width:${pb}%"></i></div>
+        </div>
+      </div>`;
+    }).join("");
+    const cls = opts.isPopover ? "mma-cmp163-card is-popover" : "mma-cmp163-card is-inline";
+    const titleTxt = opts.title ? esc(opts.title) : `1:1 스탯 비교표 · ${esc(wcLabel || "")}`;
+    return `<div class="${cls}">
+      <div class="mma-cmp163-head">
+        <div class="side a">
+          <div class="nm">${gA ? renderTierDotV110(gA, { hasBlackPot: hasBlackPotV110(a), sm: true }) + " " : ""}${nameA}</div>
+          <div class="sub">${esc(gymA || "-")} · OVR <b>${avgA || "-"}</b> · ${recA} ${spA}</div>
+          <div class="meta">${styleA} · ${stanceA} · ${phys(a)}</div>
+        </div>
+        <div class="mid">
+          <span class="tag">${titleTxt}</span>
+          <span class="vs">VS</span>
+        </div>
+        <div class="side b">
+          <div class="nm">${nameB}${gB ? " " + renderTierDotV110(gB, { hasBlackPot: hasBlackPotV110(b), sm: true }) : ""}</div>
+          <div class="sub">${spB} ${recB} · OVR <b>${avgB || "-"}</b> · ${esc(gymB || "-")}</div>
+          <div class="meta">${phys(b)} · ${stanceB} · ${styleB}</div>
+        </div>
+      </div>
+      <div class="mma-cmp163-grid">${rowsHtml}</div>
+    </div>`;
+  }
+
   function fighterTipAttrsV139(fObj, gymLabel, wcLabel, sponsorObj) {
     try {
       const payload = buildFighterTipPayloadV139(fObj, gymLabel, wcLabel, sponsorObj);
@@ -3935,7 +4012,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v160",
+      VERSION: "v163",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3951,7 +4028,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v160",
+      VERSION: "v163",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4055,7 +4132,7 @@
     ctx.fillRect(0, matBotY, w, h - matBotY);
   }
 
-  // ===== v160: 피니시 4종(KO/TKO/SUB/DEC) 확정 해설 · 픽셀 심판 승자 손 들기 · H2H 상대전적 =====
+  // ===== v163: 피니시 4종(KO/TKO/SUB/DEC) 확정 해설 · 픽셀 심판 승자 손 들기 · H2H 상대전적 =====
   const H2H_MAX_PAIRS_V157 = 120;
   const H2H_MAX_MATCHES_PER_PAIR_V157 = 10;
 
@@ -4219,7 +4296,7 @@
 
   function closeH2hModalV157() {
     if (typeof document === "undefined") return;
-    const el = document.getElementById("bnbc-v160-h2h-modal");
+    const el = document.getElementById("bnbc-v163-h2h-modal");
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
 
@@ -4231,25 +4308,25 @@
     const me = getMe();
     const sum = getH2hSummaryV157(me, nA, nB);
     const wrap = document.createElement("div");
-    wrap.id = "bnbc-v160-h2h-modal";
-    wrap.className = "mma-h2h-backdrop-v160";
-    wrap.innerHTML = `<div class="mma-h2h-modal-v160" role="dialog" aria-modal="true" aria-label="상대전적 및 상세결과">
+    wrap.id = "bnbc-v163-h2h-modal";
+    wrap.className = "mma-h2h-backdrop-v163";
+    wrap.innerHTML = `<div class="mma-h2h-modal-v163" role="dialog" aria-modal="true" aria-label="상대전적 및 상세결과">
       <div class="mma-card-head" style="margin-bottom:8px;">
         <div>
           <strong style="font-size:1rem;">${esc(nA)} vs ${esc(nB)}</strong>
           <div class="c-muted" style="font-size:0.74rem;">상대전적: <strong style="color:#fde68a;">${sum.winsA}승 ${sum.winsB}패</strong> (총 ${sum.total}전)</div>
         </div>
-        <button type="button" class="mma-btn sm" id="bnbc-v160-h2h-close">닫기</button>
+        <button type="button" class="mma-btn sm" id="bnbc-v163-h2h-close">닫기</button>
       </div>
-      <div class="mma-h2h-summary-v160">
-        <div class="mma-h2h-stat-v160"><div class="c-muted">KO</div><strong>${sum.byMethod.KO}</strong></div>
-        <div class="mma-h2h-stat-v160"><div class="c-muted">SUB</div><strong>${sum.byMethod.SUB}</strong></div>
-        <div class="mma-h2h-stat-v160"><div class="c-muted">TKO</div><strong>${sum.byMethod.TKO}</strong></div>
-        <div class="mma-h2h-stat-v160"><div class="c-muted">DEC</div><strong>${sum.byMethod.DEC}</strong></div>
+      <div class="mma-h2h-summary-v163">
+        <div class="mma-h2h-stat-v163"><div class="c-muted">KO</div><strong>${sum.byMethod.KO}</strong></div>
+        <div class="mma-h2h-stat-v163"><div class="c-muted">SUB</div><strong>${sum.byMethod.SUB}</strong></div>
+        <div class="mma-h2h-stat-v163"><div class="c-muted">TKO</div><strong>${sum.byMethod.TKO}</strong></div>
+        <div class="mma-h2h-stat-v163"><div class="c-muted">DEC</div><strong>${sum.byMethod.DEC}</strong></div>
       </div>
       ${sum.matches.length ? sum.matches.map(m => {
         const s = m.stats || {};
-        return `<div class="mma-h2h-match-card-v160">
+        return `<div class="mma-h2h-match-card-v163">
           <div class="mma-row" style="justify-content:space-between;">
             <strong>${esc(m.winnerName)} 승 <span class="mma-badge gold">${esc(m.method)}</span></strong>
             <span class="c-muted">${esc(m.clockTxt || "")} · ${esc(m.mode === "BB_LIVE" ? "BB LIVE" : (m.mode === "BB_SPARRING" ? "BB 스파링" : "평소 스파링"))}</span>
@@ -4260,7 +4337,7 @@
     </div>`;
     document.body.appendChild(wrap);
     wrap.addEventListener("click", (e) => { if (e.target === wrap) closeH2hModalV157(); });
-    const closeBtn = document.getElementById("bnbc-v160-h2h-close");
+    const closeBtn = document.getElementById("bnbc-v163-h2h-close");
     if (closeBtn) closeBtn.addEventListener("click", closeH2hModalV157);
     const onEsc = (e) => {
       if (e.key === "Escape") {
@@ -4372,7 +4449,7 @@
     let drawAxV157 = ax, drawBxV157 = bx;
     let drawAyV157 = ay, drawByV157 = by;
     if (complete) {
-      // v160: 피니시/판정 완료 시 캔버스 중앙 안전한 좌표로 클램프 (잘림 방지)
+      // v163: 피니시/판정 완료 시 캔버스 중앙 안전한 좌표로 클램프 (잘림 방지)
       const midX = Math.round(lw * 0.5);
       if (winnerSide === "A") {
         drawAxV157 = Math.max(66, Math.min(lw - 66, midX - 28));
@@ -4477,7 +4554,7 @@
     }
 
     if (complete) {
-      // v160: 쓰러진 선수 먼저, 중앙 픽셀 심판 + 승자 손 들기 연출
+      // v163: 쓰러진 선수 먼저, 중앙 픽셀 심판 + 승자 손 들기 연출
       if (winnerSide === "A") {
         drawPixelFighter(bctx, drawBxV157, drawByV157, appB, poseB, -1, phase + 1.2, false, false, optsB);
         drawPixelRefereeV157(bctx, drawAxV157 + 26, baseY, phase, "LEFT");
@@ -4855,7 +4932,7 @@
       if (elB) elB.style.width = `${pctB}%`;
     };
     const pctStr = (l, att) => att > 0 ? `${Math.round((l / att) * 100)}%` : "0%";
-    const emptyS = { sigLanded: 0, sigAtt: 0, totalLanded: 0, totalAtt: 0, head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0, ctrlSec: 0, subAtt: 0, kd: 0 };
+    const emptyS = { sigLanded: 0, sigAtt: 0, totalLanded: 0, totalAtt: 0, head: 0, body: 0, leg: 0, tdLanded: 0, tdAtt: 0, ctrlSec: 0, subAtt: 0, kd: 0, evade: 0 };
 
     const activeFilter = statsRoundFilter;
     const pendingBox = containerEl.querySelector("#mma-ls-pending");
@@ -4929,6 +5006,36 @@
     setTxt("#mma-ls-kd-a", String(viewA.kd));
     setTxt("#mma-ls-kd-b", String(viewB.kd));
     setBar("#mma-lsb-kd-a", "#mma-lsb-kd-b", viewA.kd, viewB.kd);
+
+    // v163: 수비 지표 3종 (0/0 안전 처리, NaN% 원천 차단)
+    const safePctV163 = (num, den) => den > 0 ? `${Math.round(Math.min(100, Math.max(0, (num / den) * 100)))}%` : "-";
+    const tdDefNumA = Math.max(0, (viewB.tdAtt || 0) - (viewB.tdLanded || 0));
+    const tdDefDenA = viewB.tdAtt || 0;
+    const tdDefNumB = Math.max(0, (viewA.tdAtt || 0) - (viewA.tdLanded || 0));
+    const tdDefDenB = viewA.tdAtt || 0;
+    const tdDefPctA = tdDefDenA > 0 ? Math.round((tdDefNumA / tdDefDenA) * 100) : 0;
+    const tdDefPctB = tdDefDenB > 0 ? Math.round((tdDefNumB / tdDefDenB) * 100) : 0;
+    setTxt("#mma-ls-tddef-a", tdDefDenA > 0 ? `${tdDefNumA}/${tdDefDenA} (${safePctV163(tdDefNumA, tdDefDenA)})` : "-");
+    setTxt("#mma-ls-tddef-b", tdDefDenB > 0 ? `${tdDefNumB}/${tdDefDenB} (${safePctV163(tdDefNumB, tdDefDenB)})` : "-");
+    setBar("#mma-lsb-tddef-a", "#mma-lsb-tddef-b", tdDefPctA, tdDefPctB);
+
+    const strFacedA = viewB.sigAtt || 0;
+    const strFacedB = viewA.sigAtt || 0;
+    const evaNumA = Math.min(viewA.evade || 0, strFacedA);
+    const evaNumB = Math.min(viewB.evade || 0, strFacedB);
+    const evaPctA = strFacedA > 0 ? Math.round((evaNumA / strFacedA) * 100) : 0;
+    const evaPctB = strFacedB > 0 ? Math.round((evaNumB / strFacedB) * 100) : 0;
+    setTxt("#mma-ls-eva-a", strFacedA > 0 ? `${evaNumA}/${strFacedA} (${safePctV163(evaNumA, strFacedA)})` : "-");
+    setTxt("#mma-ls-eva-b", strFacedB > 0 ? `${evaNumB}/${strFacedB} (${safePctV163(evaNumB, strFacedB)})` : "-");
+    setBar("#mma-lsb-eva-a", "#mma-lsb-eva-b", evaPctA, evaPctB);
+
+    const sdefNumA = Math.max(0, strFacedA - (viewB.sigLanded || 0));
+    const sdefNumB = Math.max(0, strFacedB - (viewA.sigLanded || 0));
+    const sdefPctA = strFacedA > 0 ? Math.round((sdefNumA / strFacedA) * 100) : 0;
+    const sdefPctB = strFacedB > 0 ? Math.round((sdefNumB / strFacedB) * 100) : 0;
+    setTxt("#mma-ls-sdef-a", strFacedA > 0 ? `${sdefNumA}/${strFacedA} (${safePctV163(sdefNumA, strFacedA)})` : "-");
+    setTxt("#mma-ls-sdef-b", strFacedB > 0 ? `${sdefNumB}/${strFacedB} (${safePctV163(sdefNumB, strFacedB)})` : "-");
+    setBar("#mma-lsb-sdef-a", "#mma-lsb-sdef-b", sdefPctA, sdefPctB);
 
     // v98: Round Bell Banner
     const totalR = (viewerState.match && viewerState.match.totalRounds) || 3;
@@ -5914,11 +6021,93 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       showToast("미디어 데이 완료! (뽑기권 +1장 획득)");
     },
 
+    refreshQuizLevelRewards() {
+      if (bridge && typeof bridge.refreshQuizLevelRewards === "function") {
+        showToast("직전 주 퀴즈 LV.1~5 1등 DB 기록을 다시 확인합니다...");
+        bridge.refreshQuizLevelRewards(true).then(function (lr) {
+          if (lr && lr.state === "ok") {
+            showToast(`직전 주(${lr.prevWeekKey}) 퀴즈 1등 기록 확인 완료`);
+          } else {
+            showToast(`DB 재연동 필요: ${(lr && lr.error) || "연결 확인 필요"}`);
+          }
+          render();
+        });
+      } else {
+        showToast("DB 확인 중 / 재연동 필요");
+      }
+    },
+
+    claimQuizLevelReward(level) {
+      const { content } = getEngines();
+      const me = getMe();
+      const lv = Number(level);
+      const lr = (bridge && typeof bridge.getQuizLevelRewards === "function") ? bridge.getQuizLevelRewards() : null;
+      if (!lr || lr.state !== "ok") {
+        if (bridge && typeof bridge.refreshQuizLevelRewards === "function") {
+          bridge.refreshQuizLevelRewards(true);
+        }
+        showToast("DB 확인 중 / 재연동 필요 — 잠시 후 다시 확인해 주세요.");
+        render();
+        return;
+      }
+      const row = (Array.isArray(lr.levels) ? lr.levels : []).find(function (x) { return Number(x && x.level) === lv; });
+      const status = {
+        ok: true,
+        state: "ok",
+        minScore: lr.minScore,
+        userBestScore: row ? Number(row.user_best_score || 0) : 0,
+        userIsFirst: Boolean(row && row.user_is_first)
+      };
+      const res = content.claimQuizLevelChampionReward(me, lr.prevWeekKey, lv, status);
+      if (res.ok) {
+        persist();
+        render();
+        showToast(`LV.${lv} 주간 1등 보상 수령! 뽑기권 +${res.grantedTickets} · 잔고 +${res.grantedCashMan}만 원`);
+      } else {
+        showToast(res.message || "수령 조건을 충족하지 않았습니다.");
+      }
+    },
+
+    refreshQuizMission() {
+      if (bridge && typeof bridge.refreshWeeklyQuizProgress === "function") {
+        showToast("서버 퀴즈 DB 기록을 다시 확인합니다...");
+        bridge.refreshWeeklyQuizProgress(true).then(function (qp) {
+          if (qp && qp.state === "ok") {
+            showToast(`서버 퀴즈 기록 확인 완료 (${Number(qp.questionsAnswered || 0)}문제)`);
+          } else {
+            showToast(`DB 재연동 필요: ${(qp && qp.error) || "연결 확인 필요"}`);
+          }
+          render();
+        });
+      } else {
+        showToast("DB 확인 중 / 재연동 필요");
+      }
+    },
+
     claimMission(missionId) {
       const { content, gacha } = getEngines();
-      const res = content.claimWeeklyTicketMission(getMe(), store.weekKey, missionId, gacha);
+      const me = getMe();
+      const def = content.WEEKLY_TICKET_MISSIONS.find(m => m.id === missionId);
+      const alreadyClaimed = Boolean(me && me.claimedRewards && me.claimedRewards[`MIS_${store.weekKey}_${missionId}`]);
+      if (alreadyClaimed) {
+        showToast("이미 이번 주에 수령한 미션입니다.");
+        return;
+      }
+      let qp = null;
+      if (def && def.category === "QUIZ") {
+        qp = (bridge && typeof bridge.getWeeklyQuizProgress === "function") ? bridge.getWeeklyQuizProgress() : null;
+        if (!qp || qp.state !== "ok") {
+          if (bridge && typeof bridge.refreshWeeklyQuizProgress === "function") {
+            bridge.refreshWeeklyQuizProgress(true);
+          }
+          showToast("DB 확인 중 / 재연동 필요 — 잠시 후 다시 확인해 주세요.");
+          render();
+          return;
+        }
+      }
+      const res = content.claimWeeklyTicketMission(me, store.weekKey, missionId, gacha, qp);
       if (res.ok) { persist(); render(); showToast(`미션 달성! 뽑기권 +${res.grantedTickets}장`); }
-      else showToast("이미 이번 주에 수령한 미션입니다.");
+      else showToast(res.message || "이미 이번 주에 수령한 미션입니다.");
     },
 
     claimBnbcBridgeRewards() {
@@ -6304,7 +6493,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         { code: "MAINCARD", label: "메인카드 (상급)" },
         { code: "TITLE", label: "타이틀급 (고수)" }
       ],
-      reason: isWedBlocked ? "수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한" : ""
+      reason: isWedBlocked ? "수요일 18:01~23:59 KST는 공식 BB LIVE 준비·진행 시간이라 BB 스파링이 잠시 잠깁니다." : (isWed ? "수요일 18:00 KST까지 BB 스파링 가능 (18:01~23:59 공식 BB LIVE 준비·진행으로 잠금)" : "")
     };
   }
 
@@ -6876,7 +7065,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const myMatch = viewerState.match || (store.weeklyMatchups || []).find(m => m.sideA.userId === store.currentUserId || m.sideB.userId === store.currentUserId);
     const sched = getKstScheduleV98();
     const wed = getWedLiveClockState();
-    const lockedSparring = sched.isWednesdayKst;
+    const lockedSparring = getCasualSparringStatusUiV105().isWedEveningBlocked;
 
     const sideAFighter = myMatch && myMatch.sideA && myMatch.sideA.fighter ? myMatch.sideA.fighter : f;
     const sideBFighter = myMatch && myMatch.sideB && myMatch.sideB.fighter ? myMatch.sideB.fighter : null;
@@ -6954,7 +7143,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (!list.length) return `<div class="mma-card" style="padding:10px;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><div class="c-muted" style="font-size:0.76rem;margin-top:4px;">참가 신청 선수 없음</div></div>`;
       return `<div class="mma-card" style="padding:10px;">
         <div class="mma-card-head" style="margin-bottom:6px;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><span class="mma-badge gold">KO &gt; SUB &gt; TKO &gt; DEC</span></div>
-        <div class="mma-priority-note-v160">비중: KO(4) &gt; SUB(3) &gt; TKO(2) &gt; DEC(1) · AI 루키전 ×0.35</div>
+        <div class="mma-priority-note-v163">비중: KO(4) &gt; SUB(3) &gt; TKO(2) &gt; DEC(1) · AI 루키전 ×0.35</div>
         <table class="mma-table"><thead><tr><th>순위</th><th>선수</th><th class="num">연승</th><th class="num">피니쉬</th><th class="num">우선권 점수</th></tr></thead><tbody>
         ${list.slice(0, 6).map(r => `<tr>
           <td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
@@ -6979,11 +7168,18 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const fBName = normalizeFighterNameV122((m.sideB.fighterName) || (fBObj && fBObj.name) || m.sideB.gymName);
           const fAGrade = fAObj ? (fAObj.effectiveGrade || fAObj.grade) : null;
           const fBGrade = fBObj ? (fBObj.effectiveGrade || fBObj.grade) : null;
-          return `<button type="button" class="mma-bout-card ${isSel ? "active" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">
+          const popHtmlV163 = renderFighterCompareTableV163(
+            fAObj || { name: fAName, grade: fAGrade },
+            fBObj || { name: fBName, grade: fBGrade },
+            m.sideA.gymName, m.sideB.gymName, wcLbl,
+            m.sideA.sponsor, m.sideB.sponsor,
+            { isPopover: true, title: `${wcLbl} 1:1 비교` }
+          );
+          return `<div class="mma-bout-card-wrap-v163"><button type="button" class="mma-bout-card ${isSel ? "active" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">
             <div class="mma-row" style="justify-content:space-between;width:100%;">
               <span class="mma-badge ${m.weightClass === "HEAVY" ? "heavy" : "light"}">${wcLbl}</span>
               <span class="mma-row" style="gap:4px;">
-                <span class="mma-h2h-btn-v160" data-act="openH2hV157" data-a="${esc(fAName)}" data-b="${esc(fBName)}">상대전적</span>
+                <span class="mma-h2h-btn-v163" data-act="openH2hV157" data-a="${esc(fAName)}" data-b="${esc(fBName)}">상대전적</span>
                 ${m.isTitle ? `<span class="mma-badge gold">TITLE</span>` : ""}
                 ${m.isAiRookieMatch ? `<span class="mma-badge">vs AI 루키</span>` : ""}
                 ${(m.sideA.autoReplaced || m.sideB.autoReplaced) ? `<span class="mma-badge warn">[자동 대체]</span>` : ""}
@@ -6992,7 +7188,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             <div class="mma-bout-names"><span class="mma-ftip-trg" ${fighterTipAttrsV139(fAObj || { name: fAName, grade: fAGrade }, m.sideA.gymName, wcLbl)}>${fAGrade ? renderTierDotV110(fAGrade, { hasBlackPot: hasBlackPotV110(fAObj), sm: true }) + " " : ""}${esc(fAName)}</span> <span class="c-muted">vs</span> <span class="mma-ftip-trg" ${fighterTipAttrsV139(fBObj || { name: fBName, grade: fBGrade }, m.sideB.gymName, wcLbl)}>${fBGrade ? renderTierDotV110(fBGrade, { hasBlackPot: hasBlackPotV110(fBObj), sm: true }) + " " : ""}${esc(fBName)}</span></div>
             <div class="mma-bout-prog"><i style="width:${pct}%"></i></div>
             <div class="c-muted" style="font-size:0.7rem;display:flex;justify-content:space-between;"><span>${sched.isLiveNow ? "● LIVE 진행 중" : (sched.isLocked ? "20:00 시작 대기" : (sched.isPostMatch ? "경기 종료" : "사전 대진 미리보기"))}</span><span>${pct}%</span></div>
-          </button>`;
+          </button><div class="mma-bout-vs-pop-v163" role="tooltip">${popHtmlV163}</div></div>`;
         }).join("")
       : `<div class="c-muted" style="font-size:0.8rem;">선택한 체급의 예정된 BB LIVE 경기가 없습니다.</div>`;
 
@@ -7165,7 +7361,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           };
           const bbCardHtml = `<div class="mma-spar-card-v105 official ${sp.canChallenge ? "open" : (sp.isWednesday ? "wed" : "closed")}">
             <div class="hd-row">
-              <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWednesday ? "red" : "gold")}">${sp.canChallenge ? "● OPEN" : (sp.isWednesday ? "BB LIVE DAY" : "금·토·일 오픈")}</span>
+              <span class="mma-badge ${sp.canChallenge ? "mint" : (sp.isWedEveningBlocked ? "red" : "gold")}">${sp.canChallenge ? (sp.isWednesday ? "● 수 18:00까지 OPEN" : "● OPEN") : (sp.isWedEveningBlocked ? "수 18:01~23:59 잠금" : "금·토·일·수(18시전)")}</span>
               <strong>BB 스파링</strong>
               <span class="mma-spar-pill-v105 gold">PIN 유저 전용 · 금·토·일 · 하루 3회 · 5분 × 3R</span>
             </div>
@@ -7180,11 +7376,23 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${oppPool.length ? (() => {
                 const _mySel = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
                 const _selOpp = oppPool.find(o => o.key === sparringSelectedOppKeyV103) || oppPool[0];
-                return (_mySel && _selOpp && _selOpp.fighter) ? `<button type="button" class="mma-h2h-btn-v160" data-act="openH2hV157" data-a="${esc(normalizeFighterNameV122(_mySel.name))}" data-b="${esc(normalizeFighterNameV122(_selOpp.fighter.name))}">상대전적·상세결과</button>` : "";
+                return (_mySel && _selOpp && _selOpp.fighter) ? `<button type="button" class="mma-h2h-btn-v163" data-act="openH2hV157" data-a="${esc(normalizeFighterNameV122(_mySel.name))}" data-b="${esc(normalizeFighterNameV122(_selOpp.fighter.name))}">상대전적·상세결과</button>` : "";
               })() : ""}
             </div>
-            ${oppPool.length ? `<div class="mma-spar-opp-chips-v139">${oppPool.slice(0, 12).map(o => `<span class="mma-spar-opp-chip-v139 mma-ftip-trg" ${fighterTipAttrsV139(o.fighter, o.gymName, o.fighter && o.fighter.weightClass === "HEAVY" ? "중량급" : "경량급", o.sponsor)}>${renderTierDotV110(o.fighter.effectiveGrade || o.fighter.grade, { hasBlackPot: hasBlackPotV110(o.fighter), sm: true })} ${esc(normalizeFighterNameV122(o.fighter.name))} <span class="c-muted">(${esc(o.gymName)})</span> ${renderSponsorBadgeV142(o.sponsor, true)}</span>`).join("")}</div>` : ""}
-            ${!sp.canChallenge ? `<div class="msg">${esc(sp.reason)}</div>` : ""}
+            ${oppPool.length ? `<div class="mma-spar-opp-chips-v139">${oppPool.slice(0, 12).map(o => {
+              const _st = o.fighter && o.fighter.stats;
+              const _ovr = _st ? Math.round(["STR","POW","SPD","WR","BJJ","CRD","CHN","MNT"].reduce((s,k)=>s+Number(_st[k]||0),0)/8) : 0;
+              const _style = (o.fighter && (o.fighter.style || o.fighter.archetype)) ? String(o.fighter.style || o.fighter.archetype) : "";
+              return `<span class="mma-spar-opp-chip-v139 mma-ftip-trg" ${fighterTipAttrsV139(o.fighter, o.gymName, o.fighter && o.fighter.weightClass === "HEAVY" ? "중량급" : "경량급", o.sponsor)}>${renderTierDotV110(o.fighter.effectiveGrade || o.fighter.grade, { hasBlackPot: hasBlackPotV110(o.fighter), sm: true })} <b>${esc(normalizeFighterNameV122(o.fighter.name))}</b> <span class="c-muted">(${esc(o.gymName)}${_ovr ? " · OVR " + _ovr : ""}${_style ? " · " + esc(_style) : ""})</span> ${renderSponsorBadgeV142(o.sponsor, true)}</span>`;
+            }).join("")}</div>` : ""}
+            ${oppPool.length ? (() => {
+              const _mySel = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
+              const _selOpp = oppPool.find(o => o.key === sparringSelectedOppKeyV103) || oppPool[0];
+              return (_mySel && _selOpp && _selOpp.fighter)
+                ? `<div style="margin-top:8px;">${renderFighterCompareTableV163(_mySel, _selOpp.fighter, (me && me.gymName) || "내 체육관", _selOpp.gymName, _mySel.weightClass === "HEAVY" ? "중량급" : "경량급", me && me.sponsor, _selOpp.sponsor, { title: "스파링 선택 매치업 스탯 비교" })}</div>`
+                : "";
+            })() : ""}
+            ${sp.reason ? `<div class="msg ${sp.canChallenge ? "open-note" : ""}">${esc(sp.reason)}</div>` : ""}
           </div>`;
           const casualCardHtml = `<div class="mma-spar-card-v105 casual ${cs.canChallenge ? "open" : "locked"}">
             <div class="hd-row">
@@ -7268,7 +7476,18 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <span class="mma-v112-badge def" id="mma-v112-hud-def">방어 대기</span>
           <span class="mma-v112-counter" id="mma-v112-hud-counters">유효 0:0 · 회피 0:0 · TD 0:0</span>
         </div>
-        <div class="mma-ufc-stats" aria-label="실시간 상세 경기 스탯">
+        <div class="mma-live-cmp-always-v163" id="mma-live-cmp-always-v163">
+          ${(sideAFighter || sideBFighter) ? renderFighterCompareTableV163(
+            sideAFighter, sideBFighter,
+            (myMatch && myMatch.sideA && myMatch.sideA.gymName) || (me && me.gymName) || "RED",
+            (myMatch && myMatch.sideB && myMatch.sideB.gymName) || "BLUE",
+            (myMatch && myMatch.weightClass === "HEAVY") ? "중량급" : "경량급",
+            myMatch && myMatch.sideA && myMatch.sideA.sponsor,
+            myMatch && myMatch.sideB && myMatch.sideB.sponsor,
+            { title: "BB LIVE 공식 중계석 기본 스탯 비교" }
+          ) : ""}
+        </div>
+        <div class="mma-ufc-stats mma-ufc-stats-v163" aria-label="실시간 상세 경기 스탯">
           <div class="mma-us-head">
             <span class="mma-us-title">📊 LIVE FIGHT STATS</span>
             <div class="mma-us-filters">
@@ -7325,6 +7544,19 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                 <div class="mma-us-bars thin"><div class="bar-a"><i id="mma-lsb-kd-a" style="width:50%"></i></div><div class="bar-b"><i id="mma-lsb-kd-b" style="width:50%"></i></div></div>
               </div>
             </div>
+            <div class="mma-us-group-lbl-v163">수비 지표 (DEFENSE)</div>
+            <div class="mma-us-row">
+              <div class="mma-us-vals"><span class="a" id="mma-ls-tddef-a">-</span><span class="lbl">TD 방어율 (TD DEF%)</span><span class="b" id="mma-ls-tddef-b">-</span></div>
+              <div class="mma-us-bars"><div class="bar-a"><i id="mma-lsb-tddef-a" style="width:50%"></i></div><div class="bar-b"><i id="mma-lsb-tddef-b" style="width:50%"></i></div></div>
+            </div>
+            <div class="mma-us-row">
+              <div class="mma-us-vals"><span class="a" id="mma-ls-eva-a">-</span><span class="lbl">타격 회피율 (STR EVA%)</span><span class="b" id="mma-ls-eva-b">-</span></div>
+              <div class="mma-us-bars"><div class="bar-a"><i id="mma-lsb-eva-a" style="width:50%"></i></div><div class="bar-b"><i id="mma-lsb-eva-b" style="width:50%"></i></div></div>
+            </div>
+            <div class="mma-us-row">
+              <div class="mma-us-vals"><span class="a" id="mma-ls-sdef-a">-</span><span class="lbl">타격 방어율 (STR DEF%)</span><span class="b" id="mma-ls-sdef-b">-</span></div>
+              <div class="mma-us-bars"><div class="bar-a"><i id="mma-lsb-sdef-a" style="width:50%"></i></div><div class="bar-b"><i id="mma-lsb-sdef-b" style="width:50%"></i></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -7364,10 +7596,79 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           })()}
           <div class="mma-card">
             <div class="mma-card-head"><h3>주간 뽑기권 수급 미션 (미션당 +1회)</h3></div>
-            ${content.WEEKLY_TICKET_MISSIONS.map(m => {
-              const claimed = Boolean(me.claimedRewards && me.claimedRewards[`MIS_${store.weekKey}_${m.id}`]);
-              return `<div class="mma-kv"><span>${esc(m.title)}</span>${claimed ? `<span class="mma-badge mint">수령 완료</span>` : (m.category === "QUIZ" || m.category === "CAMP" ? `<button class="mma-btn sm" data-act="claimMission" data-mid="${m.id}">달성 수령 (+1권)</button>` : `<span class="mma-badge">진행 시 자동 지급</span>`)}</div>`;
-            }).join("")}
+            ${(() => {
+              const qp = (bridge && typeof bridge.getWeeklyQuizProgress === "function") ? bridge.getWeeklyQuizProgress() : null;
+              if ((!qp || qp.state === "idle") && bridge && typeof bridge.refreshWeeklyQuizProgress === "function") {
+                setTimeout(() => { try { bridge.refreshWeeklyQuizProgress(false); } catch (e) {} }, 0);
+              }
+              return content.WEEKLY_TICKET_MISSIONS.map(m => {
+                const claimed = Boolean(me.claimedRewards && me.claimedRewards[`MIS_${store.weekKey}_${m.id}`]);
+                if (claimed) {
+                  return `<div class="mma-kv"><span>${esc(m.title)}</span><span class="mma-badge mint">수령 완료</span></div>`;
+                }
+                if (m.category === "QUIZ") {
+                  const req = (content.QUIZ_WEEKLY_MISSION_REQ && content.QUIZ_WEEKLY_MISSION_REQ[m.id]) || (m.id === "WM_QUIZ_PART2" ? 10 : 3);
+                  if (!qp || qp.state === "idle" || qp.state === "loading") {
+                    return `<div class="mma-kv"><span>${esc(m.title)}</span><button class="mma-btn sm" disabled aria-disabled="true">DB 확인 중...</button></div>`;
+                  }
+                  if (qp.state !== "ok") {
+                    return `<div class="mma-kv"><span>${esc(m.title)}</span><button class="mma-btn sm" data-act="refreshQuizMission" title="${esc(qp.error || "DB 재연동 필요")}">DB 재연동 필요</button></div>`;
+                  }
+                  const cur = Math.max(0, Number(qp.questionsAnswered || 0));
+                  if (cur < req) {
+                    return `<div class="mma-kv"><span>${esc(m.title)}</span><button class="mma-btn sm" disabled aria-disabled="true">진행 중 (${cur}/${req})</button></div>`;
+                  }
+                  return `<div class="mma-kv"><span>${esc(m.title)}</span><button class="mma-btn sm" data-act="claimMission" data-mid="${m.id}">달성 수령 (+1권)</button></div>`;
+                }
+                if (m.category === "CAMP") {
+                  return `<div class="mma-kv"><span>${esc(m.title)}</span><button class="mma-btn sm" data-act="claimMission" data-mid="${m.id}">달성 수령 (+1권)</button></div>`;
+                }
+                return `<div class="mma-kv"><span>${esc(m.title)}</span><span class="mma-badge">진행 시 자동 지급</span></div>`;
+              }).join("");
+            })()}
+          </div>
+          <div class="mma-card" style="margin-top:10px;">
+            <div class="mma-card-head"><h3>주간 격투 퀴즈 LV.1~LV.5 1등 유지 보상 (매주 월요일 정산)</h3></div>
+            ${(() => {
+              const lr = (bridge && typeof bridge.getQuizLevelRewards === "function") ? bridge.getQuizLevelRewards() : null;
+              if ((!lr || lr.state === "idle") && bridge && typeof bridge.refreshQuizLevelRewards === "function") {
+                setTimeout(() => { try { bridge.refreshQuizLevelRewards(false); } catch (e) {} }, 0);
+              }
+              const minSc = Number((lr && lr.minScore) || content.QUIZ_LEVEL_CHAMP_MIN_SCORE || 18000);
+              const wkLabel = (lr && lr.prevWeekKey) ? lr.prevWeekKey : "직전 완료 주";
+              const headNote = `<div class="c-muted" style="font-size:0.78rem; margin-bottom:6px;">정산 기준: ${esc(wkLabel)} (KST) · 레벨별 최고점 1등 + 최소 <b>${minSc.toLocaleString()}점</b> 이상</div>`;
+              const rewards = content.QUIZ_LEVEL_CHAMP_REWARDS || {
+                1: { tickets: 1, cashMan: 20, label: "20만 원" },
+                2: { tickets: 1, cashMan: 30, label: "30만 원" },
+                3: { tickets: 1, cashMan: 100, label: "100만 원" },
+                4: { tickets: 1, cashMan: 200, label: "200만 원" },
+                5: { tickets: 1, cashMan: 300, label: "300만 원" }
+              };
+              const rowsHtml = [1, 2, 3, 4, 5].map(lv => {
+                const rw = rewards[lv];
+                const cKey = (lr && lr.prevWeekKey) ? `QUIZ_LV1ST_${lr.prevWeekKey}_LV${lv}` : "";
+                const claimed = Boolean(cKey && me.claimedRewards && me.claimedRewards[cKey]);
+                const row = (lr && Array.isArray(lr.levels)) ? lr.levels.find(x => Number(x && x.level) === lv) : null;
+                let ctrl = "";
+                if (claimed) {
+                  ctrl = `<span class="mma-badge mint">수령 완료</span>`;
+                } else if (!lr || lr.state === "idle" || lr.state === "loading") {
+                  ctrl = `<button class="mma-btn sm" disabled aria-disabled="true">DB 확인 중...</button>`;
+                } else if (lr.state !== "ok") {
+                  ctrl = `<button class="mma-btn sm" data-act="refreshQuizLevelRewards" title="${esc(lr.error || "DB 재연동 필요")}">DB 재연동 필요</button>`;
+                } else if (!row || Number(row.top_score || 0) <= 0) {
+                  ctrl = `<span class="mma-badge muted">기록 없음</span>`;
+                } else if (!row.user_is_first) {
+                  ctrl = `<span class="mma-badge muted">1등 ${Number(row.top_score || 0).toLocaleString()}점</span>`;
+                } else if (Number(row.user_best_score || 0) < minSc) {
+                  ctrl = `<button class="mma-btn sm" disabled aria-disabled="true">기준 미달 (${Number(row.user_best_score || 0).toLocaleString()})</button>`;
+                } else {
+                  ctrl = `<button class="mma-btn sm" data-act="claimQuizLevelReward" data-lv="${lv}">1등 수령</button>`;
+                }
+                return `<div class="mma-kv"><span><b>LV.${lv}</b> · 뽑기권 +${rw.tickets} + ${esc(rw.label)}</span>${ctrl}</div>`;
+              }).join("");
+              return headNote + rowsHtml;
+            })()}
           </div>
         </div>
       </div>`;
@@ -7701,7 +8002,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
 
     const rankTable = (title, rows) => `<div class="mma-card" style="min-width:0;overflow-x:auto;"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table" style="width:100%;table-layout:fixed;"><colgroup><col style="width:44px;"><col><col style="width:110px;"><col style="width:92px;"><col style="width:58px;"></colgroup><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num" style="text-align:right;white-space:nowrap;">전적</th><th class="num" style="text-align:right;white-space:nowrap;">ELO</th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr><td style="white-space:nowrap;">${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="mma-ftip-trg" ${fighterTipAttrsV139(r.fighter || r.fighterRef || { name: r.name, grade: r.grade, elo: r.elo, wins: r.wins, losses: r.losses }, r.gymName, title.includes("중량급") ? "중량급" : "경량급", (Object.values(rankAccountsV128).find(a => a && (a.userId === r.userId || a.memberId === r.userId || a.gymName === r.gymName)) || {}).sponsor || null)}><strong>${esc(r.name)}</strong></span>${r.suspensionWeeks > 0 ? ` <span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}${(() => {
   const _myF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
-  return (_myF && _h2hNormKeyV157(_myF.name) !== _h2hNormKeyV157(r.name)) ? ` <button type="button" class="mma-h2h-btn-v160" data-act="openH2hV157" data-a="${esc(normalizeFighterNameV122(_myF.name))}" data-b="${esc(normalizeFighterNameV122(r.name))}" title="상대전적·상세결과 보기">H2H</button>` : "";
+  return (_myF && _h2hNormKeyV157(_myF.name) !== _h2hNormKeyV157(r.name)) ? ` <button type="button" class="mma-h2h-btn-v163" data-act="openH2hV157" data-a="${esc(normalizeFighterNameV122(_myF.name))}" data-b="${esc(normalizeFighterNameV122(r.name))}" title="상대전적·상세결과 보기">H2H</button>` : "";
 })()}</td><td class="c-muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.gymName)}">${esc(r.gymName)}</td><td class="num" style="text-align:right;white-space:nowrap;">${r.wins}승 ${r.losses}패</td><td class="num c-mint" style="text-align:right;white-space:nowrap;"><strong>${r.elo}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">등록된 PIN 유저 선수가 없습니다.</td></tr>`}</tbody></table></div>`;
 
     return `
@@ -8256,6 +8557,9 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "shiftPocket") actions.shiftPocket(btn.dataset.pk, btn.dataset.pay);
       else if (act === "drama") { if (btn.disabled || btn.getAttribute("aria-disabled") === "true") return; actions.chooseDrama(Number(btn.dataset.idx)); }
       else if (act === "claimMission") actions.claimMission(btn.dataset.mid);
+      else if (act === "refreshQuizMission") actions.refreshQuizMission();
+      else if (act === "refreshQuizLevelRewards") actions.refreshQuizLevelRewards();
+      else if (act === "claimQuizLevelReward") actions.claimQuizLevelReward(btn.dataset.lv);
       else if (act === "claimBnbc") actions.claimBnbcBridgeRewards();
       else if (act === "statsRound") {
         statsRoundFilter = btn.dataset.rnd === "ALL" ? "ALL" : Number(btn.dataset.rnd) || 1;

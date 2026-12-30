@@ -28,9 +28,82 @@
     POCKET_SHIFT_CASH: 600
   };
 
+  // v163: 주간 퀴즈 미션 및 레벨별 1등 유지 보상 단일 기준 상수 (이곳만 수정하면 전체 반영)
+  const QUIZ_WEEKLY_MISSION_REQ = {
+    WM_QUIZ_PART1: 3,
+    WM_QUIZ_PART2: 10
+  };
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE = 18000;
+  const QUIZ_LEVEL_CHAMP_REWARDS = {
+    1: { level: 1, tickets: 1, cashMan: 20,  label: "20만 원" },
+    2: { level: 2, tickets: 1, cashMan: 30,  label: "30만 원" },
+    3: { level: 3, tickets: 1, cashMan: 100, label: "100만 원" },
+    4: { level: 4, tickets: 1, cashMan: 200, label: "200만 원" },
+    5: { level: 5, tickets: 1, cashMan: 300, label: "300만 원" }
+  };
+
+  function claimQuizLevelChampionReward(account, prevWeekKey, level, levelStatus) {
+    const lv = Number(level);
+    const reward = QUIZ_LEVEL_CHAMP_REWARDS[lv];
+    if (!reward) return { ok: false, message: "존재하지 않는 퀴즈 레벨입니다." };
+    const wk = String(prevWeekKey || "").trim();
+    if (!wk) return { ok: false, message: "정산 주차 정보가 없습니다." };
+
+    account.claimedRewards = account.claimedRewards || {};
+    const cKey = `QUIZ_LV1ST_${wk}_LV${lv}`;
+    if (account.claimedRewards[cKey]) {
+      return { ok: false, alreadyClaimed: true, grantedTickets: 0, grantedCashMan: 0, message: `이미 ${wk} 주 LV.${lv} 1등 보상을 수령했습니다.` };
+    }
+
+    const st = levelStatus || null;
+    if (!st || st.ok !== true || st.state !== "ok") {
+      return { ok: false, unverified: true, grantedTickets: 0, grantedCashMan: 0, message: "DB 확인 중 / 재연동 필요 — 서버 검증 후 다시 시도해 주세요." };
+    }
+
+    const minScore = Number(st.minScore != null ? st.minScore : QUIZ_LEVEL_CHAMP_MIN_SCORE);
+    const userBest = Math.max(0, Number(st.userBestScore || 0));
+    if (!st.userIsFirst) {
+      return { ok: false, notFirst: true, grantedTickets: 0, grantedCashMan: 0, message: `직전 주(${wk}) LV.${lv} 1등 기록이 아닙니다.` };
+    }
+    if (userBest < minScore) {
+      return {
+        ok: false,
+        belowMinScore: true,
+        minScore,
+        userBestScore: userBest,
+        grantedTickets: 0,
+        grantedCashMan: 0,
+        message: `최소 기준 점수(${minScore.toLocaleString()}점) 미달입니다 (내 기록 ${userBest.toLocaleString()}점).`
+      };
+    }
+
+    account.tickets = (Number(account.tickets) || 0) + reward.tickets;
+    account.cash = (Number(account.cash) || 0) + reward.cashMan;
+    account.claimedRewards[cKey] = {
+      type: "QUIZ_LV1ST",
+      prevWeekKey: wk,
+      level: lv,
+      score: userBest,
+      minScore,
+      grantedTickets: reward.tickets,
+      grantedCashMan: reward.cashMan,
+      claimedAt: new Date().toISOString()
+    };
+    return {
+      ok: true,
+      level: lv,
+      prevWeekKey: wk,
+      grantedTickets: reward.tickets,
+      grantedCashMan: reward.cashMan,
+      totalTickets: account.tickets,
+      totalCash: account.cash,
+      reward
+    };
+  }
+
   const WEEKLY_TICKET_MISSIONS = [
     { id: "WM_QUIZ_PART1",   title: "격투 퀴즈 3문제 풀기 (1차)",       rewardTickets: 1, category: "QUIZ" },
-    { id: "WM_QUIZ_PART2",   title: "격투 퀴즈 3문제 풀기 (2차)",       rewardTickets: 1, category: "QUIZ" },
+    { id: "WM_QUIZ_PART2",   title: "격투 퀴즈 10문제 풀기 (2차)",      rewardTickets: 1, category: "QUIZ" },
     { id: "WM_CAMP_FULL",    title: "미출전 선수 전원 단련/재활 배정",  rewardTickets: 1, category: "CAMP" },
     { id: "WM_MEDIA_DONE",   title: "수요일 BB LIVE 사전 참가 신청 완료", rewardTickets: 1, category: "BB_LIVE" },
     { id: "WM_MATCH_FINISH", title: "수요일 BB LIVE 공식전 완주",          rewardTickets: 1, category: "MATCH" },
@@ -39,20 +112,50 @@
     { id: "WM_BONUS_CLEAR",  title: "관장 긴급 보너스 미션 성공",       rewardTickets: 2, category: "MATCH" }
   ];
 
-  function claimWeeklyTicketMission(account, weekKey, missionId, gachaEngine) {
+  function claimWeeklyTicketMission(account, weekKey, missionId, gachaEngine, quizProgress) {
     const engine = gachaEngine || root.MMAGachaEngine;
     const def = WEEKLY_TICKET_MISSIONS.find(m => m.id === missionId);
     if (!def) return { ok: false, message: "존재하지 않는 미션입니다." };
 
     const uniqueKey = `${weekKey}_${missionId}`;
+    const cKey = `MIS_${uniqueKey}`;
+    account.claimedRewards = account.claimedRewards || {};
+    if (account.claimedRewards[cKey]) {
+      return { ok: false, alreadyClaimed: true, grantedTickets: 0, message: "이미 이번 주에 수령한 미션입니다.", mission: def };
+    }
+
+    // v163: QUIZ 미션은 반드시 서버 퀴즈 DB 검증 결과로만 수령 허용
+    if (def.category === "QUIZ") {
+      const req = QUIZ_WEEKLY_MISSION_REQ[missionId] || 3;
+      const qp = quizProgress || null;
+      if (!qp || qp.ok !== true || qp.state !== "ok") {
+        return {
+          ok: false,
+          unverified: true,
+          grantedTickets: 0,
+          message: "DB 확인 중 / 재연동 필요 — 서버 퀴즈 기록 확인 후 다시 시도해 주세요.",
+          mission: def
+        };
+      }
+      const answered = Math.max(0, Number(qp.questionsAnswered || 0));
+      if (answered < req) {
+        return {
+          ok: false,
+          incomplete: true,
+          required: req,
+          current: answered,
+          grantedTickets: 0,
+          message: `이번 주 서버 퀴즈 기록이 부족합니다 (${answered}/${req}문제).`,
+          mission: def
+        };
+      }
+    }
+
     if (engine && typeof engine.grantMissionTicket === "function") {
       const res = engine.grantMissionTicket(account, uniqueKey, def.rewardTickets);
       return Object.assign(res, { mission: def });
     }
 
-    account.claimedRewards = account.claimedRewards || {};
-    const cKey = `MIS_${uniqueKey}`;
-    if (account.claimedRewards[cKey]) return { ok: false, alreadyClaimed: true, grantedTickets: 0 };
     account.tickets = (account.tickets || 0) + def.rewardTickets;
     account.claimedRewards[cKey] = { type: "MISSION", missionKey: uniqueKey, grantedTickets: def.rewardTickets };
     return { ok: true, grantedTickets: def.rewardTickets, totalTickets: account.tickets, mission: def };
@@ -434,6 +537,7 @@
   };
 
   return {
+    QUIZ_WEEKLY_MISSION_REQ, QUIZ_LEVEL_CHAMP_MIN_SCORE, QUIZ_LEVEL_CHAMP_REWARDS, claimQuizLevelChampionReward,
     SKILL_LAB_CONFIG, WEEKLY_TICKET_MISSIONS, EMERGENCY_MATCH_MISSIONS, TIER_PROMOTION, DRAMA_EVENTS,
     claimWeeklyTicketMission, evaluateEmergencyMission, checkPromotionEligible, executeTierPromotion,
     pickWeeklyDramaEvent, learnNewMove, upgradeSignatureMove, setExtraSignatureSlot, shiftSpecialtyPocket,

@@ -2287,8 +2287,8 @@
       durationSec: CASUAL_SPARRING_CONFIG.DURATION_SEC,
       aiTiers: CASUAL_SPARRING_CONFIG.AI_TIERS,
       reason: isWedBlocked
-        ? "수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한"
-        : ""
+        ? "수요일 18:01~23:59 KST는 공식 BB LIVE 준비·진행 시간이라 BB 스파링이 잠시 잠깁니다."
+        : (isWednesday ? "수요일 18:00 KST까지 BB 스파링 가능 (18:01~23:59 공식 BB LIVE 준비·진행으로 잠금)" : "")
     };
   }
 
@@ -2364,17 +2364,23 @@
   function getBbSparringStatus(nowMs = Date.now(), usedToday = 0) {
     const day = getKstDayOfWeek(nowMs);
     const dateKey = getKstDateKey(nowMs);
-    const isOpenDay = BB_SPARRING_CONFIG.OPEN_DAYS_KST.includes(day);
     const isWednesday = day === 3;
+    const isWedBlocked = isWednesdayEveningBlockedKstV156(nowMs);
+    // v163: 수요일 00:00~18:00 KST 스파링 허용, 18:01~23:59 KST에만 잠금
+    const isOpenDay = BB_SPARRING_CONFIG.OPEN_DAYS_KST.includes(day) || (isWednesday && !isWedBlocked);
     const used = Math.max(0, Number(usedToday) || 0);
     const remaining = Math.max(0, BB_SPARRING_CONFIG.DAILY_LIMIT - used);
     const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
-    const canChallenge = isOpenDay && remaining > 0;
+    const canChallenge = isOpenDay && !isWedBlocked && remaining > 0;
     let reason = "";
-    if (isWednesday) {
-      reason = `수요일은 오후 8시 공식 BB LIVE 자동 경기 날이라 ${BB_SPARRING_CONFIG.LABEL}이 열리지 않습니다.`;
+    if (isWedBlocked) {
+      reason = "수요일 18:01~23:59 KST는 공식 BB LIVE 준비·진행 시간이라 BB 스파링이 잠시 잠깁니다.";
+    } else if (isWednesday) {
+      reason = remaining <= 0
+        ? `오늘(${dateKey}) ${BB_SPARRING_CONFIG.LABEL} 도전 횟수(${BB_SPARRING_CONFIG.DAILY_LIMIT}/${BB_SPARRING_CONFIG.DAILY_LIMIT})를 모두 사용했습니다.`
+        : "수요일 18:00 KST까지 BB 스파링 가능 (18:01~23:59 공식 BB LIVE 준비·진행으로 잠금)";
     } else if (!isOpenDay) {
-      reason = `${BB_SPARRING_CONFIG.LABEL}은 매주 금·토·일(KST)에만 열립니다. (오늘은 ${dayNames[day]}요일)`;
+      reason = `${BB_SPARRING_CONFIG.LABEL}은 매주 금·토·일 및 수요일 18:00 이전(KST)에 열립니다. (오늘은 ${dayNames[day]}요일)`;
     } else if (remaining <= 0) {
       reason = `오늘(${dateKey}) ${BB_SPARRING_CONFIG.LABEL} 도전 횟수(${BB_SPARRING_CONFIG.DAILY_LIMIT}/${BB_SPARRING_CONFIG.DAILY_LIMIT})를 모두 사용했습니다.`;
     }
@@ -2386,6 +2392,7 @@
       kstDayName: dayNames[day],
       isOpenDay,
       isWednesday,
+      isWedEveningBlocked: isWedBlocked,
       dailyLimit: BB_SPARRING_CONFIG.DAILY_LIMIT,
       used,
       remaining,

@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v160";
+  const BRIDGE_VERSION_V133 = "v163";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -567,6 +567,295 @@
     return String(nick).trim();
   }
 
+  // v163: 주간 격투 퀴즈 미션 서버 DB 검증 캐시 (절대 로컬 추측 금지)
+  let cachedWeeklyQuizProgressV161 = {
+    ok: false,
+    state: "idle",
+    weekKey: "",
+    plays: 0,
+    questionsAnswered: 0,
+    part1Ready: false,
+    part2Ready: false,
+    checkedAt: 0,
+    source: "",
+    error: ""
+  };
+  let quizProgressInflightV161 = null;
+
+  function normalizeNickKeyV161(nick) {
+    let s = String(nick || "");
+    if (typeof s.normalize === "function") {
+      try { s = s.normalize("NFC"); } catch (e) {}
+    }
+    return s.replace(/[\u200B-\u200D\uFEFF]/g, "").toLowerCase().replace(/[\s_]+/g, "").trim();
+  }
+
+  function fetchWeeklyQuizProgressV161(force) {
+    const user = getCurrentUser();
+    const { currentWeekKey } = getKstWeekKeys();
+    const nick = String((user && (user.nickname || user.displayName)) || "").trim();
+    if (!user || !user.isAuthenticated || !nick || isGuestGymName(nick)) {
+      cachedWeeklyQuizProgressV161 = {
+        ok: false,
+        state: "error",
+        weekKey: currentWeekKey,
+        plays: 0,
+        questionsAnswered: 0,
+        part1Ready: false,
+        part2Ready: false,
+        checkedAt: Date.now(),
+        source: "auth",
+        error: "PIN 로그인 필요"
+      };
+      return Promise.resolve(Object.assign({}, cachedWeeklyQuizProgressV161));
+    }
+
+    if (
+      !force &&
+      cachedWeeklyQuizProgressV161.state === "ok" &&
+      cachedWeeklyQuizProgressV161.weekKey === currentWeekKey &&
+      (Date.now() - cachedWeeklyQuizProgressV161.checkedAt) < 30000
+    ) {
+      return Promise.resolve(Object.assign({}, cachedWeeklyQuizProgressV161));
+    }
+
+    if (quizProgressInflightV161) return quizProgressInflightV161;
+
+    cachedWeeklyQuizProgressV161 = Object.assign({}, cachedWeeklyQuizProgressV161, {
+      state: "loading",
+      weekKey: currentWeekKey,
+      error: ""
+    });
+
+    const userNorm = normalizeNickKeyV161(nick);
+    const applyOk = function (plays, answered, source) {
+      const p = Math.max(0, Number(plays || 0));
+      const a = Math.max(0, Number(answered || 0));
+      cachedWeeklyQuizProgressV161 = {
+        ok: true,
+        state: "ok",
+        weekKey: currentWeekKey,
+        plays: p,
+        questionsAnswered: a,
+        part1Ready: a >= 3,
+        part2Ready: a >= 10,
+        checkedAt: Date.now(),
+        source: source || "bnbc_quiz_scores",
+        error: ""
+      };
+      if (mountedHandle && typeof mountedHandle.render === "function") {
+        try { mountedHandle.render(); } catch (eR) {}
+      }
+      return Object.assign({}, cachedWeeklyQuizProgressV161);
+    };
+
+    const applyErr = function (err) {
+      cachedWeeklyQuizProgressV161 = {
+        ok: false,
+        state: "error",
+        weekKey: currentWeekKey,
+        plays: 0,
+        questionsAnswered: 0,
+        part1Ready: false,
+        part2Ready: false,
+        checkedAt: Date.now(),
+        source: "error",
+        error: (err && err.message) ? String(err.message) : "DB 재연동 필요"
+      };
+      if (mountedHandle && typeof mountedHandle.render === "function") {
+        try { mountedHandle.render(); } catch (eR) {}
+      }
+      return Object.assign({}, cachedWeeklyQuizProgressV161);
+    };
+
+    quizProgressInflightV161 = callRpc("get_bnbc_mma_weekly_quiz_progress", {
+      p_nickname: nick,
+      p_pin: user.pin || null
+    })
+      .then(function (res) {
+        if (res && res.ok === true) {
+          return applyOk(res.plays, res.questions_answered, res.source || "get_bnbc_mma_weekly_quiz_progress");
+        }
+        return applyErr(new Error((res && (res.message || res.error)) || "DB 응답 오류"));
+      })
+      .catch(function (err) {
+        // v163 RPC가 아직 Supabase에 미배포(404)된 경우 기존 주간 랭킹 RPC로 실제 DB 검증
+        if (isMissingDbError(err)) {
+          return callRpc("get_bnbc_quiz_ranking_weekly", { p_level: null, p_limit: 50 })
+            .then(function (rows) {
+              if (!Array.isArray(rows)) return applyErr(new Error("주간 랭킹 응답 형식 오류"));
+              let totalPlays = 0;
+              rows.forEach(function (r) {
+                const rn = normalizeNickKeyV161(r && (r.nickname || r.nick));
+                if (rn && rn === userNorm) {
+                  totalPlays += Math.max(0, Number(r.plays || 0));
+                }
+              });
+              // get_bnbc_quiz_ranking_weekly는 완료된 라운드(plays, 회당 20문항)를 반환
+              return applyOk(totalPlays, totalPlays * 20, "get_bnbc_quiz_ranking_weekly");
+            })
+            .catch(applyErr);
+        }
+        return applyErr(err);
+      })
+      .finally(function () {
+        quizProgressInflightV161 = null;
+      });
+
+    return quizProgressInflightV161;
+  }
+
+  root.__bnbcRefreshQuizMissionV161 = function (force) {
+    return fetchWeeklyQuizProgressV161(Boolean(force));
+  };
+
+  // v163: 직전 주 LV.1~LV.5 퀴즈 1등 유지 보상 서버 DB 검증 캐시 (최소 기준 점수 상수화)
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 18000;
+  let cachedQuizLevelRewardsV162 = {
+    ok: false,
+    state: "idle",
+    prevWeekKey: "",
+    minScore: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+    levels: [],
+    checkedAt: 0,
+    source: "",
+    error: ""
+  };
+  let quizLevelRewardsInflightV162 = null;
+
+  function fetchQuizLevelRewardsV162(force) {
+    const user = getCurrentUser();
+    const { lastClosedWeekKey } = getKstWeekKeys();
+    const nick = String((user && (user.nickname || user.displayName)) || "").trim();
+    if (!user || !user.isAuthenticated || !nick || isGuestGymName(nick)) {
+      cachedQuizLevelRewardsV162 = {
+        ok: false,
+        state: "error",
+        prevWeekKey: lastClosedWeekKey,
+        minScore: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+        levels: [],
+        checkedAt: Date.now(),
+        source: "auth",
+        error: "PIN 로그인 필요"
+      };
+      return Promise.resolve(Object.assign({}, cachedQuizLevelRewardsV162));
+    }
+
+    if (
+      !force &&
+      cachedQuizLevelRewardsV162.state === "ok" &&
+      cachedQuizLevelRewardsV162.prevWeekKey === lastClosedWeekKey &&
+      (Date.now() - cachedQuizLevelRewardsV162.checkedAt) < 30000
+    ) {
+      return Promise.resolve(Object.assign({}, cachedQuizLevelRewardsV162));
+    }
+
+    if (quizLevelRewardsInflightV162) return quizLevelRewardsInflightV162;
+
+    cachedQuizLevelRewardsV162 = Object.assign({}, cachedQuizLevelRewardsV162, {
+      state: "loading",
+      prevWeekKey: lastClosedWeekKey,
+      error: ""
+    });
+
+    const userNorm = normalizeNickKeyV161(nick);
+    const cashMap = { 1: 20, 2: 30, 3: 100, 4: 200, 5: 300 };
+
+    const applyOk = function (prevKey, minSc, levels, source) {
+      cachedQuizLevelRewardsV162 = {
+        ok: true,
+        state: "ok",
+        prevWeekKey: prevKey || lastClosedWeekKey,
+        minScore: Number(minSc != null ? minSc : QUIZ_LEVEL_CHAMP_MIN_SCORE_V162),
+        levels: Array.isArray(levels) ? levels : [],
+        checkedAt: Date.now(),
+        source: source || "bnbc_quiz_scores",
+        error: ""
+      };
+      if (mountedHandle && typeof mountedHandle.render === "function") {
+        try { mountedHandle.render(); } catch (eR) {}
+      }
+      return Object.assign({}, cachedQuizLevelRewardsV162);
+    };
+
+    const applyErr = function (err) {
+      cachedQuizLevelRewardsV162 = {
+        ok: false,
+        state: "error",
+        prevWeekKey: lastClosedWeekKey,
+        minScore: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+        levels: [],
+        checkedAt: Date.now(),
+        source: "error",
+        error: (err && err.message) ? String(err.message) : "DB 재연동 필요"
+      };
+      if (mountedHandle && typeof mountedHandle.render === "function") {
+        try { mountedHandle.render(); } catch (eR) {}
+      }
+      return Object.assign({}, cachedQuizLevelRewardsV162);
+    };
+
+    quizLevelRewardsInflightV162 = callRpc("get_bnbc_mma_weekly_quiz_level_rewards", {
+      p_nickname: nick,
+      p_min_score: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162
+    })
+      .then(function (res) {
+        if (res && res.ok === true && Array.isArray(res.levels)) {
+          return applyOk(res.prev_week_key, res.min_score, res.levels, res.source || "get_bnbc_mma_weekly_quiz_level_rewards");
+        }
+        return applyErr(new Error((res && (res.message || res.error)) || "DB 응답 오류"));
+      })
+      .catch(function (err) {
+        if (isMissingDbError(err)) {
+          return callRpc("get_bnbc_quiz_ranking_last_week", { p_level: null, p_limit: 200 })
+            .then(function (rows) {
+              if (!Array.isArray(rows)) return applyErr(new Error("직전 주 랭킹 응답 형식 오류"));
+              const levels = [1, 2, 3, 4, 5].map(function (lv) {
+                const lvRows = rows.filter(function (r) { return Number(r && r.level) === lv; });
+                let topScore = 0;
+                lvRows.forEach(function (r) {
+                  const sc = Number(r.best_score || r.score || 0);
+                  if (sc > topScore) topScore = sc;
+                });
+                const topRows = topScore > 0 ? lvRows.filter(function (r) { return Number(r.best_score || r.score || 0) === topScore; }) : [];
+                let userBest = 0;
+                lvRows.forEach(function (r) {
+                  if (normalizeNickKeyV161(r.nickname || r.nick) === userNorm) {
+                    const sc = Number(r.best_score || r.score || 0);
+                    if (sc > userBest) userBest = sc;
+                  }
+                });
+                const isFirst = userBest > 0 && userBest === topScore;
+                return {
+                  level: lv,
+                  min_score: QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+                  top_score: topScore,
+                  top_nickname: topRows.length ? topRows.map(function (r) { return String(r.nickname || r.nick || "익명"); }).join(", ") : null,
+                  is_tied: topRows.length > 1,
+                  user_best_score: userBest,
+                  user_is_first: isFirst,
+                  user_qualified: isFirst && userBest >= QUIZ_LEVEL_CHAMP_MIN_SCORE_V162,
+                  reward_tickets: 1,
+                  reward_cash_man: cashMap[lv]
+                };
+              });
+              return applyOk(lastClosedWeekKey, QUIZ_LEVEL_CHAMP_MIN_SCORE_V162, levels, "get_bnbc_quiz_ranking_last_week");
+            })
+            .catch(applyErr);
+        }
+        return applyErr(err);
+      })
+      .finally(function () {
+        quizLevelRewardsInflightV162 = null;
+      });
+
+    return quizLevelRewardsInflightV162;
+  }
+
+  root.__bnbcRefreshQuizLevelRewardsV162 = function (force) {
+    return fetchQuizLevelRewardsV162(Boolean(force));
+  };
+
   function refreshBnbcRewardFeeds() {
     const { currentWeekKey, lastClosedWeekKey } = getKstWeekKeys();
 
@@ -624,7 +913,9 @@
       })
       .catch(function () {});
 
-    return Promise.all([pQuiz, pPred]);
+    const pQuizMission = fetchWeeklyQuizProgressV161(true);
+    const pQuizLv = fetchQuizLevelRewardsV162(true);
+    return Promise.all([pQuiz, pPred, pQuizMission, pQuizLv]);
   }
 
   /**
@@ -980,6 +1271,22 @@
 
       getWeeklyQuizResult: function () {
         return cachedWeeklyQuizResult;
+      },
+
+      getWeeklyQuizProgress: function () {
+        return Object.assign({}, cachedWeeklyQuizProgressV161);
+      },
+
+      refreshWeeklyQuizProgress: function (force) {
+        return fetchWeeklyQuizProgressV161(Boolean(force));
+      },
+
+      getQuizLevelRewards: function () {
+        return Object.assign({}, cachedQuizLevelRewardsV162);
+      },
+
+      refreshQuizLevelRewards: function (force) {
+        return fetchQuizLevelRewardsV162(Boolean(force));
       },
 
       hasPendingSave: function () {
@@ -1719,6 +2026,18 @@
     scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
     recordAuditEvent: recordAuditEventV138,
     getAuditEvents: function () { return _v138AuditEvents.slice(); },
+    getWeeklyQuizProgress: function () {
+      return Object.assign({}, cachedWeeklyQuizProgressV161);
+    },
+    refreshWeeklyQuizProgress: function (force) {
+      return fetchWeeklyQuizProgressV161(Boolean(force));
+    },
+    getQuizLevelRewards: function () {
+      return Object.assign({}, cachedQuizLevelRewardsV162);
+    },
+    refreshQuizLevelRewards: function (force) {
+      return fetchQuizLevelRewardsV162(Boolean(force));
+    },
     syncAuthNow: function (force) {
       if (typeof root.__bnbcMmaSyncAuthNow === "function") {
         root.__bnbcMmaSyncAuthNow(!!force);
