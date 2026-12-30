@@ -63,26 +63,267 @@
 
   const GYM_MOVE_COSTS_V140 = { 1: 0, 2: 600, 3: 6000, 4: 15000, 5: 40000 };
 
+  // v143: 3단계 스폰서 시스템 (리스크·리턴 & 챔피언 조건부 해금/강등)
+  const SPONSORS_V143 = [
+    {
+      id: "FITNESS",
+      name: "지역 피트니스 체인",
+      shortName: "피트니스 체인",
+      baseWeekly: 250,
+      tier: 1,
+      requireChamp: false,
+      riskLevel: "LOW",
+      riskBadge: "무패널티 · 안정형",
+      riskSummary: "패널티 없음 · 누구나 언제든 계약 가능",
+      demoteTo: null
+    },
+    {
+      id: "SUPPLEMENT",
+      name: "보충제 전문 기업",
+      shortName: "보충제 기업",
+      baseWeekly: 400,
+      tier: 2,
+      requireChamp: false,
+      riskLevel: "MEDIUM",
+      riskBadge: "중간 리스크",
+      riskSummary: "패배/부상 시 위약금 -200만 · 평판 -10 (무사고 시 12% 확률 성분·SNS 구설수: 스폰서금 30% 삭감 · 평판 -10)",
+      demoteTo: null
+    },
+    {
+      id: "GLOBAL",
+      name: "글로벌 브랜드",
+      shortName: "글로벌 브랜드",
+      baseWeekly: 800,
+      tier: 3,
+      requireChamp: true,
+      riskLevel: "HIGH",
+      riskBadge: "고위험 · 챔피언 전용",
+      riskSummary: "챔피언 1명+ 보유 시 해금 · 벨트 전부 상실 시 보충제 전문 기업(400만) 자동 강등 · 패배/방어 실패/부상 시 위약금 -500만 · 평판 -20 (무사고 시 15% 확률 브랜드 훼손: 스폰서금 50% 삭감 · 평판 -20)",
+      demoteTo: "보충제 전문 기업"
+    }
+  ];
+
+  function getSponsorDefV143(idOrName) {
+    const key = String(idOrName || "").trim();
+    if (!key) return null;
+    const low = key.toLowerCase();
+    return SPONSORS_V143.find(s =>
+      s.id.toLowerCase() === low ||
+      s.name === key ||
+      s.shortName === key ||
+      (s.id === "GLOBAL" && /글로벌/.test(key)) ||
+      (s.id === "SUPPLEMENT" && /보충제/.test(key)) ||
+      (s.id === "FITNESS" && /피트니스/.test(key))
+    ) || null;
+  }
+
+  function isSameUserIdV143(a, b) {
+    const sa = String(a || "").trim().toLowerCase();
+    const sb = String(b || "").trim().toLowerCase();
+    return Boolean(sa && sb && sa === sb);
+  }
+
+  function countBeltsObjV143(belts) {
+    if (!belts) return 0;
+    if (typeof belts === "number") return belts > 0 ? belts : 0;
+    if (Array.isArray(belts)) return belts.filter(Boolean).length;
+    if (typeof belts === "object") {
+      let n = 0;
+      for (const [k, v] of Object.entries(belts)) {
+        if (!v) continue;
+        if (k === "count" || k === "total") {
+          const num = Number(v);
+          if (Number.isFinite(num) && num > 0) n += num;
+        } else if (typeof v === "boolean") {
+          if (v) n += 1;
+        } else if (typeof v === "number") {
+          if (v > 0) n += v;
+        } else if (typeof v === "object") {
+          n += 1;
+        } else if (typeof v === "string" && v.trim() && v.trim().toLowerCase() !== "none") {
+          n += 1;
+        }
+      }
+      return n;
+    }
+    return 0;
+  }
+
+  function accountHasChampionBeltV143(account, league, userId) {
+    if (!account || typeof account !== "object") return false;
+    const uidCandidates = [userId, account.userId, account.memberId, account.nickname].filter(Boolean);
+    const activeFighters = [];
+    if (account.roster && typeof account.roster === "object") {
+      ["LIGHT", "HEAVY"].forEach(wc => {
+        const arr = Array.isArray(account.roster[wc]) ? account.roster[wc] : [];
+        arr.forEach(f => { if (f && !f.isRetired) activeFighters.push(f); });
+      });
+    }
+    const fighterIds = new Set(activeFighters.map(f => f.id).filter(Boolean));
+
+    // 1) league.divisions[wc].champion (정본 라이브 상태)
+    if (league && league.divisions && typeof league.divisions === "object") {
+      for (const wc of ["LIGHT", "HEAVY"]) {
+        const ch = league.divisions[wc] && league.divisions[wc].champion;
+        if (!ch) continue;
+        if (uidCandidates.some(u => isSameUserIdV143(u, ch.userId))) return true;
+        if (ch.fighterId && fighterIds.has(ch.fighterId)) return true;
+      }
+    }
+    // 2) account.belts (get_bnbc_mma_hub 및 로컬 동기화 구조)
+    if (countBeltsObjV143(account.belts) > 0) return true;
+    // 3) account.champion (get_bnbc_mma_hub 및 단일 챔피언 슬롯 구조)
+    if (account.champion && typeof account.champion === "object") {
+      if (account.champion.fighterId || account.champion.userId || account.champion.LIGHT || account.champion.HEAVY) {
+        return true;
+      }
+    } else if (typeof account.champion === "string" && account.champion.trim()) {
+      return true;
+    } else if (account.champion === true) {
+      return true;
+    }
+    // 4) 로스터 파이터 플래그
+    if (activeFighters.some(f => f.isChampion === true)) return true;
+    return false;
+  }
+
+  function syncAccountBeltSnapshotV143(account, league, userId, wc, championObjOrNull) {
+    if (!account || typeof account !== "object") return;
+    if (!account.belts || typeof account.belts !== "object" || Array.isArray(account.belts)) {
+      account.belts = {};
+    }
+    if (championObjOrNull) {
+      account.belts[wc] = {
+        fighterId: championObjOrNull.fighterId,
+        fighterName: championObjOrNull.fighterName || "",
+        wonWeek: championObjOrNull.wonWeek || 0,
+        defenses: championObjOrNull.defenses || 0
+      };
+      account.champion = {
+        userId: championObjOrNull.userId || userId || "",
+        fighterId: championObjOrNull.fighterId,
+        fighterName: championObjOrNull.fighterName || "",
+        weightClass: wc
+      };
+    } else {
+      delete account.belts[wc];
+      if (account.champion && typeof account.champion === "object" && account.champion.weightClass === wc) {
+        const remWc = wc === "LIGHT" ? "HEAVY" : "LIGHT";
+        const rem = account.belts[remWc];
+        account.champion = rem ? { userId: userId || "", fighterId: rem.fighterId, fighterName: rem.fighterName || "", weightClass: remWc } : null;
+      }
+    }
+  }
+
+  function appendSponsorLogV143(account, msg, kind = "INFO", weekKey = "") {
+    if (!account || typeof account !== "object") return;
+    if (!Array.isArray(account.sponsorLogs)) account.sponsorLogs = [];
+    account.sponsorLogs.unshift({ weekKey: weekKey || account.weekKey || "", kind, msg, ts: Date.now() });
+    if (account.sponsorLogs.length > 20) account.sponsorLogs.length = 20;
+  }
+
+  function enforceGlobalSponsorEligibilityV143(account, league, userId, reason = "챔피언 벨트 상실") {
+    if (!account || !account.sponsor) return { demoted: false };
+    const def = getSponsorDefV143(account.sponsor.id || account.sponsor.name);
+    if (!def || def.id !== "GLOBAL") return { demoted: false };
+    if (accountHasChampionBeltV143(account, league, userId)) return { demoted: false };
+    const fallback = getSponsorDefV143("SUPPLEMENT");
+    account.sponsor = {
+      id: fallback.id,
+      name: fallback.name,
+      baseWeekly: fallback.baseWeekly,
+      tier: fallback.tier,
+      demotedFrom: def.name,
+      demotedAt: Date.now()
+    };
+    const msg = `[스폰서 자동 강등] ${reason} → ${def.name}(${def.baseWeekly}만)에서 ${fallback.name}(${fallback.baseWeekly}만)으로 전환되었습니다.`;
+    appendSponsorLogV143(account, msg, "DEMOTE");
+    return { demoted: true, from: def.name, to: fallback.name, message: msg };
+  }
+
+  function applySponsorPenaltyV143(account, sponsorDef, ctx, rng) {
+    const events = [];
+    let incomeCut = 0;
+    let penaltyFee = 0;
+    let repDelta = 0;
+    if (!account || !sponsorDef || sponsorDef.riskLevel === "LOW") {
+      return { incomeCut, penaltyFee, repDelta, events };
+    }
+    const baseIncome = Math.max(0, Number(ctx.sponsorIncome || 0));
+    if (sponsorDef.id === "SUPPLEMENT") {
+      const reasons = [];
+      if (ctx.lostMatch) reasons.push("경기 패배");
+      if (ctx.hasInjury) reasons.push("소속 파이터 부상");
+      if (reasons.length > 0) {
+        penaltyFee = 200;
+        repDelta = -10;
+        events.push(`[보충제 기업 패널티] ${reasons.join("·")} 발생 → 위약금 -200만 · 평판 -10`);
+      } else if (typeof rng === "function" && rng() < 0.12) {
+        incomeCut = Math.round(baseIncome * 0.30);
+        repDelta = -10;
+        events.push(`[보충제 기업 구설수] 성분·SNS 구설수 발생 → 스폰서금 -${incomeCut}만(30% 삭감) · 평판 -10`);
+      }
+    } else if (sponsorDef.id === "GLOBAL") {
+      const reasons = [];
+      if (ctx.lostTitleDefense) reasons.push("타이틀 방어 실패");
+      else if (ctx.lostMatch) reasons.push("경기 패배");
+      if (ctx.hasInjury) reasons.push("소속 파이터 부상");
+      if (reasons.length > 0) {
+        penaltyFee = 500;
+        repDelta = -20;
+        events.push(`[글로벌 브랜드 패널티] ${reasons.join("·")} 발생 → 위약금 -500만 · 평판 -20`);
+      } else if (typeof rng === "function" && rng() < 0.15) {
+        incomeCut = Math.round(baseIncome * 0.50);
+        repDelta = -20;
+        events.push(`[글로벌 브랜드 이미지 훼손] 대외 구설수 발생 → 스폰서금 -${incomeCut}만(50% 삭감) · 평판 -20`);
+      }
+    }
+    if (repDelta !== 0) {
+      account.alignment = clamp(Number(account.alignment || 0) + repDelta, -100, 100);
+    }
+    events.forEach(msg => appendSponsorLogV143(account, msg, "PENALTY", ctx.weekKey));
+    return { incomeCut, penaltyFee, repDelta, events };
+  }
+
+
   const GYM_ROOMS_V140 = [
     // T2 동네 체육관 (거친 기초·체력·근성)
     { id: "t2_bag",       minTier: 2, type: "STAT",     name: "낡은 샌드백 존",          cost: 80,  weeklyLimit: 2, stats: { STR: 0.8, POW: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "타격(STR)·파워(POW) 소폭 강화" },
     { id: "t2_circuit",   minTier: 2, type: "STAT",     name: "체력 서킷 코너",          cost: 70,  weeklyLimit: 2, stats: { CRD: 0.8, CHN: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "체력(CRD)·턱(CHN) 기초 단련" },
-    { id: "t2_mat",       minTier: 2, type: "POLISH",   name: "기본기 매트",             cost: 90,  weeklyLimit: 2, stats: {},                     manualExp: 2,  fatigue: 0,   rehabWeeks: 0, moveExp: 35,  desc: "선택 기술 숙련 EXP +35 · 단련 교재 +2" },
+    { id: "t2_mat",       minTier: 2, type: "POLISH",   name: "기본기 매트",             cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 2,  fatigue: 0,   rehabWeeks: 0, moveExp: 35,  desc: "보유 기술 숙련 EXP +35 · 단련 교재 +2" },
     // T3 프로 아카데미 (체계적 전술·스파링·기술 분석)
     { id: "t3_cage",      minTier: 3, type: "STAT",     name: "프로 스파링 케이지",      cost: 180, weeklyLimit: 2, stats: { STR: 0.6, SPD: 0.6, POW: 0.6, CRD: 0.6 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "실전 타격·속도·파워·체력 균형 성장" },
     { id: "t3_grappling", minTier: 3, type: "STAT",     name: "그래플링 드릴 룸",       cost: 160, weeklyLimit: 2, stats: { WR: 1.1, BJJ: 1.1 },  manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "레슬링(WR)·주짓수(BJJ) 집중 연마" },
-    { id: "t3_video",     minTier: 3, type: "POLISH",   name: "기술 비디오 분석실",      cost: 200, weeklyLimit: 2, stats: {},                     manualExp: 4,  fatigue: 0,   rehabWeeks: 0, moveExp: 60,  desc: "선택 기술 숙련 EXP +60 · 단련 교재 +4" },
+    { id: "t3_video",     minTier: 3, type: "POLISH",   name: "기술 비디오 분석실",      cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 4,  fatigue: 0,   rehabWeeks: 0, moveExp: 60,  desc: "보유 기술 숙련 EXP +60 · 단련 교재 +4" },
     { id: "t3_ice",       minTier: 3, type: "RECOVERY", name: "리커버리 아이스 배스",    cost: 150, weeklyLimit: 1, stats: {},                     manualExp: 0,  fatigue: -22, rehabWeeks: 1, moveExp: 0,   desc: "피로 -22 · 부상 회복 보조 -1주" },
     // T4 월드 클래스 랩 (과학적 최적화·시그니처 연마)
     { id: "t4_biomech",   minTier: 4, type: "STAT",     name: "바이오메카닉스 퍼포먼스 룸", cost: 350, weeklyLimit: 2, stats: { SPD: 1.0, STR: 1.0, POW: 1.0, CRD: 1.0 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "SPD·STR·POW·CRD 정밀 성장" },
     { id: "t4_neuro",     minTier: 4, type: "STAT",     name: "멘탈·뉴로 포커스 챔버",  cost: 300, weeklyLimit: 2, stats: { MNT: 1.4, CHN: 1.4 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "멘탈(MNT)·턱(CHN) 집중 강화" },
-    { id: "t4_siglab",    minTier: 4, type: "POLISH",   name: "시그니처 연구 랩",        cost: 400, weeklyLimit: 2, stats: {},                     manualExp: 6,  fatigue: 0,   rehabWeeks: 0, moveExp: 95,  desc: "기술/시그니처 숙련 EXP +95 · 단련 교재 +6" },
+    { id: "t4_siglab",    minTier: 4, type: "POLISH",   name: "시그니처 연구 랩",        cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 6,  fatigue: 0,   rehabWeeks: 0, moveExp: 95,  desc: "보유 기술/시그니처 숙련 EXP +95 · 단련 교재 +6" },
     { id: "t4_medical",   minTier: 4, type: "RECOVERY", name: "스포츠 메디컬 센터",      cost: 320, weeklyLimit: 2, stats: {},                     manualExp: 0,  fatigue: -35, rehabWeeks: 1, moveExp: 0,   desc: "피로 -35 · 부상 회복 -1주" },
     // T5 월드클래스 퍼포먼스 랩 (4억 신규 정점 연구소)
     { id: "t5_ai_sim",    minTier: 5, type: "STAT",     name: "AI 모션 시뮬레이터",      cost: 600, weeklyLimit: 2, stats: { STR: 0.9, SPD: 0.9, CRD: 0.9, BJJ: 0.9, WR: 0.9, POW: 0.9, CHN: 0.9, MNT: 0.9 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "8스탯 전원 정밀 균형 강화(+0.9)" },
-    { id: "t5_grand_sig", minTier: 5, type: "POLISH",   name: "그랜드 시그니처 마스터 랩", cost: 700, weeklyLimit: 2, stats: {},                   manualExp: 10, fatigue: 0,   rehabWeeks: 0, moveExp: 140, desc: "기술/시그니처 숙련 EXP +140 · 단련 교재 +10" },
+    { id: "t5_grand_sig", minTier: 5, type: "POLISH",   name: "그랜드 시그니처 마스터 랩", cost: 100, weeklyLimit: 2, stats: {},                   manualExp: 10, fatigue: 0,   rehabWeeks: 0, moveExp: 140, desc: "보유 기술/시그니처 숙련 EXP +140 · 단련 교재 +10" },
     { id: "t5_hyper_pod", minTier: 5, type: "RECOVERY", name: "하이퍼 리커버리 포드",    cost: 550, weeklyLimit: 2, stats: {},                     manualExp: 0,  fatigue: -50, rehabWeeks: 2, moveExp: 0,   desc: "피로 -50 · 부상 고속 회복 -2주" }
   ];
+
+  function getFighterOwnedMovesV142(fighter) {
+    if (!fighter || typeof fighter !== "object") return [];
+    const seen = new Set();
+    const out = [];
+    const add = (m) => {
+      const id = (m && typeof m === "object") ? String(m.id || m.code || "").trim() : String(m || "").trim();
+      if (!id || id === "BASIC_COMBO" || seen.has(id)) return;
+      seen.add(id);
+      out.push(id);
+    };
+    if (fighter.signatureMove) add(fighter.signatureMove);
+    if (fighter.signature && (fighter.signature.id || fighter.signature.code)) add(fighter.signature.id || fighter.signature.code);
+    if (Array.isArray(fighter.moves)) fighter.moves.forEach(add);
+    if (Array.isArray(fighter.skills)) fighter.skills.forEach(add);
+    if (Array.isArray(fighter.learnedMoves)) fighter.learnedMoves.forEach(add);
+    return out;
+  }
 
   function getGymRoomUsageV140(account, roomId, weekKey) {
     const wk = String(weekKey || (account && account.weekKey) || "CURRENT");
@@ -113,6 +354,18 @@
       if (found) fighter = found;
     });
     if (!fighter) return { ok: false, message: "대상 파이터를 찾을 수 없습니다." };
+
+    let targetMove = "";
+    if (room.type === "POLISH") {
+      const ownedMoves = getFighterOwnedMovesV142(fighter);
+      if (ownedMoves.length === 0) {
+        return { ok: false, message: "보유한 기술이 없습니다." };
+      }
+      targetMove = String(moveId || "").trim();
+      if (!targetMove || !ownedMoves.includes(targetMove)) {
+        return { ok: false, message: "선택한 파이터가 실제로 보유한 기술만 연마할 수 있습니다." };
+      }
+    }
 
     account.cash = Number(account.cash || 0) - room.cost;
     if (!account.gymRoomUsage || typeof account.gymRoomUsage !== "object") account.gymRoomUsage = {};
@@ -145,7 +398,6 @@
 
     let moveResult = null;
     if (room.type === "POLISH" && room.moveExp > 0) {
-      const targetMove = String(moveId || fighter.signatureMove || (Array.isArray(fighter.moves) && fighter.moves[0]) || "BASIC_COMBO");
       if (!fighter.moveMastery || typeof fighter.moveMastery !== "object") fighter.moveMastery = {};
       const cur = fighter.moveMastery[targetMove] || { level: 1, exp: 0, hitBonus: 0, dmgBonus: 0 };
       let exp = Number(cur.exp || 0) + room.moveExp;
@@ -1353,7 +1605,18 @@
             gymName: winSide.acc.gymName || winSide.userId,
             wonWeek: league.currentWeek, wonWeekKey: match.weekKey || "", defenses: 0, healthyDodgeWeeks: 0
           };
-          beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} BB 챔피언 등극: ${winSide.f.name}!`;
+          syncAccountBeltSnapshotV143(winSide.acc, league, winSide.userId, match.weightClass, div.champion);
+          if (loseSide.acc) {
+            syncAccountBeltSnapshotV143(loseSide.acc, league, loseSide.userId, match.weightClass, null);
+            const demRes = enforceGlobalSponsorEligibilityV143(loseSide.acc, league, loseSide.userId, "타이틀 벨트 상실");
+            if (demRes.demoted) {
+              beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} BB 챔피언 등극: ${winSide.f.name}! · ${demRes.message}`;
+            } else {
+              beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} BB 챔피언 등극: ${winSide.f.name}!`;
+            }
+          } else {
+            beltEvent = `신규 ${match.weightClass === "LIGHT" ? "경량급" : "중량급"} BB 챔피언 등극: ${winSide.f.name}!`;
+          }
         }
         div.history.unshift({
           weekKey: match.weekKey || "",
@@ -1575,9 +1838,10 @@
         const champ = league.divisions[wc].champion;
         if (!champ || champ.userId !== userId) continue;
         const cf = findFighterInAccount(acc, champ.fighterId);
-        if (!cf) { league.divisions[wc].champion = null; continue; }
+        if (!cf) { league.divisions[wc].champion = null; syncAccountBeltSnapshotV143(acc, league, userId, wc, null); continue; }
         if ((cf.suspensionWeeks || 0) >= PVP_CONFIG.CHAMP_INJURY_VACATE_WEEKS) {
           league.divisions[wc].champion = null;
+          syncAccountBeltSnapshotV143(acc, league, userId, wc, null);
           league.divisions[wc].priorityChallengerId = cf.id;
           beltStrips.push(`${cf.name} 장기 부상(${cf.suspensionWeeks}주)으로 벨트 반납 (복귀 시 1순위 도전권 부여)`);
           continue;
@@ -1587,6 +1851,7 @@
           champ.healthyDodgeWeeks = (champ.healthyDodgeWeeks || 0) + 1;
           if (champ.healthyDodgeWeeks >= PVP_CONFIG.CHAMP_DODGE_STRIP_WEEKS) {
             league.divisions[wc].champion = null;
+            syncAccountBeltSnapshotV143(acc, league, userId, wc, null);
             beltStrips.push(`${cf.name} 정상 상태 ${PVP_CONFIG.CHAMP_DODGE_STRIP_WEEKS}주 연속 회피로 벨트 박탈`);
             continue;
           }
@@ -1594,13 +1859,32 @@
         champStipend += PVP_CONFIG.CHAMP_WEEKLY_STIPEND;
       }
 
+      const sponsorEvents = [];
+      const demCheck = enforceGlobalSponsorEligibilityV143(acc, league, userId, beltStrips.length ? "벨트 박탈·반납" : "챔피언 벨트 미보유");
+      if (demCheck.demoted) sponsorEvents.push(demCheck.message);
+
       let sponsorIncome = 0;
+      let sponsorPenaltyFee = 0;
       const hasSponsorWannabe = fighters.some(f => f.traits.includes("T_M04"));
       if (acc.sponsor && acc.sponsor.baseWeekly > 0) {
+        const spDef = getSponsorDefV143(acc.sponsor.id || acc.sponsor.name);
         let spMult = acc.alignment >= 20 ? 1.20 : acc.alignment <= -20 ? 0.80 : 1.00;
         if (hasSponsorWannabe) spMult += 0.15;
         if (acc.chickenDebuffWeeks > 0) spMult -= 0.20;
         sponsorIncome = Math.max(0, Math.round(acc.sponsor.baseWeekly * spMult));
+        const hasInjury = fighters.some(f => (f.suspensionWeeks || 0) > 0 && (!f.injury || f.injury.severity !== "MINOR"));
+        const lostMatch = Boolean(foughtInfo && !foughtInfo.isWin);
+        const lostTitleDefense = Boolean(foughtInfo && !foughtInfo.isWin && beltStrips.length > 0);
+        const spPen = applySponsorPenaltyV143(acc, spDef, {
+          weekKey,
+          sponsorIncome,
+          lostMatch,
+          lostTitleDefense,
+          hasInjury
+        }, rng);
+        if (spPen.incomeCut > 0) sponsorIncome = Math.max(0, sponsorIncome - spPen.incomeCut);
+        sponsorPenaltyFee = spPen.penaltyFee;
+        if (spPen.events.length) sponsorEvents.push(...spPen.events);
       }
 
       let hypeBonus = 0;
@@ -1608,7 +1892,7 @@
         hypeBonus = Math.round(foughtInfo.rep.purse.finish * 0.40);
       }
 
-      const sideJobIncome = acc.sideJob === "COACHING" ? 250 : acc.sideJob === "SEMINAR" ? 120 : 0;
+      const sideJobIncome = acc.sideJob === "COACHING" ? 300 : acc.sideJob === "SEMINAR" ? 150 : 0;
       const totalIncome = purseIncome + champStipend + sponsorIncome + hypeBonus + sideJobIncome;
 
       const fixedCost = gym.fixedWeekly;
@@ -1627,11 +1911,11 @@
         }
       }
 
-      const balanceBeforeInterest = acc.cash + totalIncome - (fixedCost + rosterCost + rehabCost);
+      const balanceBeforeInterest = acc.cash + totalIncome - (fixedCost + rosterCost + rehabCost + sponsorPenaltyFee);
       const loanInterest = (balanceBeforeInterest < 0 && acc.status !== "IDLE_WARN")
         ? Math.round(Math.abs(balanceBeforeInterest) * PVP_CONFIG.WEEKLY_LOAN_INTEREST) : 0;
 
-      const totalExpense = fixedCost + rosterCost + rehabCost + loanInterest;
+      const totalExpense = fixedCost + rosterCost + rehabCost + sponsorPenaltyFee + loanInterest;
       const netChange = totalIncome - totalExpense;
       acc.cash += netChange;
 
@@ -1679,7 +1963,7 @@
 
       settlementReports[userId] = {
         status: acc.status, bankruptcyState, totalIncome, totalExpense, netChange,
-        cashAfter: acc.cash, champStipend, sponsorLost, beltStrips, trainingLogs
+        cashAfter: acc.cash, champStipend, sponsorLost, sponsorPenaltyFee, sponsorEvents, beltStrips, trainingLogs
       };
     }
 
@@ -2102,7 +2386,7 @@
   }
 
   return {
-    PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
+    PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, SPONSORS_V143, getSponsorDefV143, accountHasChampionBeltV143, enforceGlobalSponsorEligibilityV143, applySponsorPenaltyV143, getFighterOwnedMovesV142, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
     ensureFighterModeRecords: ensureFighterModeRecordsPvp,
     resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
