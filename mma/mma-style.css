@@ -3173,25 +3173,61 @@
   box-shadow: 0 0 8px rgba(250, 204, 21, 0.28);
 }
 
-/* v144: 스탯 수치·증가분 겹침 방지 및 정렬 정리 */
+/* v144 / v156: 스탯 수치·증가분 겹침 방지 및 정렬 정리 */
+.mma-stat-mini-8 {
+  gap: 6px;
+}
+.mma-stat-mini-8 .mma-stat-cell {
+  padding: 5px 7px;
+  min-width: 0;
+}
 .mma-stat-top-line {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 4px;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+.mma-stat-top-line > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
 }
 .mma-stat-top-line > span:last-child {
   display: inline-flex;
   align-items: baseline;
-  gap: 2px;
+  gap: 3px;
   flex-shrink: 0;
+  margin-left: 4px;
+  white-space: nowrap;
 }
 .mma-stat-top-line small {
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* v156: 챔피언 고정 출전 골드 배지 */
+.mma-badge.champ-lock-v156 {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(251, 191, 36, 0.18));
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+  font-weight: 800;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.18);
+}
+@media (max-width: 480px) {
+  .mma-stat-mini-8 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .mma-stat-top-line {
+    font-size: 0.71rem;
+  }
 }
 
 /* v150: hover tooltip physical/stance row & bidirectional resync controls */

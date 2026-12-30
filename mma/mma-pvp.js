@@ -1759,7 +1759,16 @@
         f.condition = clamp(round2((f.condition || 1.0) - condLoss), 0.72, 1.05);
         f.training = Math.min(100, (f.training || 0) + (isWin ? 6 : 4));
 
-        const newSusp = Math.max(f.forcedInjury !== "NONE" ? (f.suspensionWeeks || 0) : 0, rep.totalSuspensionWeeks);
+        let _v156LiveSusp = rep.totalSuspensionWeeks || 0;
+        if (_v156LiveSusp === 0) {
+          const _v156Inj = rollBoutInjuryV156(f, "BB_LIVE");
+          if (_v156Inj && _v156Inj.occurred) {
+            _v156LiveSusp = _v156Inj.weeks;
+            if (res && Array.isArray(res.logs)) res.logs.push(_v156Inj.log);
+            rep.injury = { occurred: true, severity: "MINOR", part: _v156Inj.part, rehabCostPerWeek: _v156Inj.weeks >= 2 ? 120 : 0 };
+          }
+        }
+        const newSusp = Math.max(f.forcedInjury !== "NONE" ? (f.suspensionWeeks || 0) : 0, _v156LiveSusp);
         f.suspensionWeeks = newSusp;
         f.injury = newSusp > 0 ? {
           severity: rep.injury.occurred ? rep.injury.severity : "MODERATE",
@@ -2215,14 +2224,25 @@
     ]
   };
 
+  function isWednesdayEveningBlockedKstV156(nowMs = Date.now()) {
+    const KST_OFFSET = 9 * 60 * 60 * 1000;
+    const d = new Date(nowMs + KST_OFFSET);
+    const dow = d.getUTCDay();
+    const hour = d.getUTCHours();
+    const minute = d.getUTCMinutes();
+    return dow === 3 && ((hour > 18) || (hour === 18 && minute >= 1));
+  }
+
   function getCasualSparringStatus(nowMs = Date.now()) {
     const dateKey = getKstDateKey(nowMs);
     const dow = getKstDayOfWeek(nowMs);
     const isWednesday = dow === 3;
-    const canChallenge = !isWednesday;
+    const isWedBlocked = isWednesdayEveningBlockedKstV156(nowMs);
+    const canChallenge = !isWedBlocked;
     return {
       canChallenge,
       isWednesday,
+      isWedEveningBlocked: isWedBlocked,
       dayOfWeek: dow,
       dateKey,
       label: CASUAL_SPARRING_CONFIG.LABEL,
@@ -2231,10 +2251,65 @@
       totalRounds: CASUAL_SPARRING_CONFIG.TOTAL_ROUNDS,
       durationSec: CASUAL_SPARRING_CONFIG.DURATION_SEC,
       aiTiers: CASUAL_SPARRING_CONFIG.AI_TIERS,
-      reason: isWednesday
-        ? "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다."
+      reason: isWedBlocked
+        ? "수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한"
         : ""
     };
+  }
+
+  // ===== v156: BB LIVE · BB 스파링 스타일/성향별 초저확률 부상 =====
+  const MINOR_INJURY_PARTS_V156 = ["손목 염좌", "정강이 타박", "눈썹 열상", "어깨 경미한 염좌", "갈비 타박", "무릎 경미한 염좌"];
+
+  function computeBoutInjuryChanceV156(fighter, mode = "BB_LIVE") {
+    const isLive = mode === "BB_LIVE";
+    const isSpar = mode === "BB_SPARRING";
+    if (!isLive && !isSpar) return { chance: 0, mode, base: 0, styleMult: 1, persMult: 1, chnFactor: 1 };
+    const base = isLive ? 0.015 : 0.008;
+    const f = fighter || {};
+    const styleTxt = `${f.specialtyPocket || ""} ${f.subPocket || ""} ${f.archetypeName || ""}`.toUpperCase();
+    let styleMult = 1.0;
+    if (/STRIKE|BRAWL|BOX|MUAY|난타|인파이트|복싱|무에타이|타격/.test(styleTxt)) {
+      styleMult = 1.25;
+    } else if (/OUTFIGHT|GRAPP|BJJ|COUNTER|SUB|아웃파이트|그래플링|주짓수|카운터|가드/.test(styleTxt)) {
+      styleMult = 0.72;
+    }
+    const persTxt = `${f.personality || ""} ${f.personalityName || ""}`.toUpperCase();
+    let persMult = 1.0;
+    if (/RECKLESS|AGGRESS|BRAWL|BERSERK|HOT|광전사|저돌|난타|호전/.test(persTxt)) {
+      persMult = 1.20;
+    } else if (/CALM|CAUT|TACTIC|DEFENS|IRON|냉정|신중|철벽|방어|지능/.test(persTxt)) {
+      persMult = 0.75;
+    }
+    const chn = Number((f.stats && f.stats.CHN) || 55);
+    const chnFactor = Math.max(0.65, Math.min(1.45, 1 + (55 - chn) * 0.015));
+    const traits = Array.isArray(f.traits) ? f.traits : [];
+    const flawMult = traits.includes("T_F01") ? 1.20 : 1.0;
+    const raw = base * styleMult * persMult * chnFactor * flawMult;
+    const minCap = isLive ? 0.003 : 0.002;
+    const maxCap = isLive ? 0.038 : 0.022;
+    const chance = Math.max(minCap, Math.min(maxCap, Math.round(raw * 10000) / 10000));
+    return { chance, mode, base, styleMult, persMult, chnFactor, flawMult };
+  }
+
+  function rollBoutInjuryV156(fighter, mode = "BB_LIVE", rng = Math.random) {
+    const info = computeBoutInjuryChanceV156(fighter, mode);
+    if (!fighter || info.chance <= 0) return { occurred: false, chance: 0, weeks: 0, part: "", log: "" };
+    if (rng() >= info.chance) return { occurred: false, chance: info.chance, weeks: 0, part: "", log: "" };
+    const weeks = rng() < 0.72 ? 1 : 2;
+    const idx = Math.floor(rng() * MINOR_INJURY_PARTS_V156.length) % MINOR_INJURY_PARTS_V156.length;
+    const part = MINOR_INJURY_PARTS_V156[idx];
+    fighter.injuredWeeks = Math.max(Number(fighter.injuredWeeks) || 0, weeks);
+    fighter.suspensionWeeks = Math.max(Number(fighter.suspensionWeeks) || 0, weeks);
+    fighter.injury = {
+      severity: "MINOR",
+      part,
+      rehabCostPerWeek: weeks >= 2 ? 120 : 0,
+      source: mode
+    };
+    const modeLabel = mode === "BB_LIVE" ? "BB LIVE" : "BB 스파링";
+    const pct = (info.chance * 100).toFixed(2);
+    const log = `[부상 발생] ${fighter.name || "선수"} — ${modeLabel} 중 경미한 ${part} (${weeks}주 결장, 발생 확률 ${pct}%)`;
+    return { occurred: true, chance: info.chance, weeks, part, severity: "MINOR", log };
   }
 
   function getKstDateKey(nowMs = Date.now()) {
@@ -2596,7 +2671,7 @@
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
     computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
     findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
-    BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, FOCUS_CAMP_STATS_V117, getSparringCapV117, getCasualCapV117, applyUnifiedMatchGrowth, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, computeBbSparringGrowth,
+    BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, FOCUS_CAMP_STATS_V117, getSparringCapV117, getCasualCapV117, applyUnifiedMatchGrowth, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, isWednesdayEveningBlockedKstV156, computeBoutInjuryChanceV156, rollBoutInjuryV156, computeBbSparringGrowth,
     validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,
     buildWeeklyMatchups, runFightNight, runSundaySettlement, wakeFromDormancy, getKstSeasonSchedule
   };

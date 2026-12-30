@@ -641,14 +641,228 @@
     return pruned;
   }
 
+  // ===== v156: 챔피언 고정 출전 & 부상 시 주간 1회 50% 공석·유지 대체 출전 =====
+  const CHAMP_LOCK_MSG_V156 = "챔피언은 부상 시를 제외하고 무조건 출전합니다";
+
+  function isFighterInjuredV156(f) {
+    if (!f) return false;
+    return (Number(f.injuredWeeks) || 0) > 0 || (Number(f.suspensionWeeks) || 0) > 0;
+  }
+
+  function _isUserMatchV156(targetId, me) {
+    const t = String(targetId || "").trim().toLowerCase();
+    if (!t) return false;
+    const keys = [store && store.currentUserId, me && me.userId, me && me.memberId, me && me.nickname]
+      .map(v => String(v || "").trim().toLowerCase())
+      .filter(Boolean);
+    return keys.includes(t);
+  }
+
+  function findMyDivisionChampionV156(me, wc) {
+    if (!me || !me.roster) return null;
+    const normWc = wc === "HEAVY" ? "HEAVY" : "LIGHT";
+    const div = store && store.league && store.league.divisions && store.league.divisions[normWc];
+    const champ = div && div.champion;
+    if (!champ || !champ.fighterId) return null;
+    const slot = Array.isArray(me.roster[normWc]) ? me.roster[normWc] : [];
+    const fighter = slot.find(f => f && !f.isRetired && !f.isReleased && String(f.id) === String(champ.fighterId));
+    if (!fighter) return null;
+    if (champ.userId && !_isUserMatchV156(champ.userId, me)) return null;
+    return { champ, fighter, wc: normWc };
+  }
+
+  function isHealthyChampionLockedV156(me, wc) {
+    const info = findMyDivisionChampionV156(me, wc);
+    if (!info) return null;
+    if (isFighterInjuredV156(info.fighter)) return null;
+    return info;
+  }
+
+  function findHealthyReplacementSameWcV156(me, wc, excludeFighterId) {
+    if (!me || !me.roster) return null;
+    const slot = Array.isArray(me.roster[wc]) ? me.roster[wc] : [];
+    const { pvp } = getEngines();
+    for (const cand of slot) {
+      if (!cand || cand.isRetired || cand.isReleased) continue;
+      if (String(cand.id) === String(excludeFighterId || "")) continue;
+      if (isFighterInjuredV156(cand)) continue;
+      if (pvp && typeof pvp.getFighterUnavailableReason === "function" && pvp.getFighterUnavailableReason(cand)) continue;
+      return cand;
+    }
+    return null;
+  }
+
+  function enforceChampionRulesV156(me, sched, opts = {}) {
+    if (!me || !me.roster) return { changed: false, notices: [], decisions: {} };
+    const wk = (sched && sched.weekKey) || getKstScheduleV98().weekKey;
+    const reg = opts.reg || loadBbLiveRegV100(wk);
+    const { pvp } = getEngines();
+    const rng = typeof opts.rng === "function" ? opts.rng : Math.random;
+    let changed = false;
+    let needsPersist = false;
+    const notices = [];
+    if (!me.championInjuryDecisions || typeof me.championInjuryDecisions !== "object") {
+      me.championInjuryDecisions = {};
+    }
+
+    for (const wc of ["LIGHT", "HEAVY"]) {
+      const info = findMyDivisionChampionV156(me, wc);
+      if (!info) continue;
+      const cf = info.fighter;
+      const cfName = normalizeFighterNameV122(cf.name);
+      const injured = isFighterInjuredV156(cf);
+
+      if (!injured) {
+        // 건강한 챔피언 = 무조건 고정 출전
+        const cur = reg[wc];
+        if (!cur || String(cur.fighterId) !== String(cf.id) || !cur.isChampionLocked) {
+          reg[wc] = {
+            userId: store.currentUserId,
+            weekKey: wk,
+            weightClass: wc,
+            fighterId: cf.id,
+            fighterName: cfName,
+            isChampionLocked: true,
+            registeredAtMs: (cur && String(cur.fighterId) === String(cf.id) && cur.registeredAtMs) || Date.now()
+          };
+          changed = true;
+          needsPersist = true;
+        }
+        continue;
+      }
+
+      // 부상 챔피언 = 주간 1회 50% 확률 판정 (새로고침해도 결과 고정)
+      const decKey = `${wk}_${wc}`;
+      let dec = me.championInjuryDecisions[decKey];
+      const isNewDecision = !(dec && String(dec.fighterId) === String(cf.id) && (dec.outcome === "VACATE" || dec.outcome === "HOLD"));
+
+      if (isNewDecision) {
+        const outcome = rng() < 0.5 ? "VACATE" : "HOLD";
+        const rep = findHealthyReplacementSameWcV156(me, wc, cf.id);
+        const repName = rep ? normalizeFighterNameV122(rep.name) : "";
+        let sponsorDemoted = null;
+
+        if (outcome === "VACATE") {
+          if (store.league && store.league.divisions && store.league.divisions[wc]) {
+            store.league.divisions[wc].champion = null;
+          }
+          if (pvp && typeof pvp.syncAccountBeltSnapshotV143 === "function") {
+            pvp.syncAccountBeltSnapshotV143(me, store.league, store.currentUserId, wc, null);
+          }
+          if (me.belts && typeof me.belts === "object") {
+            delete me.belts[wc];
+          }
+          cf.isChampion = false;
+          if (pvp && typeof pvp.enforceGlobalSponsorEligibilityV143 === "function") {
+            sponsorDemoted = pvp.enforceGlobalSponsorEligibilityV143(me, store.league, store.currentUserId, "챔피언 부상 벨트 공석");
+          }
+        }
+
+        const label = outcome === "VACATE" ? "챔피언 부상·벨트 공석" : "챔피언 부상·벨트 유지";
+        const msg = rep
+          ? `[${label}] ${repName} 선수가 대신 출전합니다.`
+          : `[${label}] 같은 체급에 출전 가능한 건강한 대체 선수가 없습니다.`;
+        const noticeType = outcome === "VACATE" ? "CHAMP_INJURY_VACATE" : "CHAMP_INJURY_HOLD";
+        const notice = {
+          type: noticeType,
+          weightClass: wc,
+          fromFighterId: cf.id,
+          fromFighterName: cfName,
+          toFighterId: rep ? rep.id : null,
+          toFighterName: rep ? repName : null,
+          reasonLabel: label,
+          outcome,
+          isNonTitle: outcome === "HOLD",
+          message: msg,
+          ts: Date.now()
+        };
+
+        dec = {
+          weekKey: wk,
+          wc,
+          fighterId: cf.id,
+          fighterName: cfName,
+          outcome,
+          isNonTitle: outcome === "HOLD",
+          replacementFighterId: rep ? rep.id : null,
+          replacementFighterName: rep ? repName : null,
+          sponsorDemoted: Boolean(sponsorDemoted && sponsorDemoted.demoted),
+          message: msg,
+          decidedAtMs: Date.now()
+        };
+        me.championInjuryDecisions[decKey] = dec;
+
+        if (rep) {
+          reg[wc] = {
+            userId: store.currentUserId,
+            weekKey: wk,
+            weightClass: wc,
+            fighterId: rep.id,
+            fighterName: repName,
+            autoReplaced: true,
+            isNonTitle: outcome === "HOLD",
+            isChampionLocked: false,
+            replacedFromFighterId: cf.id,
+            replacedFromFighterName: cfName,
+            replacementReason: label,
+            registeredAtMs: Date.now()
+          };
+        } else {
+          reg[wc] = null;
+        }
+        reg.notices = [notice].concat((Array.isArray(reg.notices) ? reg.notices : []).filter(n => !(n && n.weightClass === wc && (n.type === "CHAMP_INJURY_VACATE" || n.type === "CHAMP_INJURY_HOLD")))).slice(0, 12);
+        bbLiveAutoNotices = [notice].concat((Array.isArray(bbLiveAutoNotices) ? bbLiveAutoNotices : []).filter(n => !(n && n.weightClass === wc && (n.type === "CHAMP_INJURY_VACATE" || n.type === "CHAMP_INJURY_HOLD")))).slice(0, 12);
+        notices.push(notice);
+        changed = true;
+        needsPersist = true;
+      } else {
+        // 기존 판정 고정 유지 (재추첨 없음)
+        const cur = reg[wc];
+        if (dec.replacementFighterId && (!cur || String(cur.fighterId) === String(cf.id))) {
+          const repSlot = Array.isArray(me.roster[wc]) ? me.roster[wc] : [];
+          const rep = repSlot.find(x => x && !x.isRetired && !x.isReleased && String(x.id) === String(dec.replacementFighterId) && !isFighterInjuredV156(x));
+          if (rep) {
+            const label = dec.outcome === "VACATE" ? "챔피언 부상·벨트 공석" : "챔피언 부상·벨트 유지";
+            reg[wc] = {
+              userId: store.currentUserId,
+              weekKey: wk,
+              weightClass: wc,
+              fighterId: rep.id,
+              fighterName: normalizeFighterNameV122(rep.name),
+              autoReplaced: true,
+              isNonTitle: dec.outcome === "HOLD",
+              isChampionLocked: false,
+              replacedFromFighterId: cf.id,
+              replacedFromFighterName: cfName,
+              replacementReason: label,
+              registeredAtMs: Date.now()
+            };
+            changed = true;
+          }
+        }
+      }
+    }
+
+    if (changed) {
+      me.bbLiveReg = { weekKey: wk, LIGHT: reg.LIGHT || null, HEAVY: reg.HEAVY || null, updatedAtMs: Date.now() };
+      bbLiveCachedBracket = null;
+      saveBbLiveRegV100(reg);
+      if (needsPersist && !opts.skipPersist) {
+        try { persist(); } catch (e) {}
+      }
+    }
+    return { changed, notices, decisions: me.championInjuryDecisions };
+  }
+
   function auditBbLiveAutoReplacementV100(overrideReasonMap = {}, silent = false) {
     const { pvp } = getEngines();
     if (!pvp || typeof pvp.resolveAutoReplacementForUser !== "function") return [];
     const me = getMe();
     const sched = getKstScheduleV98();
     const reg = loadBbLiveRegV100(sched.weekKey);
-    let changed = pruneStaleAutoNoticesV149(reg, me);
-    const triggered = [];
+    const champAuditV156 = enforceChampionRulesV156(me, sched, { reg, skipPersist: true });
+    let changed = pruneStaleAutoNoticesV149(reg, me) || champAuditV156.changed;
+    const triggered = champAuditV156.notices.slice();
 
     for (const wc of ["LIGHT", "HEAVY"]) {
       const entry = reg[wc];
@@ -692,7 +906,9 @@
     }
 
     if (changed) {
+      me.bbLiveReg = { weekKey: sched.weekKey, LIGHT: reg.LIGHT || null, HEAVY: reg.HEAVY || null, updatedAtMs: Date.now() };
       saveBbLiveRegV100(reg);
+      try { persist(); } catch (e) {}
       if (!silent && triggered.length) showToast(triggered[0].message);
     } else {
       emitBbLiveStatusEventV100(reg);
@@ -3676,7 +3892,7 @@
     const pot = (meta.code === "MAINCARD" && hasBlackPotV110(fighter)) ? " has-black-pot" : "";
     const cls = opts.className || (opts.mode === "bust" ? "mma-avatar-bust" : "mma-avatar-box");
     const szStyle = opts.boxStyle || "";
-    return `<span class="${cls} mma-tier-frame tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(fighter.name || "")} (${esc(meta.name)})"><img src="${url}" alt="${esc(fighter.name || "파이터")}" style="object-fit:contain;image-rendering:pixelated;" loading="lazy" decoding="async" /></span>`;
+    return `<span class="${cls} mma-tier-frame tier-${key}${pot}"${szStyle ? ` style="${szStyle}"` : ""} title="${esc(normalizeFighterNameV122(fighter.name || ""))} (${esc(meta.name)})"><img src="${url}" alt="${esc(normalizeFighterNameV122(fighter.name || "파이터"))}" style="object-fit:contain;image-rendering:pixelated;" loading="lazy" decoding="async" /></span>`;
   }
 
   // v117-Step2: 집중 캠프 선택 즉시 저장 리스너
@@ -3706,7 +3922,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v155",
+      VERSION: "v156",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3722,7 +3938,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v155",
+      VERSION: "v156",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4877,9 +5093,14 @@
       const me = getMe();
       const f = ((me.roster && me.roster[normWc]) || []).find(x => x.id === fighterId);
       if (!f) { showToast("해당 체급 로스터에서 선수를 찾을 수 없습니다."); return; }
+      const lockedChampV156 = isHealthyChampionLockedV156(me, normWc);
+      if (lockedChampV156 && String(lockedChampV156.fighter.id) !== String(f.id)) {
+        showToast(CHAMP_LOCK_MSG_V156);
+        return;
+      }
       const { pvp } = getEngines();
       const unavail = pvp.getFighterUnavailableReason ? pvp.getFighterUnavailableReason(f) : null;
-      if (unavail) { showToast(`${f.name} 선수는 현재 출전 불가(${unavail.label}) 상태입니다.`); return; }
+      if (unavail) { showToast(`${normalizeFighterNameV122(f.name)} 선수는 현재 출전 불가(${unavail.label}) 상태입니다.`); return; }
 
       const reg = loadBbLiveRegV100(sched.weekKey);
       const prev = reg[normWc];
@@ -4924,6 +5145,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         return;
       }
       const normWc = wc === "HEAVY" ? "HEAVY" : "LIGHT";
+      const meLockV156 = getMe();
+      if (isHealthyChampionLockedV156(meLockV156, normWc)) {
+        showToast(CHAMP_LOCK_MSG_V156);
+        return;
+      }
       const reg = loadBbLiveRegV100(sched.weekKey);
       if (!reg[normWc]) return;
       reg[normWc] = null;
@@ -4942,10 +5168,47 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     },
 
     selectFighterForMatch(id) {
-      if (store.uiWeekly.phase !== "CAMP") { showToast("이미 이번 주 대진이 확정되었습니다."); return; }
-      store.uiWeekly.selectedFighterId = id;
-      getMe().checkedInThisWeek = true;
-      persist(); render();
+      const me = getMe();
+      const f = findMyFighter(id);
+      if (!f) { showToast("로스터에서 선수를 찾을 수 없습니다."); return; }
+      const normWc = f.weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+      const lockedChamp = isHealthyChampionLockedV156(me, normWc);
+      if (lockedChamp && String(lockedChamp.fighter.id) !== String(f.id)) {
+        showToast(CHAMP_LOCK_MSG_V156);
+        return;
+      }
+      const { pvp } = getEngines();
+      const unavail = (pvp && typeof pvp.getFighterUnavailableReason === "function") ? pvp.getFighterUnavailableReason(f) : null;
+      if (unavail || isFighterInjuredV156(f)) {
+        const reasonTxt = unavail ? unavail.label : `부상 결장(${Number(f.injuredWeeks) || Number(f.suspensionWeeks) || 0}주)`;
+        showToast(`${normalizeFighterNameV122(f.name)} 선수는 현재 출전 불가(${reasonTxt}) 상태입니다.`);
+        return;
+      }
+      const sched = getKstScheduleV98();
+      const reg = loadBbLiveRegV100(sched.weekKey);
+      const dispName = normalizeFighterNameV122(f.name);
+      reg[normWc] = {
+        userId: store.currentUserId,
+        weekKey: sched.weekKey,
+        weightClass: normWc,
+        fighterId: f.id,
+        fighterName: dispName,
+        isChampionLocked: Boolean(lockedChamp && String(lockedChamp.fighter.id) === String(f.id)),
+        registeredAtMs: Date.now()
+      };
+      reg.notices = (Array.isArray(reg.notices) ? reg.notices : []).filter(n => !(n && n.weightClass === normWc && n.type === "AUTO_REPLACE"));
+      bbLiveAutoNotices = (Array.isArray(bbLiveAutoNotices) ? bbLiveAutoNotices : []).filter(n => !(n && n.weightClass === normWc && n.type === "AUTO_REPLACE"));
+      me.bbLiveReg = { weekKey: sched.weekKey, LIGHT: reg.LIGHT || null, HEAVY: reg.HEAVY || null, updatedAtMs: Date.now() };
+      me.checkedInThisWeek = true;
+      store.uiWeekly.selectedFighterId = f.id;
+      bbLiveCachedBracket = null;
+      saveBbLiveRegV100(reg);
+      persist();
+      if (bridge && typeof bridge.registerBbLive === "function") {
+        try { bridge.registerBbLive({ season: sched.season, weekKey: sched.weekKey, weightClass: normWc, fighterId: f.id, fighterName: dispName }); } catch (e) {}
+      }
+      render();
+      showToast(`[${normWc === "HEAVY" ? "중량급" : "경량급"}] ${dispName} 이번 주 출전 지정 완료`);
     },
 
     updateFighterPlan(id, field, val) {
@@ -5186,6 +5449,21 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       mockMatch.seed = hashStrV96(`${mockMatch.matchId}|${myF.name}|${opp.fighter.name}`);
       mockMatch.startedAtMs = Date.now();
       mockMatch.isOfficial = false;
+      // v156: BB 스파링 종료 시 스타일/성향별 초저확률(기본 ~0.8%) 경미한 부상 판정
+      try {
+        const { pvp: _pvpInj } = getEngines();
+        if (_pvpInj && typeof _pvpInj.rollBoutInjuryV156 === "function") {
+          const injRes = _pvpInj.rollBoutInjuryV156(myF, "BB_SPARRING");
+          if (injRes && injRes.occurred) {
+            if (!mockMatch.result) mockMatch.result = { logs: [] };
+            if (!Array.isArray(mockMatch.result.logs)) mockMatch.result.logs = [];
+            mockMatch.result.logs.push(injRes.log);
+            enforceChampionRulesV156(getMe(), getKstScheduleV98());
+            persist();
+            showToast(injRes.log);
+          }
+        }
+      } catch (e) {}
       activeSubTab = "bbsparring";
       lastBellKey = "";
       viewerState.match = mockMatch;
@@ -5210,7 +5488,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     runCasualSparring() {
       const casualStatus = getCasualSparringStatusUiV105();
       if (!casualStatus.canChallenge) {
-        showToast(casualStatus.reason || "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다.");
+        showToast(casualStatus.reason || "수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한");
         return;
       }
       const { moves, gacha, combat } = getEngines();
@@ -5698,16 +5976,20 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   let sparringSelectedOppKeyV103 = "AUTO";
   let casualSelectedAiTierV105 = "UNDERCARD";
 
-  function getCasualSparringStatusUiV105() {
+  function getCasualSparringStatusUiV105(nowMs = Date.now()) {
     const { pvp } = getEngines();
-    if (pvp && typeof pvp.getCasualSparringStatus === "function") return pvp.getCasualSparringStatus();
-    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    if (pvp && typeof pvp.getCasualSparringStatus === "function") return pvp.getCasualSparringStatus(nowMs);
+    const kst = new Date(nowMs + 9 * 3600 * 1000);
     const dow = kst.getUTCDay();
+    const hour = kst.getUTCHours();
+    const minute = kst.getUTCMinutes();
     const isWed = dow === 3;
+    const isWedBlocked = isWed && ((hour > 18) || (hour === 18 && minute >= 1));
     const dateKey = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
     return {
-      canChallenge: !isWed,
+      canChallenge: !isWedBlocked,
       isWednesday: isWed,
+      isWedEveningBlocked: isWedBlocked,
       dateKey,
       label: "평소 스파링",
       subLabel: "일상 연습 · vs AI · 3분 × 3R (총 9분)",
@@ -5721,7 +6003,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         { code: "MAINCARD", label: "메인카드 (상급)" },
         { code: "TITLE", label: "타이틀급 (고수)" }
       ],
-      reason: isWed ? "수요일은 BB LIVE 진행일로 평소 스파링이 잠겨 있습니다." : ""
+      reason: isWedBlocked ? "수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한" : ""
     };
   }
 
@@ -5839,7 +6121,18 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     gacha.ensureFighterV95Fields(f);
     if (typeof gacha.ensureFighterV117Fields === "function") gacha.ensureFighterV117Fields(f);
     const eff = gacha.getEffectiveStats(f);
-    const isSel = store.uiWeekly.selectedFighterId === f.id;
+    const wcV156 = f.weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+    const schedV156 = getKstScheduleV98();
+    const curRegV156 = loadBbLiveRegV100(schedV156.weekKey);
+    const meV156 = getMe();
+    const champLockInfoV156 = isHealthyChampionLockedV156(meV156, wcV156);
+    const isThisChampLockedV156 = Boolean(champLockInfoV156 && String(champLockInfoV156.fighter.id) === String(f.id));
+    const isOtherChampLockedV156 = Boolean(champLockInfoV156 && String(champLockInfoV156.fighter.id) !== String(f.id));
+    const isSel = Boolean(isThisChampLockedV156 || (curRegV156 && curRegV156[wcV156] && String(curRegV156[wcV156].fighterId) === String(f.id)));
+    const dispNameV156 = normalizeFighterNameV122(f.name);
+    const regBtnLabelV156 = isThisChampLockedV156
+      ? "챔피언 고정 출전"
+      : (isSel ? (wcV156 === "HEAVY" ? "중량 출전 지정됨" : "경량 출전 지정됨") : "이번 주 출전 지정");
     const gradeMeta = gacha.GRADES[f.effectiveGrade || f.grade] || gacha.GRADES.LOCAL;
     const potBadge = f.potentialTag && POTENTIAL_BADGE[f.potentialTag] ? `<span class="mma-badge ${POTENTIAL_BADGE[f.potentialTag].cls}">${POTENTIAL_BADGE[f.potentialTag].text}</span>` : "";
     const perkBadge = f.blackPerk && gacha.BLACK_PERKS[f.blackPerk] ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : "";
@@ -5920,7 +6213,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
           ${renderFighterAvatarHtmlV111(f, { mode: "full", w: 78, h: 92 })}
           <div style="flex:1; min-width:0;">
-            <strong style="font-size:1rem;">${esc(f.flag || "🏳️")} ${esc(f.name)}</strong>
+            <strong style="font-size:1rem;">${esc(f.flag || "🏳️")} ${esc(dispNameV156)}</strong>${isThisChampLockedV156 ? ` <span class="mma-badge champ-lock-v156" title="${esc(CHAMP_LOCK_MSG_V156)}">챔피언 고정 출전</span>` : ""}
             <div class="mma-row" style="margin-top:3px;">
               <span class="mma-badge country">${esc(f.nationality || "대한민국")} (${esc(f.countryCode || "KR")})</span>
               <span class="mma-badge ${ageCls}">${eff.age}세 · ${esc(eff.curve.label)}</span>
@@ -5975,8 +6268,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         ${injHtml}
         <div style="margin-top:auto; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
           <div class="mma-row" style="margin-bottom:6px;">
-            <button class="mma-btn ${isSel ? "primary" : ""} sm" style="flex:1;" data-act="selectMatch" data-id="${f.id}" ${store.uiWeekly.phase !== "CAMP" ? "disabled" : ""}>
-              ${isSel ? "이번 주 출전 지정됨" : "이번 주 출전 지정"}
+            <button class="mma-btn ${isSel ? (isThisChampLockedV156 ? "gold" : "primary") : ""} sm" style="flex:1;" data-act="selectMatch" data-id="${f.id}" ${(isThisChampLockedV156 || isOtherChampLockedV156 || isFighterInjuredV156(f)) ? "disabled" : ""} title="${(isThisChampLockedV156 || isOtherChampLockedV156) ? esc(CHAMP_LOCK_MSG_V156) : ""}">
+              ${regBtnLabelV156}
             </button>
             <button class="mma-btn sm" data-act="openCareerStats" data-id="${f.id}">📊 개인 통계</button>
             ${(() => {
@@ -6010,6 +6303,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   function renderRosterTab() {
     const { gacha } = getEngines();
     const me = getMe();
+    const schedRosterV156 = getKstScheduleV98();
+    enforceChampionRulesV156(me, schedRosterV156);
+    const curRegRosterV156 = loadBbLiveRegV100(schedRosterV156.weekKey);
+    const champNoticesV156 = (curRegRosterV156 && Array.isArray(curRegRosterV156.notices) ? curRegRosterV156.notices : []).filter(n => n && (n.type === "CHAMP_INJURY_VACATE" || n.type === "CHAMP_INJURY_HOLD"));
+    const champBannerHtmlV156 = champNoticesV156.map(n => `<div class="mma-auto-replace-pill" style="margin-bottom:8px; border-color:${n.type === "CHAMP_INJURY_VACATE" ? "rgba(255,92,114,0.55)" : "rgba(251,191,36,0.55)"};">⚠️ ${esc(n.message)}</div>`).join("");
     const traitMap = getTraitMap(gacha);
     const slotHtml = (wc, idx) => {
       const f = (me.roster[wc] || [])[idx];
@@ -6036,7 +6334,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>
           <button class="mma-btn primary" data-act="tab" data-tab="fight">2D 라이브 파이트 →</button>
         </div>
-        ${renderTierLegendV110()}<div class="mma-grid-2">${slotHtml("LIGHT", 0)}${slotHtml("LIGHT", 1)}${slotHtml("HEAVY", 0)}${slotHtml("HEAVY", 1)}</div>
+        ${champBannerHtmlV156}${renderTierLegendV110()}<div class="mma-grid-2">${slotHtml("LIGHT", 0)}${slotHtml("LIGHT", 1)}${slotHtml("HEAVY", 0)}${slotHtml("HEAVY", 1)}</div>
       </div>
       <div class="mma-card"><div class="mma-card-head"><h3>연습생 보류함 (${(me.bench || []).length}/2 · 유지비 0원)</h3></div>${benchHtml}</div>`;
   }
@@ -6304,29 +6602,38 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     const renderWeightRegCard = (wc, title) => {
       const slot = (me.roster && me.roster[wc]) || [];
       const curEntry = myReg[wc];
-      const statusBadge = curEntry
-        ? `<span class="mma-badge mint">${sched.regOpen ? "1/1 지정됨 (변경 가능)" : "1/1 확정 (마감)"}</span>`
-        : `<span class="mma-badge">${sched.regOpen ? "0/1 미지정" : "0/1 미참가"}</span>`;
-      const fromStillHealthyV149 = curEntry && curEntry.replacedFromFighterName
+      const lockedChamp = isHealthyChampionLockedV156(me, wc);
+      const isWcLocked = Boolean(lockedChamp);
+      const statusBadge = isWcLocked
+        ? `<span class="mma-badge champ-lock-v156" title="${esc(CHAMP_LOCK_MSG_V156)}">챔피언 고정 출전</span>`
+        : (curEntry
+          ? `<span class="mma-badge mint">${sched.regOpen ? (wc === "HEAVY" ? "중량 1/1 지정됨" : "경량 1/1 지정됨") : "1/1 확정 (마감)"}</span>`
+          : `<span class="mma-badge">${sched.regOpen ? "0/1 미지정" : "0/1 미참가"}</span>`);
+      const champWcNotices = (Array.isArray(myReg.notices) ? myReg.notices : []).filter(n => n && n.weightClass === wc && (n.type === "CHAMP_INJURY_VACATE" || n.type === "CHAMP_INJURY_HOLD"));
+      const fromStillHealthyV149 = curEntry && curEntry.replacedFromFighterName && !champWcNotices.length
         ? slot.some(fi => fi && !fi.isRetired && ((curEntry.replacedFromFighterId && fi.id === curEntry.replacedFromFighterId) || fi.name === curEntry.replacedFromFighterName) && !(pvp.getFighterUnavailableReason && pvp.getFighterUnavailableReason(fi)))
         : false;
-      const autoNote = (curEntry && curEntry.replacedFromFighterName && !fromStillHealthyV149)
-        ? `<div class="mma-auto-replace-pill">🔄 [자동 대체] ${esc(curEntry.replacedFromFighterName)} 이탈(${esc(curEntry.replacementReason || "사유")}) → <strong>${esc(curEntry.fighterName)}</strong> 자동 출전</div>`
-        : "";
+      const autoNote = champWcNotices.length
+        ? champWcNotices.map(n => `<div class="mma-auto-replace-pill" style="border-color:${n.type === "CHAMP_INJURY_VACATE" ? "rgba(255,92,114,0.55)" : "rgba(251,191,36,0.55)"};">⚠️ ${esc(n.message)}</div>`).join("")
+        : ((curEntry && curEntry.replacedFromFighterName && !fromStillHealthyV149)
+          ? `<div class="mma-auto-replace-pill">🔄 [자동 대체] ${esc(normalizeFighterNameV122(curEntry.replacedFromFighterName))} 이탈(${esc(curEntry.replacementReason || "사유")}) → <strong>${esc(normalizeFighterNameV122(curEntry.fighterName))}</strong> 자동 출전</div>`
+          : "");
       const rows = slot.length
         ? slot.map(fi => {
-            const isPicked = curEntry && curEntry.fighterId === fi.id;
+            const isPicked = curEntry && String(curEntry.fighterId) === String(fi.id);
+            const isThisLocked = Boolean(lockedChamp && String(lockedChamp.fighter.id) === String(fi.id));
             const unavail = pvp.getFighterUnavailableReason ? pvp.getFighterUnavailableReason(fi) : null;
+            const fiName = normalizeFighterNameV122(fi.name);
             return `<div class="mma-bbreg-row tier-${getTierMetaV110(fi.effectiveGrade || fi.grade).cssKey}${hasBlackPotV110(fi) ? " has-black-pot" : ""} ${isPicked ? "picked" : ""}">
               <div>
-                <strong>${esc(fi.flag || "")} ${esc(fi.name)}</strong> ${renderTierBadgeV110(fi.effectiveGrade || fi.grade, { hasBlackPot: hasBlackPotV110(fi), sm: true })} ${renderStageBadgeV110(fi.tier)}
+                <strong>${esc(fi.flag || "")} ${esc(fiName)}</strong>${isThisLocked ? ` <span class="mma-badge champ-lock-v156" title="${esc(CHAMP_LOCK_MSG_V156)}">챔피언 고정 출전</span>` : ""} ${renderTierBadgeV110(fi.effectiveGrade || fi.grade, { hasBlackPot: hasBlackPotV110(fi), sm: true })} ${renderStageBadgeV110(fi.tier)}
                 <span class="c-muted" style="font-size:0.74rem;"> · 연승 ${fi.winStreak || 0} · 피니쉬 ${fi.finishes || 0} · ELO ${fi.elo || 1000}</span>
                 ${unavail ? `<span class="mma-badge red">${esc(unavail.label)}</span>` : ""}
               </div>
               <div class="mma-row">
                 ${isPicked
-                  ? `<span class="mma-badge mint">출전 지정됨</span>`
-                  : `<button class="mma-btn ${curEntry ? "" : "primary"} sm" data-act="bbReg" data-wc="${wc}" data-fid="${fi.id}" ${(!sched.regOpen || unavail) ? "disabled" : ""}>${curEntry ? "교체 지정" : "출전 지정"}</button>`}
+                  ? `<span class="mma-badge ${isThisLocked ? "champ-lock-v156" : "mint"}">${isThisLocked ? "챔피언 고정 출전" : (wc === "HEAVY" ? "중량 출전 지정됨" : "경량 출전 지정됨")}</span>`
+                  : `<button class="mma-btn ${curEntry ? "" : "primary"} sm" data-act="bbReg" data-wc="${wc}" data-fid="${fi.id}" ${(!sched.regOpen || unavail || isWcLocked) ? "disabled" : ""} title="${isWcLocked ? esc(CHAMP_LOCK_MSG_V156) : ""}">${curEntry ? "교체 지정" : "출전 지정"}</button>`}
               </div>
             </div>`;
           }).join("")
@@ -6334,7 +6641,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       return `<div class="mma-bbreg-card">
         <div class="mma-card-head" style="margin-bottom:6px;">
           <strong>${title} 사전 참가 신청</strong>
-          <div class="mma-row">${statusBadge}${curEntry ? `<button class="mma-btn sm danger" data-act="bbCancel" data-wc="${wc}" ${!sched.regOpen ? "disabled" : ""}>신청 취소</button>` : ""}</div>
+          <div class="mma-row">${statusBadge}${curEntry ? `<button class="mma-btn sm danger" data-act="bbCancel" data-wc="${wc}" ${(!sched.regOpen || isWcLocked) ? "disabled" : ""} title="${isWcLocked ? esc(CHAMP_LOCK_MSG_V156) : ""}">신청 취소</button>` : ""}</div>
         </div>
         ${autoNote}
         ${rows}
@@ -6349,7 +6656,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         <table class="mma-table"><thead><tr><th>순위</th><th>선수</th><th class="num">연승</th><th class="num">피니쉬</th><th class="num">우선권 점수</th></tr></thead><tbody>
         ${list.slice(0, 6).map(r => `<tr>
           <td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
-          <td><strong>${esc(r.fighter.name)}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
+          <td><strong>${esc(normalizeFighterNameV122(r.fighter.name))}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
           <td class="num c-mint">${r.priority.winStreak}연승</td>
           <td class="num">${r.priority.finishes}회 (${Math.round(r.priority.finishRate)}%)</td>
           <td class="num c-gold">${r.priority.score.toLocaleString()}</td>
@@ -6573,11 +6880,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>`;
           const casualCardHtml = `<div class="mma-spar-card-v105 casual ${cs.canChallenge ? "open" : "locked"}">
             <div class="hd-row">
-              <span class="mma-badge ${cs.canChallenge ? "mint" : "red"}">${cs.canChallenge ? "● 상시 연습" : "수요일 잠금"}</span>
+              <span class="mma-badge ${cs.canChallenge ? "mint" : "red"}">${cs.canChallenge ? "● 상시 연습" : "수 18:01~23:59 제한"}</span>
               <strong>평소 스파링</strong>
               <span class="mma-spar-pill-v105 mint">vs AI · 3분 × 3R (총 9분)</span>
             </div>
-            <div class="sub">체급별 AI 스파링 상대와 3분 3라운드(총 9분) 실전 연습 · 수요일 BB LIVE 진행일은 잠금</div>
+            <div class="sub">체급별 AI 스파링 상대와 3분 3라운드(총 9분) 실전 연습 · 수요일 18:01~23:59 KST(BB LIVE 진행 시간대) 스파링 제한</div>
             ${renderSparFighterPickerV120("casual")}
             <div class="act-row">
               <select data-act="selectCasualAiTier" class="mma-spar-sel" ${cs.canChallenge ? "" : "disabled"}>
@@ -7826,6 +8133,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       render, getStore: () => store, getWedLiveClockState, getKstScheduleV98, syncWeeklyPullLedgerV98,
       openBbLiveFightTab: () => { activeSubTab = "fight"; render(); ensureViewerLoop(); },
       loadBbLiveRegV100, auditBbLiveAutoReplacementV100,
+      enforceChampionRulesV156, isHealthyChampionLockedV156, normalizeFighterNameV122,
       applyCloudAccount: applyCloudAccountV154,
       setCloudSyncStatus: setCloudSyncStatusV154
     };

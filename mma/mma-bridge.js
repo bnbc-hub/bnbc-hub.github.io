@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v155";
+  const BRIDGE_VERSION_V133 = "v156";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
