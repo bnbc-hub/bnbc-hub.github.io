@@ -278,6 +278,30 @@
       losses: Number.isFinite(Number(f.losses)) ? Number(f.losses) : 0,
       ovr,
       stats,
+      heightCm: (() => {
+        const b = f.body && typeof f.body === "object" ? f.body : {};
+        const h = Number(b.height ?? f.heightCm ?? f.height);
+        return Number.isFinite(h) && h > 0 ? Math.round(h) : null;
+      })(),
+      reachCm: (() => {
+        const b = f.body && typeof f.body === "object" ? f.body : {};
+        const r = Number(b.armReach ?? f.reachCm ?? f.armReach ?? f.reach);
+        return Number.isFinite(r) && r > 0 ? Math.round(r) : null;
+      })(),
+      armDelta: (() => {
+        const b = f.body && typeof f.body === "object" ? f.body : {};
+        const d = Number(b.armDelta ?? f.armDelta);
+        return Number.isFinite(d) ? Math.round(d * 10) / 10 : null;
+      })(),
+      stance: (() => {
+        const b = f.body && typeof f.body === "object" ? f.body : {};
+        const s = String(b.stance || f.stance || "").trim().toUpperCase();
+        if (s === "ORT" || s === "ORTHODOX" || s === "오소독스") return "오소독스";
+        if (s === "SOU" || s === "SOUTHPAW" || s === "사우스포") return "사우스포";
+        if (s === "SWI" || s === "SWITCH" || s === "스위치") return "스위치";
+        return s ? s : "";
+      })(),
+      bodyLabel: String(f.archetypeName || f.bodyTypeLabel || "").trim(),
       style: String(f.style || f.archetypeLabel || ""),
       sig: String(f.signatureLabel || (f.signature && f.signature.name) || ""),
       perk: String(f.perkLabel || f.perkCode || ""),
@@ -337,6 +361,11 @@
           <span class="ftip-pill">${d.wins}승 ${d.losses}패</span>
           ${d.elo !== null ? `<span class="ftip-pill" style="color:#5eead4;">ELO ${d.elo}</span>` : ""}
         </div>
+        ${(d.heightCm !== null || d.reachCm !== null || d.stance || d.bodyLabel) ? `<div class="ftip-phys">
+          ${(d.heightCm !== null || d.reachCm !== null) ? `<span class="ftip-pill">${d.heightCm !== null ? `${d.heightCm}cm` : ""}${d.heightCm !== null && d.reachCm !== null ? " · " : ""}${d.reachCm !== null ? `리치 ${d.reachCm}cm${d.armDelta !== null ? `(${d.armDelta >= 0 ? "+" : ""}${d.armDelta})` : ""}` : ""}</span>` : ""}
+          ${d.stance ? `<span class="ftip-pill stance">${esc(d.stance)}</span>` : ""}
+          ${d.bodyLabel ? `<span class="ftip-pill body">${esc(d.bodyLabel)}</span>` : ""}
+        </div>` : ""}
         ${d.ovr !== null ? `<div class="ftip-ovr-row"><span>종합 OVR</span><span style="color:#fde047;font-size:0.9rem;">${d.ovr}</span></div>` : ""}
         ${statsHtml}
         ${traitsHtml}`;
@@ -715,6 +744,7 @@
     mergedAccounts[store.currentUserId] = me;
     Object.entries(mergedAccounts).forEach(([uid, acc]) => {
       if (!acc || acc.isPendingJoin || !acc.roster) return;
+      if (isDummyOrAiGymV128(uid, acc)) return;
       if (isSeenUser(uid, acc)) return;
       let addedAny = false;
       for (const wc of ["LIGHT", "HEAVY"]) {
@@ -3675,7 +3705,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v149",
+      VERSION: "v150",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3691,7 +3721,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v149",
+      VERSION: "v150",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4679,20 +4709,41 @@
   }
 
   let lastTabCloudSyncMsV149 = 0;
+  let resyncBusyV150 = false;
+  let resyncFeedbackV150 = null;
   function triggerThrottledCloudSyncV149(force = false) {
     if (!bridge || typeof bridge.syncFromCloud !== "function") return;
     const now = Date.now();
     if (!force && (now - lastTabCloudSyncMsV149) < 20000) return;
     lastTabCloudSyncMsV149 = now;
-    try { bridge.syncFromCloud(); } catch (e) {}
+    try {
+      if (typeof bridge.retryPendingSave === "function" && typeof bridge.hasPendingSave === "function" && bridge.hasPendingSave()) {
+        bridge.retryPendingSave();
+      }
+      bridge.syncFromCloud();
+    } catch (e) {}
+  }
+  function renderResyncBtnHtmlV150(compact = false) {
+    return `<button type="button" class="mma-btn sm mma-resync-btn-v150 ${compact ? "compact" : ""}" data-act="forceResyncV150" ${resyncBusyV150 ? "disabled" : ""}>${resyncBusyV150 ? "재연동 중..." : "재연동"}</button>`;
+  }
+  function renderResyncStatusBadgeV150() {
+    if (resyncFeedbackV150 && (Date.now() - resyncFeedbackV150.at) < 15000) {
+      return `<span class="mma-badge ${resyncFeedbackV150.ok ? "mint" : "red"}" style="font-size:0.7rem;">${esc(resyncFeedbackV150.msg)}</span>`;
+    }
+    return "";
   }
   if (typeof document !== "undefined" && typeof window !== "undefined" && !window.__bnbcV149VisBound) {
     window.__bnbcV149VisBound = true;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         try { if (store && bridge) persist(); } catch (e) {}
-      } else if (activeSubTab === "fight" || activeSubTab === "league") {
-        triggerThrottledCloudSyncV149(false);
+      } else {
+        try {
+          if (bridge && typeof bridge.hasPendingSave === "function" && bridge.hasPendingSave() && typeof bridge.retryPendingSave === "function") {
+            bridge.retryPendingSave();
+          }
+        } catch (e) {}
+        if (activeSubTab === "fight" || activeSubTab === "league") triggerThrottledCloudSyncV149(false);
       }
     });
     window.addEventListener("pagehide", () => {
@@ -4701,6 +4752,37 @@
   }
 
   const actions = {
+    forceResyncV150() {
+      if (resyncBusyV150) return;
+      resyncBusyV150 = true;
+      resyncFeedbackV150 = null;
+      render();
+      try {
+        const me = getMe();
+        if (me) {
+          const sched = getWeeklyScheduleInfoV100();
+          const reg = loadBbLiveRegV100(sched.weekKey);
+          me.bbLiveReg = { weekKey: sched.weekKey, LIGHT: reg.LIGHT || null, HEAVY: reg.HEAVY || null, updatedAtMs: Date.now() };
+          try { localStorage.setItem(storeKey(), JSON.stringify(store)); } catch (e) {}
+        }
+      } catch (e) {}
+      const finish = (ok, msg) => {
+        resyncBusyV150 = false;
+        resyncFeedbackV150 = { ok: Boolean(ok), msg: String(msg || (ok ? "저장+동기화 완료" : "연동 실패")), at: Date.now() };
+        try { showToast(resyncFeedbackV150.msg); } catch (e) {}
+        render();
+      };
+      if (bridge && typeof bridge.forceBidirectionalResync === "function") {
+        bridge.forceBidirectionalResync(store).then(res => {
+          finish(Boolean(res && res.ok), (res && res.message) || "완료");
+        }).catch(err => {
+          finish(false, (err && err.message) || "네트워크 오류");
+        });
+      } else {
+        try { persist(); if (bridge && typeof bridge.syncFromCloud === "function") bridge.syncFromCloud(); finish(true, "저장+동기화 요청 완료"); }
+        catch (e) { finish(false, "연동 실패"); }
+      }
+    },
     switchTab(tab) {
       activeSubTab = tab;
       render();
@@ -5702,6 +5784,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     if (accounts && typeof accounts === "object") {
       Object.entries(accounts).forEach(([uid, acc]) => {
         if (uid === store.currentUserId || !acc || !acc.roster) return;
+        if (isDummyOrAiGymV128(uid, acc)) return;
         const pool = (acc.roster[wc] || []).filter(f => f && !f.isRetired && (f.suspensionWeeks || 0) === 0);
         pool.forEach(f => {
           out.push({ key: `${uid}::${f.id}`, userId: uid, gymName: acc.gymName || uid, sponsor: acc.sponsor || null, fighter: f, isAiSparring: false });
@@ -6339,9 +6422,12 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
         </div>
         ${(() => {
           const svSt = bridge && typeof bridge.getLastSaveStatus === "function" ? bridge.getLastSaveStatus() : null;
-          return (svSt && svSt.ok === false && svSt.msg)
-            ? `<div class="mma-auto-replace-pill cancel" style="margin-bottom:6px;">⚠ 클라우드 저장 실패: ${esc(svSt.msg)}</div>`
-            : "";
+          const failTxt = (svSt && (svSt.ok === false || svSt.pending) && svSt.msg) ? `⚠ 클라우드 저장 안 됨(${svSt.pending ? "자동 재시도 대기" : "확인 필요"}): ${esc(svSt.msg)}` : "";
+          const badge = renderResyncStatusBadgeV150();
+          return `<div class="mma-resync-bar-v150 ${failTxt ? "warn" : ""}" style="margin-bottom:6px;">
+            <span style="font-size:0.74rem;min-width:0;overflow:hidden;text-overflow:ellipsis;">${failTxt || (badge ? badge : `<span class="c-muted">클라우드 실시간 연동 · ${svSt && svSt.ok === true ? "최근 저장 정상" : "대기 중"}</span>`)}</span>
+            <span class="mma-row" style="gap:6px;flex-shrink:0;">${failTxt && badge ? badge : ""}${renderResyncBtnHtmlV150(true)}</span>
+          </div>`;
         })()}
         ${allNotices.length ? `<div class="mma-auto-notice-stack">${allNotices.map(n => `<div class="mma-auto-replace-pill ${n.type === "AUTO_CANCEL" ? "cancel" : ""}">${esc(n.message)}</div>`).join("")}</div>` : ""}
         <div class="mma-grid-2">
@@ -6662,12 +6748,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
   }
 
   function isDummyOrAiGymV128(accId, acc) {
-  const id = String(accId || (acc && acc.id) || "").trim().toLowerCase();
+  if (acc && (acc.isAiRookie || acc.isNpc)) return true;
+  const id = String(accId || (acc && (acc.userId || acc.memberId || acc.id)) || "").trim().toLowerCase();
   const gymName = String((acc && acc.gymName) || "").trim();
-  const nick = String((acc && acc.ownerNick) || "").trim();
-  if (id.startsWith("rival_") || id.startsWith("ai_") || id.startsWith("dummy_")) return true;
-  if (["호랑이 탑팀", "바이퍼 MMA", "아이언 케이지"].includes(gymName)) return true;
-  if (["호랑이 탑팀", "바이퍼 MMA", "아이언 케이지"].includes(nick)) return true;
+  const nick = String((acc && (acc.ownerNick || acc.nickname)) || "").trim();
+  if (/^(rival_|ai_|dummy_|npc_|guest_)/i.test(id)) return true;
+  if (/^(호랑이 탑팀|바이퍼 MMA|아이언 케이지)$/i.test(gymName)) return true;
+  if (/^(호랑이 탑팀|바이퍼 MMA|아이언 케이지)$/i.test(nick)) return true;
   return false;
 }
 
@@ -7008,21 +7095,39 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
           const hr = Math.floor(min / 60);
           return hr < 48 ? `${hr}시간 전` : `${Math.floor(hr / 24)}일 전`;
         };
+        const normV150 = s => { const t = String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); return typeof t.normalize === "function" ? t.normalize("NFC") : t; };
+        const curUidV150 = normV150(store && store.currentUserId);
+        const localRegV150 = (() => { try { return loadBbLiveRegV100(curWkV149); } catch (e) { return null; } })();
+        const svStV150 = bridge && typeof bridge.getLastSaveStatus === "function" ? bridge.getLastSaveStatus() : null;
+        const unsavedV150 = Boolean(svStV150 && (svStV150.ok === false || svStV150.pending));
+        const resyncBadgeV150 = renderResyncStatusBadgeV150();
         const rowsV149 = Object.entries(rankAccountsV128 || {}).map(([uid, acc]) => {
           if (!acc || typeof acc !== "object") return null;
           const nick = String(acc.nickname || acc.gymName || uid);
+          const isMe = Boolean(curUidV150 && (normV150(uid) === curUidV150 || normV150(acc.userId) === curUidV150 || normV150(acc.memberId) === curUidV150 || normV150(acc.nickname) === curUidV150));
           const fCnt = ((acc.roster && Array.isArray(acc.roster.LIGHT)) ? acc.roster.LIGHT.filter(x => x && !x.isRetired).length : 0)
             + ((acc.roster && Array.isArray(acc.roster.HEAVY)) ? acc.roster.HEAVY.filter(x => x && !x.isRetired).length : 0);
           const updatedTs = acc.updatedAt || acc.lastSavedAt || (acc.bbLiveReg && acc.bbLiveReg.updatedAtMs) || 0;
-          const regObj = (acc.bbLiveReg && acc.bbLiveReg.weekKey === curWkV149) ? acc.bbLiveReg : null;
-          const lOk = Boolean(regObj && regObj.LIGHT && regObj.LIGHT.fighterId);
-          const hOk = Boolean(regObj && regObj.HEAVY && regObj.HEAVY.fighterId);
+          const remoteReg = (acc.bbLiveReg && acc.bbLiveReg.weekKey === curWkV149) ? acc.bbLiveReg : null;
+          const effReg = isMe
+            ? { LIGHT: (localRegV150 && localRegV150.LIGHT) || (remoteReg && remoteReg.LIGHT) || null, HEAVY: (localRegV150 && localRegV150.HEAVY) || (remoteReg && remoteReg.HEAVY) || null }
+            : remoteReg;
+          const lOk = Boolean(effReg && effReg.LIGHT && effReg.LIGHT.fighterId);
+          const hOk = Boolean(effReg && effReg.HEAVY && effReg.HEAVY.fighterId);
           const regTxt = (lOk || hOk) ? `경량 ${lOk ? "O" : "X"} · 중량 ${hOk ? "O" : "X"}` : "미신청";
           const statusTxt = acc.isPendingJoin ? "접속 대기" : fmtAgoV149(updatedTs);
           return { nick, fCnt, regTxt, statusTxt, isPending: Boolean(acc.isPendingJoin) };
         }).filter(Boolean).sort((a, b) => a.nick.localeCompare(b.nick, "ko"));
         return `<div class="mma-card" style="padding:10px 12px;">
-          <div class="mma-card-head" style="margin-bottom:6px;"><h3 style="font-size:0.9rem;">전 PIN 유저 실시간 연동 현황 (${rowsV149.length}명)</h3><span class="c-muted" style="font-size:0.72rem;">읽기 전용 · ${esc(curWkV149)}</span></div>
+          <div class="mma-card-head" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+            <h3 style="font-size:0.9rem;">전 PIN 유저 실시간 연동 현황 (${rowsV149.length}명)</h3>
+            <span class="mma-row" style="gap:6px;flex-wrap:wrap;">
+              ${resyncBadgeV150}
+              <span class="c-muted" style="font-size:0.72rem;">읽기 전용 · ${esc(curWkV149)}</span>
+              ${renderResyncBtnHtmlV150(true)}
+            </span>
+          </div>
+          ${unsavedV150 ? `<div class="mma-resync-bar-v150 warn" style="margin-bottom:6px;"><span style="font-size:0.74rem;">⚠ 저장 안 됨(재연동 필요): ${esc(svStV150.msg || "서버 동기화 대기 중")}</span>${renderResyncBtnHtmlV150(true)}</div>` : ""}
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;">
             ${rowsV149.length ? rowsV149.map(r => `<div style="border:1px solid var(--mma-border);border-radius:8px;padding:6px 8px;background:rgba(15,23,42,0.45);font-size:0.74rem;display:flex;flex-direction:column;gap:2px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.nick)}</strong><span class="c-muted" style="white-space:nowrap;font-size:0.68rem;">${esc(r.statusTxt)}</span></div>
@@ -7380,6 +7485,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "selectMatch") actions.selectFighterForMatch(btn.dataset.id);
       else if (act === "bbReg") actions.registerBbLiveFighter(btn.dataset.wc, btn.dataset.fid);
       else if (act === "bbCancel") actions.cancelBbLiveFighter(btn.dataset.wc);
+      else if (act === "forceResyncV150") actions.forceResyncV150();
       else if (act === "bbWcFilter") { bbLiveWeightFilter = btn.dataset.wc || "ALL"; render(); }
       else if (act === "bbSwitchBout") switchBbLiveBoutV100(btn.dataset.mid);
       else if (act === "toggleForced") actions.toggleForcedInjury(btn.dataset.id);

@@ -29,11 +29,97 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v149";
+  const BRIDGE_VERSION_V133 = "v150";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
-  let lastSaveStatusV129 = { ok: null, msg: "", at: 0 };
+  let lastSaveStatusV129 = { ok: null, msg: "", at: 0, pending: false, attempts: 0 };
+  let pendingSaveV150 = false;
+  let pendingSavePayloadV150 = null;
+  let pendingSaveAttemptsV150 = 0;
+  let nextRetryAtMsV150 = 0;
+  let pendingSaveInflightV150 = false;
+  let resyncInflightV150 = null;
+
+  function classifySyncErrorV150(errOrRes) {
+    if (!errOrRes) return "알 수 없는 오류";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "네트워크 오류";
+    if (isMissingDbError(errOrRes)) return "SQL 미적용 (bnbc_mma_hub_sync_v150.sql 실행 필요)";
+    const raw = String(errOrRes.error || errOrRes.detail || errOrRes.message || errOrRes || "");
+    const low = raw.toLowerCase();
+    if (low.indexOf("invalid_pin") !== -1 || low.indexOf("pin_mismatch") !== -1 || (low.indexOf("pin") !== -1 && (low.indexOf("auth") !== -1 || low.indexOf("불일치") !== -1 || low.indexOf("오류") !== -1)) || low.indexOf("auth_required") !== -1 || low.indexOf("unauthorized") !== -1) {
+      return "PIN 불일치(재로그인 필요)";
+    }
+    if (errOrRes.code === "57014" || low.indexOf("timeout") !== -1 || low.indexOf("timed out") !== -1 || low.indexOf("abort") !== -1) {
+      return "서버 응답 지연";
+    }
+    if (low.indexOf("failed to fetch") !== -1 || low.indexOf("network") !== -1 || low.indexOf("err_internet") !== -1 || low.indexOf("offline") !== -1) {
+      return "네트워크 오류";
+    }
+    return raw.slice(0, 80) || "알 수 없는 오류";
+  }
+
+  function schedulePendingSaveRetryV150(payload, reasonMsg, isRetryable) {
+    pendingSaveV150 = Boolean(isRetryable);
+    pendingSavePayloadV150 = isRetryable ? payload : null;
+    if (isRetryable) {
+      pendingSaveAttemptsV150 = Math.min(8, pendingSaveAttemptsV150 + 1);
+      const delayMs = Math.min(120000, 5000 * Math.pow(2, Math.max(0, pendingSaveAttemptsV150 - 1)));
+      nextRetryAtMsV150 = Date.now() + delayMs;
+    } else {
+      pendingSaveAttemptsV150 = 0;
+      nextRetryAtMsV150 = 0;
+    }
+    lastSaveStatusV129 = { ok: false, msg: reasonMsg, at: Date.now(), pending: pendingSaveV150, attempts: pendingSaveAttemptsV150 };
+  }
+
+  function markSaveOkV150() {
+    pendingSaveV150 = false;
+    pendingSavePayloadV150 = null;
+    pendingSaveAttemptsV150 = 0;
+    nextRetryAtMsV150 = 0;
+    lastSaveStatusV129 = { ok: true, msg: "", at: Date.now(), pending: false, attempts: 0 };
+  }
+
+  function isAuthFailureV150(errOrRes) {
+    const raw = String((errOrRes && (errOrRes.error || errOrRes.detail || errOrRes.message)) || errOrRes || "").toLowerCase();
+    return raw.indexOf("invalid_pin") !== -1 || raw.indexOf("auth_required") !== -1 || raw.indexOf("unauthorized") !== -1;
+  }
+
+  function flushPendingSaveV150() {
+    if (!pendingSaveV150 || !pendingSavePayloadV150 || pendingSaveInflightV150) return Promise.resolve({ ok: false, skipped: true });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve({ ok: false, skipped: true, reason: "OFFLINE" });
+    if (Date.now() < nextRetryAtMsV150) return Promise.resolve({ ok: false, skipped: true, reason: "BACKOFF" });
+    pendingSaveInflightV150 = true;
+    const payload = pendingSavePayloadV150;
+    return callRpc("save_bnbc_mma_account", payload).then(function (res) {
+      if (res && res.ok === false) {
+        const msg = classifySyncErrorV150(res);
+        schedulePendingSaveRetryV150(payload, msg, !isAuthFailureV150(res));
+        updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
+        if (mountedHandle && typeof mountedHandle.render === "function") { try { mountedHandle.render(); } catch (eR) {} }
+        return { ok: false, error: msg };
+      }
+      markSaveOkV150();
+      const user = getCurrentUser();
+      if (user && user.userId && payload.p_account_json) {
+        if (!cachedHubAccounts) cachedHubAccounts = {};
+        cachedHubAccounts[user.userId] = payload.p_account_json;
+        saveLastGoodHubV133(cachedHubAccounts);
+      }
+      updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
+      if (mountedHandle && typeof mountedHandle.render === "function") { try { mountedHandle.render(); } catch (eR) {} }
+      return { ok: true };
+    }).catch(function (err) {
+      const msg = classifySyncErrorV150(err);
+      schedulePendingSaveRetryV150(payload, msg, true);
+      updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
+      if (mountedHandle && typeof mountedHandle.render === "function") { try { mountedHandle.render(); } catch (eR) {} }
+      return { ok: false, error: msg };
+    }).finally(function () {
+      pendingSaveInflightV150 = false;
+    });
+  }
   let manualImportedAccountsV133 = loadManualImportedAccountsV133();
   let lastSyncErrorV133 = "";
 
@@ -75,17 +161,21 @@
     const t = Date.parse(String(val));
     return isNaN(t) ? 0 : t;
   }
+  function normKeyV150(val) {
+    const s = String(val || "").replace(/\s+/g, " ").trim().toLowerCase();
+    return (typeof s.normalize === "function") ? s.normalize("NFC") : s;
+  }
   function findAccountKeyInMapV133(map, uid, nickname) {
     if (!map || typeof map !== "object") return null;
-    const uidLow = String(uid || "").trim().toLowerCase();
-    const nickLow = String(nickname || "").trim().toLowerCase();
+    const uidLow = normKeyV150(uid);
+    const nickLow = normKeyV150(nickname);
     if (uid && map[uid]) return uid;
     if (nickname && map[nickname]) return nickname;
     return Object.keys(map).find(function (k) {
       const row = map[k];
-      const kLow = String(k || "").trim().toLowerCase();
-      const rNick = row ? String(row.nickname || "").trim().toLowerCase() : "";
-      const rUid = row ? String(row.memberId || row.userId || "").trim().toLowerCase() : "";
+      const kLow = normKeyV150(k);
+      const rNick = row ? normKeyV150(row.nickname) : "";
+      const rUid = row ? normKeyV150(row.memberId || row.userId) : "";
       return (uidLow && (kLow === uidLow || rUid === uidLow)) || (nickLow && (kLow === nickLow || rNick === nickLow));
     }) || null;
   }
@@ -664,7 +754,7 @@
         if (!user.isAuthenticated || !user.pin) {
           return;
         }
-        if (String(storeObj.currentUserId || "").trim().toLowerCase() !== user.userId.toLowerCase()) {
+        if (normKeyV150(storeObj.currentUserId) !== normKeyV150(user.userId)) {
           return;
         }
         try {
@@ -703,30 +793,31 @@
             if (!myAccount.gymName || isGuestGymName(myAccount.gymName)) {
               myAccount.gymName = user.displayName;
             }
-            callSaveWithRetryV133({
+            const savePayloadV150 = {
               p_nickname: user.nickname,
               p_pin: user.pin,
               p_account_json: stripSecretsV133(myAccount),
               p_week_key: storeObj.weekKey || ""
-            }).then(function (res) {
+            };
+            callSaveWithRetryV133(savePayloadV150).then(function (res) {
               if (res && res.ok === false) {
-                const msg = "저장 거부: " + (res.error || res.detail || res.message || "AUTH_REQUIRED");
-                lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
+                const msg = classifySyncErrorV150(res);
+                schedulePendingSaveRetryV150(savePayloadV150, msg, !isAuthFailureV150(res));
                 updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
                 console.warn("[BNBCMmaBridge]", msg);
                 if (mountedHandle && typeof mountedHandle.render === "function") {
                   try { mountedHandle.render(); } catch (eR) {}
                 }
               } else {
-                lastSaveStatusV129 = { ok: true, msg: "", at: Date.now() };
+                markSaveOkV150();
                 if (!cachedHubAccounts) cachedHubAccounts = {};
-                cachedHubAccounts[user.userId] = stripSecretsV133(myAccount);
+                cachedHubAccounts[user.userId] = savePayloadV150.p_account_json;
                 saveLastGoodHubV133(cachedHubAccounts);
                 updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
               }
             }).catch(function (err) {
-              const msg = isMissingDbError(err) ? "SQL 미적용 (bnbc_mma_multiplayer_sync_v133.sql 실행 필요)" : ("클라우드 저장 실패(1회 재시도 후): " + ((err && err.message) || String(err)) + " · 내 로스터 코드 복사를 이용해 주세요.");
-              lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
+              const msg = classifySyncErrorV150(err);
+              schedulePendingSaveRetryV150(savePayloadV150, msg, !isMissingDbError(err));
               updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
               if (!isMissingDbError(err)) console.warn("[BNBCMmaBridge]", msg);
               if (mountedHandle && typeof mountedHandle.render === "function") {
@@ -743,6 +834,132 @@
 
       getWeeklyQuizResult: function () {
         return cachedWeeklyQuizResult;
+      },
+
+      hasPendingSave: function () {
+        return pendingSaveV150;
+      },
+
+      retryPendingSave: function () {
+        nextRetryAtMsV150 = 0;
+        return flushPendingSaveV150();
+      },
+
+      forceBidirectionalResync: function (storeObj) {
+        if (resyncInflightV150) return resyncInflightV150;
+        const user = getCurrentUser();
+        let savedOk = null;
+        let saveError = "";
+        let syncedOk = false;
+        let syncError = "";
+
+        const stepSave = new Promise(function (resolve) {
+          if (!user.isAuthenticated || !user.pin || isGuestGymName(user.displayName || user.nickname)) {
+            savedOk = false;
+            saveError = "PIN 로그인 필요";
+            resolve();
+            return;
+          }
+          const myAccount = storeObj && storeObj.accounts && (
+            storeObj.accounts[user.userId]
+            || storeObj.accounts[findAccountKeyInMapV133(storeObj.accounts, user.userId, user.nickname)]
+          );
+          if (!myAccount) {
+            savedOk = false;
+            saveError = "로컬 계정 정보 없음";
+            resolve();
+            return;
+          }
+          const cachedMeKey = findAccountKeyInMapV133(cachedHubAccounts, user.userId, user.nickname);
+          const cachedMe = cachedMeKey ? cachedHubAccounts[cachedMeKey] : null;
+          const localActiveCnt = countActiveFightersV125(myAccount);
+          const serverActiveCnt = countActiveFightersV125(cachedMe);
+          if (cachedMe && !isPendingEmptyV133(cachedMe) && serverActiveCnt > 0 && localActiveCnt === 0) {
+            savedOk = false;
+            saveError = "빈 로스터 보호됨(" + serverActiveCnt + "명)";
+            resolve();
+            return;
+          }
+          myAccount.userId = user.userId;
+          myAccount.nickname = user.nickname;
+          myAccount.updatedAt = new Date().toISOString();
+          if (!myAccount.gymName || isGuestGymName(myAccount.gymName)) myAccount.gymName = user.displayName;
+          const payload = {
+            p_nickname: user.nickname,
+            p_pin: user.pin,
+            p_account_json: stripSecretsV133(myAccount),
+            p_week_key: (storeObj && storeObj.weekKey) || ""
+          };
+          callRpc("save_bnbc_mma_account", payload).then(function (res) {
+            if (res && res.ok === false) {
+              savedOk = false;
+              saveError = classifySyncErrorV150(res);
+              schedulePendingSaveRetryV150(payload, saveError, !isAuthFailureV150(res));
+            } else {
+              savedOk = true;
+              markSaveOkV150();
+              if (!cachedHubAccounts) cachedHubAccounts = {};
+              cachedHubAccounts[user.userId] = payload.p_account_json;
+              saveLastGoodHubV133(cachedHubAccounts);
+            }
+            resolve();
+          }).catch(function (err) {
+            savedOk = false;
+            saveError = classifySyncErrorV150(err);
+            schedulePendingSaveRetryV150(payload, saveError, !isMissingDbError(err));
+            resolve();
+          });
+        });
+
+        resyncInflightV150 = stepSave.then(function () {
+          // Force bypass in-flight dedup & cooldown
+          syncInflightPromiseV127 = null;
+          return callRpc("get_bnbc_mma_hub", { p_nickname: user.isAuthenticated ? user.nickname : null })
+            .then(function (hub) {
+              if (hub && hub.accounts && typeof hub.accounts === "object") {
+                const merged = Object.assign({}, cachedHubAccounts || loadLastGoodHubV133() || {});
+                Object.keys(hub.accounts).forEach(function (k) {
+                  const row = hub.accounts[k];
+                  if (!row || isGuestGymName(row.gymName || k)) return;
+                  if (row.isAiRookie || row.isNpc || /^rival_|^ai_|^npc_|^guest_/i.test(k)) return;
+                  const existKey = findAccountKeyInMapV133(merged, row.memberId || k, row.nickname);
+                  const prev = existKey ? merged[existKey] : null;
+                  const prevCnt = countActiveFightersV125(prev);
+                  const rowCnt = countActiveFightersV125(row);
+                  if (prev && prevCnt > 0 && (isPendingEmptyV133(row) || rowCnt === 0)) return;
+                  if (existKey && existKey !== k && !prev) delete merged[existKey];
+                  merged[existKey || k] = row;
+                });
+                cachedHubAccounts = merged;
+                saveLastGoodHubV133(merged);
+                updateSyncStatusFromCacheV122(true, "");
+                syncedOk = true;
+              } else {
+                updateSyncStatusFromCacheV122(true, "");
+                syncedOk = true;
+              }
+            })
+            .catch(function (err) {
+              syncedOk = false;
+              syncError = classifySyncErrorV150(err);
+              updateSyncStatusFromCacheV122(false, syncError);
+            });
+        }).then(function () {
+          if (mountedHandle && typeof mountedHandle.render === "function") {
+            try { mountedHandle.render(); } catch (eR) {}
+          }
+          const ok = (savedOk === true || !user.isAuthenticated) && syncedOk === true;
+          const parts = [];
+          if (savedOk === false && saveError) parts.push("저장 실패: " + saveError);
+          if (syncedOk === false && syncError) parts.push("조회 실패: " + syncError);
+          const message = ok
+            ? (user.isAuthenticated ? "저장+동기화 완료" : "동기화 완료 (비로그인 조회)")
+            : (parts.join(" / ") || "연동 실패");
+          return { ok, savedOk, syncedOk, saveError, syncError, message, hubCount: cachedHubAccounts ? Object.keys(cachedHubAccounts).length : 0 };
+        }).finally(function () {
+          resyncInflightV150 = null;
+        });
+        return resyncInflightV150;
       },
 
       syncFromCloud: function () {
@@ -1075,14 +1292,23 @@
         syncAuthNow();
       }
     };
+    if (root.__bnbcMmaOnlineListenerV150) {
+      try { root.removeEventListener("online", root.__bnbcMmaOnlineListenerV150); } catch (e) {}
+    }
+    root.__bnbcMmaOnlineListenerV150 = function () {
+      if (pendingSaveV150) { nextRetryAtMsV150 = 0; flushPendingSaveV150(); }
+      try { adapter.syncFromCloud(); } catch (e) {}
+    };
     try { root.addEventListener("bnbc:auth-changed", root.__bnbcMmaAuthListener); } catch (e) {}
     try { root.addEventListener("storage", root.__bnbcMmaStorageListener); } catch (e) {}
+    try { root.addEventListener("online", root.__bnbcMmaOnlineListenerV150); } catch (e) {}
 
     if (syncTimer) clearInterval(syncTimer);
     let lastBgCloudSyncAt = Date.now();
     syncTimer = setInterval(function () {
       if (document.hidden) return;
       syncAuthNow();
+      if (pendingSaveV150) flushPendingSaveV150();
       const now = Date.now();
       if (now - lastBgCloudSyncAt >= 60000) {
         lastBgCloudSyncAt = now;

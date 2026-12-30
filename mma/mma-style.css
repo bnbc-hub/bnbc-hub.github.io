@@ -3193,3 +3193,48 @@
   font-size: 0.66rem;
   font-weight: 700;
 }
+
+/* v150: hover tooltip physical/stance row & bidirectional resync controls */
+#bnbc-v139-ftip .ftip-phys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+#bnbc-v139-ftip .ftip-pill.stance {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  font-weight: 700;
+}
+#bnbc-v139-ftip .ftip-pill.body {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.34);
+  color: #fde68a;
+}
+.mma-resync-bar-v150 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.5);
+}
+.mma-resync-bar-v150.warn {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fecaca;
+}
+.mma-resync-btn-v150 {
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-color: rgba(94, 234, 212, 0.5);
+  color: #99f6e4;
+  background: rgba(15, 118, 110, 0.28);
+}
+.mma-resync-btn-v150:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
