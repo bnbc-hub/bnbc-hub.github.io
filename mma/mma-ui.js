@@ -199,6 +199,157 @@
     "Strickland": "스트릭랜드", "Chimaev": "치마예프", "Edwards": "에드워즈", "Aspinall": "아스피날",
     "Jones": "존스", "Cooper": "쿠퍼", "Martinez": "마르티네스", "Johnson": "존슨", "Williams": "윌리엄스"
   };
+
+  // ===== v139: 상대 PIN 유저 파이터 마우스 호버/포커스/터치 툴팁 =====
+  const FTIP_STAT_META_V139 = [
+    ["STR", "타격"], ["SPD", "스피드"], ["CRD", "체력"], ["BJJ", "주짓수"],
+    ["WR", "레슬링"], ["POW", "파워"], ["CHN", "턱"], ["MNT", "멘탈"]
+  ];
+  function buildFighterTipPayloadV139(fObj, gymLabel, wcLabel) {
+    const f = fObj && typeof fObj === "object" ? fObj : {};
+    const statsSrc = f.stats && typeof f.stats === "object" ? f.stats : f;
+    const stats = {};
+    let sum = 0, cnt = 0;
+    FTIP_STAT_META_V139.forEach(([k]) => {
+      const v = Number(statsSrc[k]);
+      if (Number.isFinite(v)) {
+        const cl = Math.max(0, Math.min(100, Math.round(v)));
+        stats[k] = cl;
+        sum += cl; cnt += 1;
+      }
+    });
+    const ovr = Number.isFinite(Number(f.ovr)) ? Math.round(Number(f.ovr)) : (cnt > 0 ? Math.round(sum / cnt) : null);
+    const grade = String(f.effectiveGrade || f.grade || "").toUpperCase();
+    const rawName = f.name || gymLabel || "미상";
+    return {
+      gym: String(gymLabel || f.ownerNick || f.gymName || "").trim(),
+      name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(rawName) : String(rawName)),
+      flag: String(f.flag || ""),
+      nat: String(f.nationality || ""),
+      grade,
+      wc: String(wcLabel || (f.weightClass === "HEAVY" ? "중량급" : (f.weightClass === "LIGHT" ? "경량급" : ""))),
+      age: Number.isFinite(Number(f.age)) ? Number(f.age) : null,
+      elo: Number.isFinite(Number(f.elo)) ? Math.round(Number(f.elo)) : null,
+      wins: Number.isFinite(Number(f.wins)) ? Number(f.wins) : 0,
+      losses: Number.isFinite(Number(f.losses)) ? Number(f.losses) : 0,
+      ovr,
+      stats,
+      style: String(f.style || f.archetypeLabel || ""),
+      sig: String(f.signatureLabel || (f.signature && f.signature.name) || ""),
+      perk: String(f.perkLabel || f.perkCode || ""),
+      pot: String(f.potentialTag || "")
+    };
+  }
+  function fighterTipAttrsV139(fObj, gymLabel, wcLabel) {
+    try {
+      const payload = buildFighterTipPayloadV139(fObj, gymLabel, wcLabel);
+      return `tabindex="0" data-ftip-json="${esc(JSON.stringify(payload))}"`;
+    } catch (e) {
+      return "";
+    }
+  }
+  function initFighterTooltipV139() {
+    if (typeof document === "undefined" || window.__bnbcV139FtipBound) return;
+    window.__bnbcV139FtipBound = true;
+    let tipEl = document.getElementById("bnbc-v139-ftip");
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.id = "bnbc-v139-ftip";
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+    }
+    let activeTrg = null;
+    function renderTipHtml(d) {
+      const gKey = String(d.grade || "").toUpperCase();
+      const gName = gKey === "LEGEND" ? "레전드" : gKey === "BLACK" ? "블랙" : gKey === "TITLE" ? "타이틀" : gKey === "MAINCARD" ? "메인카드" : gKey === "UNDERCARD" ? "언더카드" : gKey === "LOCAL" ? "로컬" : gKey === "STREET" ? "스트리트" : (gKey || "정보없음");
+      const tierCls = gKey === "LEGEND" ? "tier-legend" : (gKey === "BLACK" ? "tier-black" : "");
+      tipEl.className = tierCls ? `${tierCls}` : "";
+      const statKeys = FTIP_STAT_META_V139.filter(([k]) => d.stats && d.stats[k] !== undefined);
+      const statsHtml = statKeys.length
+        ? `<div class="ftip-stats">${statKeys.map(([k, lbl]) => {
+            const v = d.stats[k];
+            const hi = v >= 70 ? "high" : "";
+            return `<div class="ftip-stat-row"><span>${lbl}</span><div class="ftip-bar"><i class="${hi}" style="width:${Math.min(100, v)}%;"></i></div><strong>${v}</strong></div>`;
+          }).join("")}</div>`
+        : `<div class="c-muted" style="font-size:0.7rem;margin-bottom:6px;">세부 스탯 정보가 아직 동기화되지 않았습니다.</div>`;
+      const traits = [];
+      if (d.style) traits.push(`<div>⚔ <strong>스타일:</strong> ${esc(d.style)}</div>`);
+      if (d.sig) traits.push(`<div>🔥 <strong>시그니처:</strong> ${esc(d.sig)}</div>`);
+      if (d.perk) traits.push(`<div>★ <strong>특성:</strong> ${esc(d.perk)}</div>`);
+      if (d.pot === "BLACK_POTENTIAL") traits.push(`<div style="color:#fde047;">✦ <strong>잠재력:</strong> 블랙급 잠재력</div>`);
+      const traitsHtml = traits.length ? `<div class="ftip-traits">${traits.join("")}</div>` : "";
+      return `
+        ${d.gym ? `<div class="ftip-gym">${esc(d.gym)}</div>` : ""}
+        <div class="ftip-head">
+          <div class="ftip-name">${d.flag ? esc(d.flag) + " " : ""}${esc(d.name)}</div>
+          <span class="ftip-pill ${tierCls}">${esc(gName)}</span>
+        </div>
+        <div class="ftip-meta">
+          ${d.wc ? `<span class="ftip-pill">${esc(d.wc)}</span>` : ""}
+          ${d.age !== null ? `<span class="ftip-pill">${d.age}세</span>` : ""}
+          <span class="ftip-pill">${d.wins}승 ${d.losses}패</span>
+          ${d.elo !== null ? `<span class="ftip-pill" style="color:#5eead4;">ELO ${d.elo}</span>` : ""}
+        </div>
+        ${d.ovr !== null ? `<div class="ftip-ovr-row"><span>종합 OVR</span><span style="color:#fde047;font-size:0.9rem;">${d.ovr}</span></div>` : ""}
+        ${statsHtml}
+        ${traitsHtml}`;
+    }
+    function positionTip(trg) {
+      const rect = trg.getBoundingClientRect();
+      const vw = window.innerWidth || 1024;
+      const vh = window.innerHeight || 768;
+      const tw = tipEl.offsetWidth || 282;
+      const th = tipEl.offsetHeight || 220;
+      let left = rect.left + Math.min(24, rect.width / 2);
+      let top = rect.bottom + 8;
+      if (left + tw > vw - 10) left = vw - tw - 10;
+      if (left < 10) left = 10;
+      if (top + th > vh - 10) top = Math.max(10, rect.top - th - 8);
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+    function showTip(trg) {
+      const raw = trg && trg.getAttribute && trg.getAttribute("data-ftip-json");
+      if (!raw) return;
+      try {
+        const d = JSON.parse(raw);
+        activeTrg = trg;
+        tipEl.innerHTML = renderTipHtml(d);
+        tipEl.classList.add("open");
+        positionTip(trg);
+      } catch (e) {}
+    }
+    function hideTip() {
+      activeTrg = null;
+      tipEl.classList.remove("open");
+    }
+    document.addEventListener("mouseenter", (e) => {
+      const trg = e.target && e.target.closest ? e.target.closest("[data-ftip-json]") : null;
+      if (trg) showTip(trg);
+    }, true);
+    document.addEventListener("mouseleave", (e) => {
+      const trg = e.target && e.target.closest ? e.target.closest("[data-ftip-json]") : null;
+      if (trg && trg === activeTrg) hideTip();
+    }, true);
+    document.addEventListener("focusin", (e) => {
+      const trg = e.target && e.target.closest ? e.target.closest("[data-ftip-json]") : null;
+      if (trg) showTip(trg);
+    });
+    document.addEventListener("focusout", (e) => {
+      if (activeTrg && e.target === activeTrg) hideTip();
+    });
+    document.addEventListener("click", (e) => {
+      const trg = e.target && e.target.closest ? e.target.closest("[data-ftip-json]") : null;
+      if (!trg) { hideTip(); return; }
+      if (activeTrg === trg && tipEl.classList.contains("open")) { hideTip(); }
+      else { showTip(trg); }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hideTip();
+    });
+  }
+  initFighterTooltipV139();
+
   function normalizeFighterNameV122(name) {
     let s = String(name || "무명").trim();
     Object.keys(EN_SURNAME_KO_V122).forEach(en => {
@@ -3368,7 +3519,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v137",
+      VERSION: "v141",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3384,7 +3535,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v137",
+      VERSION: "v141",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -5086,13 +5237,23 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       const { pvp } = getEngines();
       const me = getMe();
       if (me.gymTier === tier) return;
-      const moveCosts = { 1: 0, 2: 600, 3: 1800, 4: 4000 };
+      const moveCosts = (pvp && pvp.GYM_MOVE_COSTS_V140) || { 1: 0, 2: 600, 3: 6000, 4: 15000, 5: 40000 };
       const cost = tier > me.gymTier ? (moveCosts[tier] || 0) : 0;
-      if (cost > 0 && me.cash < cost) { showToast(`이전 비용 부족 (${cost}만 원 필요)`); return; }
+      if (cost > 0 && me.cash < cost) { showToast(`이전 비용 부족 (${cost.toLocaleString()}만 원 필요)`); return; }
       me.cash -= cost;
       me.gymTier = tier;
       persist(); render();
       showToast(`${pvp.GYMS[tier - 1].name} 이전 완료!`);
+    },
+
+    useGymRoom(roomId, fighterId, moveId) {
+      if (!checkAuthForMutation()) return;
+      const { pvp } = getEngines();
+      const me = getMe();
+      if (!pvp || typeof pvp.useGymFacilityRoomV140 !== "function") { showToast("단련실 엔진 로드 대기 중"); return; }
+      const res = pvp.useGymFacilityRoomV140(me, roomId, fighterId, moveId, { weekKey: me.weekKey });
+      showToast(res.message);
+      if (res.ok) { persist(); render(); }
     },
 
     setSideJob(job) { getMe().sideJob = job; persist(); render(); },
@@ -5561,6 +5722,107 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       <div class="mma-card"><div class="mma-card-head"><h3>연습생 보류함 (${(me.bench || []).length}/2 · 유지비 0원)</h3></div>${benchHtml}</div>`;
   }
 
+
+  // ===== v140: 레전드 20인 개별 확률·능력치 팝업 모달 =====
+  let legendModalFilterV140 = "ALL";
+  function openLegendOddsModalV140() {
+    if (typeof document === "undefined") return;
+    const { gacha } = getEngines();
+    const roster = (gacha && gacha.LEGEND_ROSTER_V135) || { LIGHT: [], HEAVY: [] };
+    const gradeMeta = (gacha && gacha.GRADES && gacha.GRADES.LEGEND) || { rate: 0.00001, statRange: [59, 68], basePA: 100, sigLv: 3 };
+    const tierPct = Number(gradeMeta.rate || 0.00001) * 100; // 0.001%
+    const baseLo = (gradeMeta.statRange && gradeMeta.statRange[0]) || 59;
+    const baseHi = (gradeMeta.statRange && gradeMeta.statRange[1]) || 68;
+    const baseMid = (baseLo + baseHi) / 2;
+    const lightCnt = (roster.LIGHT || []).length || 10;
+    const heavyCnt = (roster.HEAVY || []).length || 10;
+    const totalCnt = lightCnt + heavyCnt;
+    const eachLightPct = lightCnt > 0 ? tierPct / lightCnt : 0;
+    const eachHeavyPct = heavyCnt > 0 ? tierPct / heavyCnt : 0;
+
+    let el = document.getElementById("bnbc-v140-legend-modal");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "bnbc-v140-legend-modal";
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-modal", "true");
+      el.setAttribute("aria-label", "레전드 20인 확률 및 능력치");
+      document.body.appendChild(el);
+      el.addEventListener("click", (ev) => {
+        if (ev.target === el || (ev.target.closest && ev.target.closest("[data-lmod-close]"))) {
+          el.classList.remove("open");
+          return;
+        }
+        const tab = ev.target.closest && ev.target.closest("[data-lmod-wc]");
+        if (tab) {
+          legendModalFilterV140 = tab.getAttribute("data-lmod-wc") || "ALL";
+          openLegendOddsModalV140();
+        }
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && el.classList.contains("open")) el.classList.remove("open");
+      });
+    }
+
+    const statLabels = [
+      ["STR", "타격"], ["SPD", "스피드"], ["CRD", "체력"], ["BJJ", "주짓수"],
+      ["WR", "레슬링"], ["POW", "파워"], ["CHN", "턱"], ["MNT", "멘탈"]
+    ];
+    const list = [];
+    if (legendModalFilterV140 === "ALL" || legendModalFilterV140 === "LIGHT") {
+      (roster.LIGHT || []).forEach(f => list.push({ f, wc: "LIGHT", wcLbl: "경량급", eachPct: eachLightPct }));
+    }
+    if (legendModalFilterV140 === "ALL" || legendModalFilterV140 === "HEAVY") {
+      (roster.HEAVY || []).forEach(f => list.push({ f, wc: "HEAVY", wcLbl: "중량급", eachPct: eachHeavyPct }));
+    }
+    const cardsHtml = list.map(({ f, wc, wcLbl, eachPct }) => {
+      const bias = f.statBias || {};
+      let sum = 0;
+      const statsHtml = statLabels.map(([k, lbl]) => {
+        const val = Math.max(0, Math.min(100, Math.round(baseMid + Number(bias[k] || 0))));
+        sum += val;
+        return `<div class="lmod-srow"><span>${lbl}</span><div class="lmod-bar"><i style="width:${val}%;"></i></div><strong>${val}</strong></div>`;
+      }).join("");
+      const ovr = Math.round(sum / 8);
+      return `
+        <div class="lmod-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="color:#fef9c3;font-size:0.9rem;">${esc(f.flag || "")} ${esc(f.name)}</strong>
+            <span class="lmod-rate">${eachPct.toFixed(4)}%</span>
+          </div>
+          <div class="c-muted" style="font-size:0.71rem;margin:2px 0 4px;">
+            "${esc(f.nickname || "")}" · ${esc(wcLbl)} · ${esc(f.nationality || "")} · 기준 OVR <strong style="color:#fde047;">${ovr}</strong> (기본 ${baseLo}~${baseHi}+보정)
+          </div>
+          <div class="lmod-stats">${statsHtml}</div>
+          <div style="font-size:0.71rem;color:#e2e8f0;border-top:1px dashed rgba(250,204,21,0.28);padding-top:5px;">
+            <div>⚔ <strong>스타일:</strong> ${esc(f.style || "")} · <strong>시그니처:</strong> ${esc(f.signatureLabel || "")} (Lv.${gradeMeta.sigLv || 3})</div>
+            <div class="c-muted" style="margin-top:2px;">★ 특성: ${esc(f.perkCode || "-")} · PA ${gradeMeta.basePA || 100} · 배너 확률 1/${wc === "LIGHT" ? lightCnt : heavyCnt}</div>
+          </div>
+        </div>`;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="lmod-panel">
+        <div class="lmod-head">
+          <div>
+            <h3 style="margin:0;color:#fef08a;">👑 레전드(LEGEND) ${totalCnt}인 상세 확률 & 기준 능력치</h3>
+            <div class="c-muted" style="font-size:0.76rem;margin-top:4px;">
+              경량급 ${lightCnt}인 · 중량급 ${heavyCnt}인 · 티어 총 뽑기 확률 <strong style="color:#fde047;">${tierPct.toFixed(3)}%</strong> (각 배너 개별 <strong style="color:#fde047;">${eachLightPct.toFixed(4)}%</strong> · 1/${lightCnt}) ·
+              블랙(BLACK) <strong>5명 명예의 전당(HOF) 헌액 시 확정 영입</strong> 가능
+            </div>
+          </div>
+          <button type="button" class="lmod-close" data-lmod-close="1">✕ 닫기</button>
+        </div>
+        <div class="lmod-tabs">
+          <button type="button" class="mma-btn sm ${legendModalFilterV140 === "ALL" ? "gold" : ""}" data-lmod-wc="ALL">전체 (${totalCnt}인)</button>
+          <button type="button" class="mma-btn sm ${legendModalFilterV140 === "LIGHT" ? "gold" : ""}" data-lmod-wc="LIGHT">경량급 (${lightCnt}인 · 각 ${eachLightPct.toFixed(4)}%)</button>
+          <button type="button" class="mma-btn sm ${legendModalFilterV140 === "HEAVY" ? "gold" : ""}" data-lmod-wc="HEAVY">중량급 (${heavyCnt}인 · 각 ${eachHeavyPct.toFixed(4)}%)</button>
+        </div>
+        <div class="lmod-grid">${cardsHtml}</div>
+      </div>`;
+    el.classList.add("open");
+  }
+
   function renderGachaTab() {
     const { gacha } = getEngines();
     const me = getMe();
@@ -5599,6 +5861,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <div class="mma-row mma-scout-banner-btns-v120">
             <button class="mma-btn ${gachaBannerWeight === "LIGHT" ? "primary" : ""}" data-act="bannerWc" data-wc="LIGHT">경량급 배너</button>
             <button class="mma-btn ${gachaBannerWeight === "HEAVY" ? "gold" : ""}" data-act="bannerWc" data-wc="HEAVY">중량급 배너</button>
+            <button type="button" class="mma-btn mma-legend-claim-btn" data-act="openLegendOddsModal">👑 레전드 20인 확률·능력치</button>
           </div>
         </div>
         ${renderTierLegendV110()}<div class="mma-grid-4" style="margin-bottom:12px;">
@@ -5793,7 +6056,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
                 ${(m.sideA.autoReplaced || m.sideB.autoReplaced) ? `<span class="mma-badge warn">[자동 대체]</span>` : ""}
               </span>
             </div>
-            <div class="mma-bout-names">${fAGrade ? renderTierDotV110(fAGrade, { hasBlackPot: hasBlackPotV110(fAObj), sm: true }) + " " : ""}${esc(fAName)} <span class="c-muted">vs</span> ${fBGrade ? renderTierDotV110(fBGrade, { hasBlackPot: hasBlackPotV110(fBObj), sm: true }) + " " : ""}${esc(fBName)}</div>
+            <div class="mma-bout-names"><span class="mma-ftip-trg" ${fighterTipAttrsV139(fAObj || { name: fAName, grade: fAGrade }, m.sideA.gymName, wcLbl)}>${fAGrade ? renderTierDotV110(fAGrade, { hasBlackPot: hasBlackPotV110(fAObj), sm: true }) + " " : ""}${esc(fAName)}</span> <span class="c-muted">vs</span> <span class="mma-ftip-trg" ${fighterTipAttrsV139(fBObj || { name: fBName, grade: fBGrade }, m.sideB.gymName, wcLbl)}>${fBGrade ? renderTierDotV110(fBGrade, { hasBlackPot: hasBlackPotV110(fBObj), sm: true }) + " " : ""}${esc(fBName)}</span></div>
             <div class="mma-bout-prog"><i style="width:${pct}%"></i></div>
             <div class="c-muted" style="font-size:0.7rem;display:flex;justify-content:space-between;"><span>${sched.isLiveNow ? "● LIVE 진행 중" : (sched.isLocked ? "20:00 시작 대기" : (sched.isPostMatch ? "경기 종료" : "사전 대진 미리보기"))}</span><span>${pct}%</span></div>
           </button>`;
@@ -5972,6 +6235,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               </select>` : `<span class="c-muted" style="font-size:0.74rem;">같은 체급 PIN 유저 없음</span>`}
               <button class="mma-btn sm ${sp.canChallenge && oppPool.length ? "gold" : ""}" data-act="randomSparring" ${sp.canChallenge && oppPool.length ? "" : "disabled"}>BB 스파링 도전 (${sp.remaining}/${sp.dailyLimit})</button>
             </div>
+            ${oppPool.length ? `<div class="mma-spar-opp-chips-v139">${oppPool.slice(0, 12).map(o => `<span class="mma-spar-opp-chip-v139 mma-ftip-trg" ${fighterTipAttrsV139(o.fighter, o.gymName, o.fighter && o.fighter.weightClass === "HEAVY" ? "중량급" : "경량급")}>${renderTierDotV110(o.fighter.effectiveGrade || o.fighter.grade, { hasBlackPot: hasBlackPotV110(o.fighter), sm: true })} ${esc(normalizeFighterNameV122(o.fighter.name))} <span class="c-muted">(${esc(o.gymName)})</span></span>`).join("")}</div>` : ""}
             ${!sp.canChallenge ? `<div class="msg">${esc(sp.reason)}</div>` : ""}
           </div>`;
           const casualCardHtml = `<div class="mma-spar-card-v105 casual ${cs.canChallenge ? "open" : "locked"}">
@@ -6392,7 +6656,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     const renderRankRowV114 = (r) => `<tr class="${r.isChampion ? "is-champ-row" : ""}">
       <td>${r.rank <= 3 ? `<span class="mma-badge ${r.rank === 1 ? "gold" : "mint"}">#${r.rank}</span>` : `<strong>#${r.rank}</strong>`}</td>
       <td>
-        <span class="mma-rank-fcell">${r.fighterRef ? renderFighterAvatarHtmlV111(r.fighterRef, { mode: "bust", w: 30, h: 30, className: "mma-avatar-bust xs" }) : ""}<strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong></span>
+        <span class="mma-rank-fcell mma-ftip-trg" ${fighterTipAttrsV139(r.fighterRef || { name: r.name, grade: r.grade, elo: r.elo, flag: r.flag }, r.ownerNick, r.wcLabel)}>${r.fighterRef ? renderFighterAvatarHtmlV111(r.fighterRef, { mode: "bust", w: 30, h: 30, className: "mma-avatar-bust xs" }) : ""}<strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong></span>
         <span class="mma-badge" style="margin-left:4px;">${esc(r.wcLabel)}</span>
         ${renderTierBadgeV110(r.grade, { hasBlackPot: r.hasBlackPot, sm: true })} ${renderStageBadgeV110(r.stageTier)}
         ${r.suspensionWeeks > 0 ? `<span class="mma-badge red" style="margin-left:2px;">결장 ${r.suspensionWeeks}주</span>` : ""}
@@ -6485,7 +6749,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         </div>` : ""}
       </div>`;
 
-    const rankTable = (title, rows) => `<div class="mma-card" style="min-width:0;overflow-x:auto;"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table" style="width:100%;table-layout:fixed;"><colgroup><col style="width:44px;"><col><col style="width:110px;"><col style="width:92px;"><col style="width:58px;"></colgroup><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num" style="text-align:right;white-space:nowrap;">전적</th><th class="num" style="text-align:right;white-space:nowrap;">ELO</th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr><td style="white-space:nowrap;">${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.name)}"><strong>${esc(r.name)}</strong>${r.suspensionWeeks > 0 ? ` <span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}</td><td class="c-muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.gymName)}">${esc(r.gymName)}</td><td class="num" style="text-align:right;white-space:nowrap;">${r.wins}승 ${r.losses}패</td><td class="num c-mint" style="text-align:right;white-space:nowrap;"><strong>${r.elo}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">등록된 PIN 유저 선수가 없습니다.</td></tr>`}</tbody></table></div>`;
+    const rankTable = (title, rows) => `<div class="mma-card" style="min-width:0;overflow-x:auto;"><div class="mma-card-head"><h3>${title}</h3></div><table class="mma-table" style="width:100%;table-layout:fixed;"><colgroup><col style="width:44px;"><col><col style="width:110px;"><col style="width:92px;"><col style="width:58px;"></colgroup><thead><tr><th>순위</th><th>파이터</th><th>체육관</th><th class="num" style="text-align:right;white-space:nowrap;">전적</th><th class="num" style="text-align:right;white-space:nowrap;">ELO</th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr><td style="white-space:nowrap;">${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.rank}</td><td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="mma-ftip-trg" ${fighterTipAttrsV139(r.fighter || r.fighterRef || { name: r.name, grade: r.grade, elo: r.elo, wins: r.wins, losses: r.losses }, r.gymName, title.includes("중량급") ? "중량급" : "경량급")}><strong>${esc(r.name)}</strong></span>${r.suspensionWeeks > 0 ? ` <span class="mma-badge red">결장 ${r.suspensionWeeks}주</span>` : ""}</td><td class="c-muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.gymName)}">${esc(r.gymName)}</td><td class="num" style="text-align:right;white-space:nowrap;">${r.wins}승 ${r.losses}패</td><td class="num c-mint" style="text-align:right;white-space:nowrap;"><strong>${r.elo}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="c-muted" style="text-align:center;">등록된 PIN 유저 선수가 없습니다.</td></tr>`}</tbody></table></div>`;
 
     return `
       ${unifiedRankCard}
@@ -6495,20 +6759,107 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         ${incomingGrudges.map(g => `<div class="mma-banner warn" style="margin-top:8px;"><span>${esc((store.accounts[g.fromUserId] || {}).gymName)}에서 [${g.weightClass === "LIGHT" ? "경량급" : "중량급"}] 도장 복수전을 선포했습니다!</span><div class="mma-row"><button class="mma-btn primary sm" data-act="respGrudge" data-gid="${g.id}" data-acc="1">수락 (1.5배)</button><button class="mma-btn danger sm" data-act="respGrudge" data-gid="${g.id}" data-acc="0">거절</button></div></div>`).join("")}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;min-width:0;">${rankTable("경량급 ELO 랭킹 & 챔피언", lightRanks)}${rankTable("중량급 ELO 랭킹 & 챔피언", heavyRanks)}</div>
-      <div class="mma-card"><div class="mma-card-head"><h3>체육관 종합 랭킹 (4인 ELO 합계 + 벨트당 +150점)</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>체육관</th><th class="num">보유 선수</th><th class="num">벨트</th><th class="num">종합 점수</th></tr></thead><tbody>${gymRanks.map(g => `<tr><td>${g.rank}</td><td><strong>${esc(g.gymName)}</strong>${g.isPendingJoin ? ` <span class="badge" style="font-size:10px;padding:1px 6px;margin-left:6px;background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);">접속 대기 중</span>` : ""}</td><td class="num">${g.rosterCount}명</td><td class="num">${g.belts}개</td><td class="num c-gold"><strong>${g.totalScore}</strong></td></tr>`).join("")}</tbody></table></div>`;
+      <div class="mma-card"><div class="mma-card-head"><h3>체육관 종합 랭킹 (4인 ELO 합계 + 벨트당 +150점)</h3></div><table class="mma-table"><thead><tr><th>순위</th><th>체육관</th><th class="num">보유 선수</th><th class="num">벨트</th><th class="num">종합 점수</th></tr></thead><tbody>${gymRanks.map(g => `<tr><td>${g.rank}</td><td><strong>${esc(g.gymName)}</strong>${g.isPendingJoin ? ` <span class="badge" style="font-size:10px;padding:1px 6px;margin-left:6px;background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);">접속 대기 중</span>` : ""}</td><td class="num">${g.rosterCount}명</td><td class="num">${g.belts}개</td><td class="num c-gold"><strong>${g.totalScore}</strong></td></tr>`).join("")}</tbody></table></div>
+      ${(() => {
+        const list = (bridge && typeof bridge.scanAllAccountsAnomalies === "function")
+          ? bridge.scanAllAccountsAnomalies((store && store.accounts) || {})
+          : [];
+        const sevColor = s => s === "HIGH" ? "red" : (s === "WARN" ? "warn" : "light");
+        const summary = list.length === 0
+          ? `<span class="c-mint">● 이상 징후 0건 (전 PIN 유저 정상)</span>`
+          : `<span class="c-gold">⚠ 감지 ${list.length}건 (HIGH ${list.filter(x => x.severity === "HIGH").length} / WARN ${list.filter(x => x.severity === "WARN").length} / INFO ${list.filter(x => x.severity === "INFO").length})</span>`;
+        const rows = list.length
+          ? list.slice(0, 50).map(ev => `<tr><td><strong>${esc(ev.nickname || ev.memberId)}</strong></td><td><span class="mma-badge ${sevColor(ev.severity)}">${esc(ev.severity)}</span></td><td style="font-size:0.75rem;">${esc(ev.ruleCode)}</td><td style="font-size:0.78rem;">${esc(ev.detail)}</td><td class="c-muted" style="font-size:0.72rem;white-space:nowrap;">${esc(String(ev.createdAt || "").slice(5, 16).replace("T", " "))}</td></tr>`).join("")
+          : `<tr><td colspan="5" class="c-muted" style="text-align:center;">감지된 어뷰징·이상 징후가 없습니다. (자동 삭제/차단 없음 · 감사 로그 전용)</td></tr>`;
+        return `
+        <details class="mma-card" style="margin-top:12px;">
+          <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;list-style:none;">
+            <span>🛡️ 이상 감지 모니터 (전체 PIN 유저 감시)</span>
+            <span style="display:flex;align-items:center;gap:8px;font-size:0.8rem;">${summary}</span>
+          </summary>
+          <div style="margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <span class="c-muted" style="font-size:0.74rem;">재화/티켓 급증 · 스탯/나이/티어 변조 · 무료 한도/천장 조작 · ELO/전적 급변 · BNBC1: 위변조 감지 (자동 삭제/차단 없음)</span>
+              <button type="button" class="mma-btn sm" data-act="copyAuditLogs">📋 감사 로그 복사</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="mma-table"><thead><tr><th>멤버</th><th>등급</th><th>유형</th><th>상세</th><th>시각</th></tr></thead><tbody>${rows}</tbody></table>
+            </div>
+          </div>
+        </details>`;
+      })()}`;
   }
 
+  function formatManwonV140(val) {
+    const n = Number(val || 0);
+    if (n >= 10000) {
+      const eok = Math.floor(n / 10000);
+      const rem = n % 10000;
+      return rem > 0 ? `${eok}억 ${rem.toLocaleString()}만 원` : `${eok}억 원`;
+    }
+    return `${n.toLocaleString()}만 원`;
+  }
   function renderFinanceTab() {
-    const { pvp } = getEngines();
+    const { pvp, moves } = getEngines();
     const me = getMe();
-    const moveCosts = { 1: 0, 2: 600, 3: 1800, 4: 4000 };
+    const moveCosts = (pvp && pvp.GYM_MOVE_COSTS_V140) || { 1: 0, 2: 600, 3: 6000, 4: 15000, 5: 40000 };
+    const myFighters = getMyFighters();
+    const allRooms = (pvp && pvp.GYM_ROOMS_V140) || [];
+    const curTier = Math.max(1, Number(me.gymTier || 1));
+    const unlockedRooms = allRooms.filter(r => r.minTier <= curTier);
+    const getMoveLabelV140 = (mid) => {
+      if (!mid) return "기본 콤비네이션";
+      const found = Array.isArray(moves) ? moves.find(m => m && (m.id === mid || m.code === mid)) : null;
+      return found ? (found.name || found.koName || mid) : mid;
+    };
+    const roomsHtml = curTier === 1
+      ? `<div class="c-muted" style="padding:12px;border:1px dashed var(--mma-border);border-radius:10px;">
+           지하 단칸방에는 단련실·기술 연마 시설이 없습니다. <strong>동네 체육관(600만 원)</strong> 이상으로 확장 이전하면 등급별 단련실과 습득 기술 연마 기능을 이용할 수 있습니다.
+         </div>`
+      : `<div class="mma-grid-3">${unlockedRooms.map(r => {
+          const used = (pvp && typeof pvp.getGymRoomUsageV140 === "function") ? pvp.getGymRoomUsageV140(me, r.id, me.weekKey) : 0;
+          const rem = Math.max(0, r.weeklyLimit - used);
+          const fOpts = myFighters.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${f.weightClass === "HEAVY" ? "중" : "경"})</option>`).join("");
+          const isPolish = r.type === "POLISH";
+          const firstF = myFighters[0] || null;
+          const moveIds = firstF ? Array.from(new Set([...(firstF.signatureMove ? [firstF.signatureMove] : []), ...(Array.isArray(firstF.moves) ? firstF.moves : [])])) : [];
+          const mOpts = moveIds.length
+            ? moveIds.map(mid => {
+                const mm = (firstF && firstF.moveMastery && firstF.moveMastery[mid]) || { level: 1, exp: 0 };
+                return `<option value="${esc(mid)}">${esc(getMoveLabelV140(mid))} (Lv.${mm.level} · ${mm.exp}/100)</option>`;
+              }).join("")
+            : `<option value="BASIC_COMBO">기본 콤비네이션 (Lv.1)</option>`;
+          const typeBadge = isPolish ? `<span class="mma-badge gold">기술 연마</span>` : (r.type === "RECOVERY" ? `<span class="mma-badge mint">회복</span>` : `<span class="mma-badge light">능력치</span>`);
+          return `<div class="mma-fcard" data-room-card="${esc(r.id)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+              <strong>${esc(r.name)}</strong>
+              ${typeBadge}
+            </div>
+            <div class="c-muted" style="font-size:0.74rem;">T${r.minTier} 전용 · ${esc(r.desc)}</div>
+            <div class="c-muted" style="font-size:0.72rem;">비용 <strong>${r.cost.toLocaleString()}만</strong> · 주간 잔여 <strong class="${rem > 0 ? "c-mint" : "c-red"}">${rem}/${r.weeklyLimit}회</strong></div>
+            ${myFighters.length ? `
+              <select class="mma-spar-sel" data-room-fighter="${esc(r.id)}" style="margin-top:4px;">${fOpts}</select>
+              ${isPolish ? `<select class="mma-spar-sel" data-room-move="${esc(r.id)}" style="margin-top:4px;">${mOpts}</select>` : ""}
+              <button type="button" class="mma-btn sm ${isPolish ? "gold" : "primary"}" style="margin-top:6px;" data-act="useGymRoom" data-rid="${esc(r.id)}" ${rem <= 0 || me.cash < r.cost ? "disabled" : ""}>${isPolish ? "기술 갈고닦기" : "단련 실행"} (-${r.cost}만)</button>
+            ` : `<div class="c-muted" style="font-size:0.72rem;margin-top:4px;">보유 선수가 없습니다.</div>`}
+          </div>`;
+        }).join("")}</div>`;
+
     return `
       <div class="mma-card">
-        <div class="mma-card-head"><h3>체육관 시설 등급 (하위 시설 무료 다운그레이드로 파산 방어)</h3></div>
-        <div class="mma-grid-4">${pvp.GYMS.map(g => {
-          const cur = g.tier === me.gymTier, up = g.tier > me.gymTier;
-          return `<div class="mma-fcard ${cur ? "selected" : ""}"><strong>${g.tier}단계 · ${g.name}</strong><div class="c-muted">고정비 ${g.fixedWeekly}만 / 1인 ${g.perFighter}만 / 재활 ${g.rehabPerInjured}만</div><div class="c-muted">훈련 <strong class="c-mint">+${Math.round(g.trainBonus * 100)}%</strong> · 한도 ${g.debtLimit}만</div><button class="mma-btn sm ${cur ? "" : up ? "primary" : "gold"}" data-act="gymTier" data-tier="${g.tier}" ${cur ? "disabled" : ""}>${cur ? "현재 사용 중" : up ? `확장 이전 (-${moveCosts[g.tier]}만)` : "무료 다운그레이드"}</button></div>`;
+        <div class="mma-card-head"><h3>체육관 시설 등급 (T1~T5 · 하위 시설 무료 다운그레이드로 파산 방어)</h3></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;">${pvp.GYMS.map(g => {
+          const cur = g.tier === curTier, up = g.tier > curTier;
+          const cnt = allRooms.filter(r => r.minTier === g.tier).length;
+          return `<div class="mma-fcard ${cur ? "selected" : ""}"><strong>${g.tier}단계 · ${g.name}</strong><div class="c-muted">고정비 ${g.fixedWeekly.toLocaleString()}만 / 1인 ${g.perFighter}만 / 재활 ${g.rehabPerInjured}만</div><div class="c-muted">훈련 <strong class="c-mint">+${Math.round(g.trainBonus * 100)}%</strong> · 한도 ${g.debtLimit.toLocaleString()}만 · 고유실 ${cnt}개</div><button class="mma-btn sm ${cur ? "" : up ? "primary" : "gold"}" data-act="gymTier" data-tier="${g.tier}" ${cur ? "disabled" : ""}>${cur ? "현재 사용 중" : up ? `확장 이전 (-${formatManwonV140(moveCosts[g.tier])})` : "무료 다운그레이드"}</button></div>`;
         }).join("")}</div>
+      </div>
+      <div class="mma-card">
+        <div class="mma-card-head">
+          <h3>등급별 단련실 & 습득 기술 연마 (현재: T${curTier} · ${esc((pvp.GYMS[curTier - 1] || {}).name || "")})</h3>
+          <span class="mma-badge mint">활성 시설 ${unlockedRooms.length}개</span>
+        </div>
+        ${roomsHtml}
       </div>
       <div class="mma-grid-2">
         <div class="mma-card"><div class="mma-card-head"><h3>관장 부업 (이번 주 급전 확보)</h3></div><div class="mma-row"><button class="mma-btn sm ${me.sideJob === "NONE" ? "primary" : ""}" data-act="sideJob" data-job="NONE">부업 안 함</button><button class="mma-btn sm ${me.sideJob === "SEMINAR" ? "gold" : ""}" data-act="sideJob" data-job="SEMINAR">일일 세미나 (+120만 / 효율-30%)</button><button class="mma-btn sm ${me.sideJob === "COACHING" ? "gold" : ""}" data-act="sideJob" data-job="COACHING">원정 코칭 (+250만 / 효율-40%)</button></div></div>
@@ -6706,6 +7057,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       if (act === "tab") actions.switchTab(btn.dataset.tab);
       else if (act === "goGacha") { gachaBannerWeight = btn.dataset.wc; actions.switchTab("gacha"); }
       else if (act === "bannerWc") actions.setGachaBanner(btn.dataset.wc);
+      else if (act === "openLegendOddsModal") openLegendOddsModalV140();
       else if (act === "pull") actions.runGacha(btn.dataset.mode, btn.dataset.pay);
       else if (act === "trayRoster") actions.trayToRoster(btn.dataset.tid, btn.dataset.rid);
       else if (act === "trayBench") actions.trayToBench(btn.dataset.tid);
@@ -6771,6 +7123,17 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         } else {
           const reason = (res && res.errors && res.errors[0]) || "유효한 BNBC1: 코드가 아닙니다.";
           showToast(`불러오기 실패: ${reason}`);
+        }
+      }
+      else if (act === "copyAuditLogs") {
+        const list = (bridge && typeof bridge.scanAllAccountsAnomalies === "function")
+          ? bridge.scanAllAccountsAnomalies((store && store.accounts) || {})
+          : [];
+        const txt = JSON.stringify({ version: "v138", scannedAt: new Date().toISOString(), count: list.length, logs: list }, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast(`감사 로그 ${list.length}건을 복사했습니다.`)).catch(() => showToast("클립보드 복사 실패"));
+        } else {
+          showToast(`감사 로그 ${list.length}건 확인됨`);
         }
       }
       else if (act === "copyDiagReport") {
@@ -6884,6 +7247,12 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "declareGrudge") actions.declareGrudge(btn.dataset.gid, btn.dataset.wc);
       else if (act === "respGrudge") actions.respondGrudge(btn.dataset.gid, btn.dataset.acc === "1");
       else if (act === "gymTier") actions.changeGymTier(Number(btn.dataset.tier));
+      else if (act === "useGymRoom") {
+        const rid = btn.dataset.rid;
+        const fSel = containerEl.querySelector(`[data-room-fighter="${rid}"]`);
+        const mSel = containerEl.querySelector(`[data-room-move="${rid}"]`);
+        actions.useGymRoom(rid, fSel ? fSel.value : "", mSel ? mSel.value : "");
+      }
       else if (act === "sideJob") actions.setSideJob(btn.dataset.job);
       else if (act === "sponsor") actions.signSponsor(btn.dataset.name, Number(btn.dataset.val));
       else if (act === "wakeUp") actions.wakeUp();

@@ -51,12 +51,144 @@
     WEEKLY_LOAN_INTEREST: 0.05
   };
 
+  // v140: 시설 5단계 확장 (T5 = 사용자 요청 "4억 월드클래스 랩")
+  // 금액 단위: 만 원 (6000 = 6,000만 원, 15000 = 1억 5,000만 원, 40000 = 4억 원)
   const GYMS = [
-    { tier: 1, name: "지하 단칸방",    fixedWeekly: 150,  perFighter: 70,  rehabPerInjured: 50,  trainBonus: 0.00, debtLimit: -1000 },
-    { tier: 2, name: "동네 체육관",    fixedWeekly: 350,  perFighter: 100, rehabPerInjured: 80,  trainBonus: 0.10, debtLimit: -1000 },
-    { tier: 3, name: "프로 아카데미",  fixedWeekly: 750,  perFighter: 140, rehabPerInjured: 120, trainBonus: 0.20, debtLimit: -1500 },
-    { tier: 4, name: "월드 클래스 랩", fixedWeekly: 1400, perFighter: 200, rehabPerInjured: 180, trainBonus: 0.35, debtLimit: -2500 }
+    { tier: 1, name: "지하 단칸방",             moveCost: 0,     fixedWeekly: 150,  perFighter: 70,  rehabPerInjured: 50,  trainBonus: 0.00, debtLimit: -1000 },
+    { tier: 2, name: "동네 체육관",             moveCost: 600,   fixedWeekly: 350,  perFighter: 100, rehabPerInjured: 80,  trainBonus: 0.10, debtLimit: -1000 },
+    { tier: 3, name: "프로 아카데미",           moveCost: 6000,  fixedWeekly: 750,  perFighter: 140, rehabPerInjured: 120, trainBonus: 0.20, debtLimit: -1500 },
+    { tier: 4, name: "월드 클래스 랩",          moveCost: 15000, fixedWeekly: 1400, perFighter: 200, rehabPerInjured: 180, trainBonus: 0.35, debtLimit: -2500 },
+    { tier: 5, name: "월드클래스 퍼포먼스 랩",  moveCost: 40000, fixedWeekly: 2400, perFighter: 280, rehabPerInjured: 260, trainBonus: 0.50, debtLimit: -4000 }
   ];
+
+  const GYM_MOVE_COSTS_V140 = { 1: 0, 2: 600, 3: 6000, 4: 15000, 5: 40000 };
+
+  const GYM_ROOMS_V140 = [
+    // T2 동네 체육관 (거친 기초·체력·근성)
+    { id: "t2_bag",       minTier: 2, type: "STAT",     name: "낡은 샌드백 존",          cost: 80,  weeklyLimit: 2, stats: { STR: 0.8, POW: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "타격(STR)·파워(POW) 소폭 강화" },
+    { id: "t2_circuit",   minTier: 2, type: "STAT",     name: "체력 서킷 코너",          cost: 70,  weeklyLimit: 2, stats: { CRD: 0.8, CHN: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "체력(CRD)·턱(CHN) 기초 단련" },
+    { id: "t2_mat",       minTier: 2, type: "POLISH",   name: "기본기 매트",             cost: 90,  weeklyLimit: 2, stats: {},                     manualExp: 2,  fatigue: 0,   rehabWeeks: 0, moveExp: 35,  desc: "선택 기술 숙련 EXP +35 · 단련 교재 +2" },
+    // T3 프로 아카데미 (체계적 전술·스파링·기술 분석)
+    { id: "t3_cage",      minTier: 3, type: "STAT",     name: "프로 스파링 케이지",      cost: 180, weeklyLimit: 2, stats: { STR: 0.6, SPD: 0.6, POW: 0.6, CRD: 0.6 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "실전 타격·속도·파워·체력 균형 성장" },
+    { id: "t3_grappling", minTier: 3, type: "STAT",     name: "그래플링 드릴 룸",       cost: 160, weeklyLimit: 2, stats: { WR: 1.1, BJJ: 1.1 },  manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "레슬링(WR)·주짓수(BJJ) 집중 연마" },
+    { id: "t3_video",     minTier: 3, type: "POLISH",   name: "기술 비디오 분석실",      cost: 200, weeklyLimit: 2, stats: {},                     manualExp: 4,  fatigue: 0,   rehabWeeks: 0, moveExp: 60,  desc: "선택 기술 숙련 EXP +60 · 단련 교재 +4" },
+    { id: "t3_ice",       minTier: 3, type: "RECOVERY", name: "리커버리 아이스 배스",    cost: 150, weeklyLimit: 1, stats: {},                     manualExp: 0,  fatigue: -22, rehabWeeks: 1, moveExp: 0,   desc: "피로 -22 · 부상 회복 보조 -1주" },
+    // T4 월드 클래스 랩 (과학적 최적화·시그니처 연마)
+    { id: "t4_biomech",   minTier: 4, type: "STAT",     name: "바이오메카닉스 퍼포먼스 룸", cost: 350, weeklyLimit: 2, stats: { SPD: 1.0, STR: 1.0, POW: 1.0, CRD: 1.0 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "SPD·STR·POW·CRD 정밀 성장" },
+    { id: "t4_neuro",     minTier: 4, type: "STAT",     name: "멘탈·뉴로 포커스 챔버",  cost: 300, weeklyLimit: 2, stats: { MNT: 1.4, CHN: 1.4 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "멘탈(MNT)·턱(CHN) 집중 강화" },
+    { id: "t4_siglab",    minTier: 4, type: "POLISH",   name: "시그니처 연구 랩",        cost: 400, weeklyLimit: 2, stats: {},                     manualExp: 6,  fatigue: 0,   rehabWeeks: 0, moveExp: 95,  desc: "기술/시그니처 숙련 EXP +95 · 단련 교재 +6" },
+    { id: "t4_medical",   minTier: 4, type: "RECOVERY", name: "스포츠 메디컬 센터",      cost: 320, weeklyLimit: 2, stats: {},                     manualExp: 0,  fatigue: -35, rehabWeeks: 1, moveExp: 0,   desc: "피로 -35 · 부상 회복 -1주" },
+    // T5 월드클래스 퍼포먼스 랩 (4억 신규 정점 연구소)
+    { id: "t5_ai_sim",    minTier: 5, type: "STAT",     name: "AI 모션 시뮬레이터",      cost: 600, weeklyLimit: 2, stats: { STR: 0.9, SPD: 0.9, CRD: 0.9, BJJ: 0.9, WR: 0.9, POW: 0.9, CHN: 0.9, MNT: 0.9 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "8스탯 전원 정밀 균형 강화(+0.9)" },
+    { id: "t5_grand_sig", minTier: 5, type: "POLISH",   name: "그랜드 시그니처 마스터 랩", cost: 700, weeklyLimit: 2, stats: {},                   manualExp: 10, fatigue: 0,   rehabWeeks: 0, moveExp: 140, desc: "기술/시그니처 숙련 EXP +140 · 단련 교재 +10" },
+    { id: "t5_hyper_pod", minTier: 5, type: "RECOVERY", name: "하이퍼 리커버리 포드",    cost: 550, weeklyLimit: 2, stats: {},                     manualExp: 0,  fatigue: -50, rehabWeeks: 2, moveExp: 0,   desc: "피로 -50 · 부상 고속 회복 -2주" }
+  ];
+
+  function getGymRoomUsageV140(account, roomId, weekKey) {
+    const wk = String(weekKey || (account && account.weekKey) || "CURRENT");
+    if (!account || !account.gymRoomUsage || !account.gymRoomUsage[wk]) return 0;
+    return Number(account.gymRoomUsage[wk][roomId] || 0);
+  }
+
+  function useGymFacilityRoomV140(account, roomId, fighterId, moveId, opts = {}) {
+    if (!account || typeof account !== "object") return { ok: false, message: "계정 정보가 없습니다." };
+    const room = GYM_ROOMS_V140.find(r => r.id === roomId);
+    if (!room) return { ok: false, message: "존재하지 않는 단련실입니다." };
+    const tier = Math.max(1, Number(account.gymTier || 1));
+    if (tier < room.minTier) {
+      return { ok: false, message: `이 단련실은 ${room.minTier}단계 이상 체육관에서 이용할 수 있습니다.` };
+    }
+    const wk = String(opts.weekKey || account.weekKey || "CURRENT");
+    const used = getGymRoomUsageV140(account, room.id, wk);
+    if (used >= room.weeklyLimit) {
+      return { ok: false, message: `${room.name}의 이번 주 이용 한도(${room.weeklyLimit}회)를 모두 사용했습니다.` };
+    }
+    if (Number(account.cash || 0) < room.cost) {
+      return { ok: false, message: `체육관 자금이 부족합니다. (필요: ${room.cost.toLocaleString()}만 원)` };
+    }
+    let fighter = null;
+    ["LIGHT", "HEAVY"].forEach(wc => {
+      const arr = (account.roster && Array.isArray(account.roster[wc])) ? account.roster[wc] : [];
+      const found = arr.find(x => x && x.id === fighterId);
+      if (found) fighter = found;
+    });
+    if (!fighter) return { ok: false, message: "대상 파이터를 찾을 수 없습니다." };
+
+    account.cash = Number(account.cash || 0) - room.cost;
+    if (!account.gymRoomUsage || typeof account.gymRoomUsage !== "object") account.gymRoomUsage = {};
+    if (!account.gymRoomUsage[wk] || typeof account.gymRoomUsage[wk] !== "object") account.gymRoomUsage[wk] = {};
+    account.gymRoomUsage[wk][room.id] = used + 1;
+
+    const statDeltas = {};
+    if (room.stats && typeof room.stats === "object") {
+      if (!fighter.stats || typeof fighter.stats !== "object") fighter.stats = {};
+      Object.keys(room.stats).forEach(sk => {
+        const inc = Number(room.stats[sk] || 0);
+        if (inc > 0) {
+          const prev = Number(fighter.stats[sk] || 50);
+          const next = round2(clamp(prev + inc, 0, 100));
+          fighter.stats[sk] = next;
+          statDeltas[sk] = round2(next - prev);
+        }
+      });
+    }
+
+    if (room.manualExp > 0) {
+      account.trainingManualExp = Number(account.trainingManualExp || 0) + room.manualExp;
+    }
+    if (room.fatigue < 0) {
+      fighter.fatigue = Math.max(0, Number(fighter.fatigue || 0) + room.fatigue);
+    }
+    if (room.rehabWeeks > 0 && Number(fighter.suspensionWeeks || 0) > 0) {
+      fighter.suspensionWeeks = Math.max(0, Number(fighter.suspensionWeeks || 0) - room.rehabWeeks);
+    }
+
+    let moveResult = null;
+    if (room.type === "POLISH" && room.moveExp > 0) {
+      const targetMove = String(moveId || fighter.signatureMove || (Array.isArray(fighter.moves) && fighter.moves[0]) || "BASIC_COMBO");
+      if (!fighter.moveMastery || typeof fighter.moveMastery !== "object") fighter.moveMastery = {};
+      const cur = fighter.moveMastery[targetMove] || { level: 1, exp: 0, hitBonus: 0, dmgBonus: 0 };
+      let exp = Number(cur.exp || 0) + room.moveExp;
+      let lv = Math.max(1, Number(cur.level || 1));
+      let leveled = false;
+      while (exp >= 100 && lv < 10) {
+        exp -= 100;
+        lv += 1;
+        leveled = true;
+      }
+      if (lv >= 10) exp = Math.min(exp, 100);
+      fighter.moveMastery[targetMove] = {
+        level: lv,
+        exp,
+        hitBonus: round2((lv - 1) * 0.5),
+        dmgBonus: round2((lv - 1) * 1.0)
+      };
+      if (leveled && targetMove === fighter.signatureMove) {
+        fighter.signatureLevel = Math.min(10, Math.max(Number(fighter.signatureLevel || 1) + 1, lv));
+      }
+      moveResult = { moveId: targetMove, level: lv, exp, leveled, hitBonus: fighter.moveMastery[targetMove].hitBonus, dmgBonus: fighter.moveMastery[targetMove].dmgBonus };
+    }
+
+    const parts = [`${fighter.name} · [${room.name}] 완료 (-${room.cost.toLocaleString()}만)`];
+    if (Object.keys(statDeltas).length) {
+      parts.push(Object.keys(statDeltas).map(k => `${k}+${statDeltas[k]}`).join(", "));
+    }
+    if (moveResult) {
+      parts.push(`기술 숙련 Lv.${moveResult.level} (${moveResult.exp}/100)${moveResult.leveled ? " ★레벨업!" : ""}`);
+    }
+    if (room.manualExp > 0) parts.push(`교재 +${room.manualExp}`);
+    if (room.fatigue < 0) parts.push(`피로 ${room.fatigue}`);
+    if (room.rehabWeeks > 0) parts.push(`부상 -${room.rehabWeeks}주`);
+    return {
+      ok: true,
+      message: parts.join(" · "),
+      room,
+      fighter,
+      statDeltas,
+      moveResult,
+      remainingUses: Math.max(0, room.weeklyLimit - (used + 1))
+    };
+  }
 
   const STAT_KEYS = ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN", "MNT"];
 
@@ -1970,7 +2102,7 @@
   }
 
   return {
-    PVP_CONFIG, GYMS, createLeagueState, ensureFighterPvpFields,
+    PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
     ensureFighterModeRecords: ensureFighterModeRecordsPvp,
     resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,

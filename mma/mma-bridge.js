@@ -603,6 +603,10 @@
       exportRosterCode: exportRosterCodeV133,
       importRosterCodes: importRosterCodesV133,
       getDiagnosticsReport: buildDiagnosticsReportV133,
+    auditAccountAnomalies: auditAccountAnomaliesV138,
+    scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
+    recordAuditEvent: recordAuditEventV138,
+    getAuditEvents: function () { return _v138AuditEvents.slice(); },
       pickRandomOpponent: pickRandomOpponent,
 
       loadState: function (userId) {
@@ -1083,6 +1087,182 @@
     return mountedHandle;
   }
 
+
+  // ===== v138: 전 PIN 유저 어뷰징·이상 징후 자동 감지 (절대 자동 삭제/초기화/차단 금지, 로그 전용) =====
+  var _v138AuditEvents = [];
+  var _v138ValidGrades = { STREET: 1, LOCAL: 1, UNDERCARD: 1, MAINCARD: 1, TITLE: 1, BLACK: 1, LEGEND: 1 };
+  var _v138CoreStats = ["STR", "POW", "SPD", "WR", "BJJ", "CRD", "CHN", "MNT"];
+
+  function recordAuditEventV138(evt) {
+    if (!evt) return;
+    _v138AuditEvents.unshift({
+      memberId: String(evt.memberId || "-"),
+      nickname: String(evt.nickname || evt.memberId || "-"),
+      severity: evt.severity || "INFO",
+      ruleCode: String(evt.ruleCode || "ANOMALY"),
+      detail: String(evt.detail || ""),
+      createdAt: evt.createdAt || new Date().toISOString()
+    });
+    if (_v138AuditEvents.length > 200) _v138AuditEvents.length = 200;
+  }
+
+  function _collectRosterV138(acc) {
+    var out = [];
+    if (!acc || !acc.roster) return out;
+    ["LIGHT", "HEAVY"].forEach(function (wc) {
+      var arr = Array.isArray(acc.roster[wc]) ? acc.roster[wc] : [];
+      arr.forEach(function (f) { if (f && typeof f === "object") out.push(f); });
+    });
+    return out;
+  }
+
+  function auditAccountAnomaliesV138(prevAcc, nextAcc, opts) {
+    opts = opts || {};
+    var findings = [];
+    if (!nextAcc || typeof nextAcc !== "object") return findings;
+    var memberId = String(nextAcc.memberId || nextAcc.userId || nextAcc.nickname || (prevAcc && prevAcc.memberId) || "UNKNOWN");
+    var nickname = String(nextAcc.nickname || memberId);
+    var nowIso = new Date().toISOString();
+    function push(severity, ruleCode, detail) {
+      findings.push({ memberId: memberId, nickname: nickname, severity: severity, ruleCode: ruleCode, detail: detail, createdAt: nowIso });
+    }
+
+    var cashNext = Number(nextAcc.cash);
+    var ticketsNext = Number(nextAcc.tickets);
+    if (nextAcc.cash !== undefined && !Number.isFinite(cashNext)) {
+      push("HIGH", "CASH_NAN", "현금 값이 비정상(NaN/Infinity)입니다.");
+    }
+    if (nextAcc.tickets !== undefined && (!Number.isFinite(ticketsNext) || ticketsNext < 0)) {
+      push("WARN", "TICKETS_INVALID", "티켓 수가 음수 또는 비정상 값입니다 (" + nextAcc.tickets + ").");
+    }
+
+    // Check pity range
+    ["pityBlack", "pityMaincard", "pityCount"].forEach(function (pk) {
+      if (nextAcc[pk] !== undefined && nextAcc[pk] !== null) {
+        var pv = Number(nextAcc[pk]);
+        if (!Number.isFinite(pv) || pv < 0 || pv > 200) {
+          push("WARN", "PITY_OUT_OF_RANGE", pk + " 값이 0~200 범위를 벗어났습니다 (" + nextAcc[pk] + ").");
+        }
+      }
+    });
+
+    // HOF checks: duplicate IDs & legendBlackClaimedCount consistency
+    var hof = Array.isArray(nextAcc.hallOfFame) ? nextAcc.hallOfFame : [];
+    var hofSeen = {};
+    var blackHofCount = 0;
+    hof.forEach(function (hf) {
+      if (!hf || typeof hf !== "object") return;
+      var hid = String(hf.id || "");
+      if (hid) {
+        if (hofSeen[hid]) push("WARN", "HOF_DUPLICATE_ID", "명예의 전당 내 중복 파이터 ID 감지 (" + hid + ").");
+        hofSeen[hid] = true;
+      }
+      var g = String(hf.effectiveGrade || hf.grade || "").toUpperCase();
+      if (g === "BLACK") blackHofCount += 1;
+    });
+    var claimedSpent = Math.max(0, Number(nextAcc.legendBlackClaimedCount || 0));
+    var maxAllowedSpent = Math.floor(blackHofCount / 5) * 5;
+    if (claimedSpent > maxAllowedSpent) {
+      push("HIGH", "LEGEND_CLAIM_MISMATCH", "블랙 헌액(" + blackHofCount + "명) 대비 레전드 교환 사용량(" + claimedSpent + "명) 불일치.");
+    }
+
+    // Roster stat/age/tier checks
+    var nextFighters = _collectRosterV138(nextAcc);
+    var nextLegendCount = 0;
+    nextFighters.forEach(function (f) {
+      var fname = String(f.name || f.id || "무명");
+      var gCode = String(f.effectiveGrade || f.grade || "").toUpperCase();
+      if (gCode && !_v138ValidGrades[gCode]) {
+        push("HIGH", "TIER_TAMPER", fname + ": 알 수 없는 티어 값(" + gCode + ").");
+      }
+      if (gCode === "LEGEND") nextLegendCount += 1;
+      var age = Number(f.age);
+      if (Number.isFinite(age) && (age < 18 || age > 45)) {
+        push("WARN", "AGE_OUT_OF_RANGE", fname + ": 현역 나이 범위(18~45세) 이탈 (" + age + "세).");
+      }
+      var stats = f.stats || f;
+      _v138CoreStats.forEach(function (sk) {
+        if (stats && stats[sk] !== undefined) {
+          var sv = Number(stats[sk]);
+          if (!Number.isFinite(sv) || sv < 0 || sv > 100) {
+            push("HIGH", "STAT_TAMPER", fname + ": 핵심 능력치 " + sk + " 범위(0~100) 이탈 (" + stats[sk] + ").");
+          }
+        }
+      });
+    });
+
+    // Delta checks vs prevAcc
+    if (prevAcc && typeof prevAcc === "object") {
+      var cashPrev = Number(prevAcc.cash);
+      var ticketsPrev = Number(prevAcc.tickets);
+      var epochChanged = nextAcc.cashResetEpoch && prevAcc.cashResetEpoch !== nextAcc.cashResetEpoch;
+      if (!epochChanged && Number.isFinite(cashPrev) && Number.isFinite(cashNext) && (cashNext - cashPrev) >= 1500) {
+        push("WARN", "CASH_SPIKE", "단일 저장 현금 급증 (+" + (cashNext - cashPrev) + "만, " + cashPrev + "→" + cashNext + ").");
+      }
+      if (Number.isFinite(ticketsPrev) && Number.isFinite(ticketsNext) && (ticketsNext - ticketsPrev) >= 12) {
+        push("WARN", "TICKETS_SPIKE", "단일 저장 티켓 급증 (+" + (ticketsNext - ticketsPrev) + "장, " + ticketsPrev + "→" + ticketsNext + ").");
+      }
+
+      // Same weekKey weeklyPullUsed decreased
+      var prevWk = String(prevAcc.weekKey || "");
+      var nextWk = String(nextAcc.weekKey || "");
+      if (prevWk && nextWk && prevWk === nextWk) {
+        var pu = Number(prevAcc.weeklyPullUsed || 0);
+        var nu = Number(nextAcc.weeklyPullUsed || 0);
+        if (nu < pu) {
+          push("HIGH", "WEEKLY_QUOTA_ROLLBACK", "동일 주차(" + nextWk + ") 내 무료 뽑기 사용 횟수 감소 (" + pu + "→" + nu + ").");
+        }
+      }
+
+      // Sudden >= 2 LEGEND fighters without sufficient BLACK HOF count
+      var prevFighters = _collectRosterV138(prevAcc);
+      var prevLegendCount = prevFighters.filter(function (f) { return String(f.effectiveGrade || f.grade || "").toUpperCase() === "LEGEND"; }).length;
+      if ((nextLegendCount - prevLegendCount) >= 2 && Math.floor(blackHofCount / 5) < (nextLegendCount - prevLegendCount)) {
+        push("HIGH", "LEGEND_SUDDEN_JUMP", "블랙 5명 HOF 조건 없이 레전드 +" + (nextLegendCount - prevLegendCount) + "명 급증.");
+      }
+
+      // ELO & W/L delta per fighter
+      var prevMap = {};
+      prevFighters.forEach(function (f) { if (f.id) prevMap[f.id] = f; });
+      nextFighters.forEach(function (f) {
+        var pf = f.id ? prevMap[f.id] : null;
+        if (!pf) return;
+        var fname = String(f.name || f.id);
+        var eloDiff = Number(f.elo || 1000) - Number(pf.elo || 1000);
+        if (Math.abs(eloDiff) >= 120) {
+          push("WARN", "ELO_SPIKE", fname + ": 단일 저장 ELO 급변 (" + (eloDiff > 0 ? "+" : "") + eloDiff + ").");
+        }
+        var pw = Number(pf.wins || 0), nw = Number(f.wins || 0);
+        var pl = Number(pf.losses || 0), nl = Number(f.losses || 0);
+        if (nw < pw || nl < pl) {
+          push("HIGH", "RECORD_DECREASE", fname + ": 전적 감소 감지 (" + pw + "승 " + pl + "패 → " + nw + "승 " + nl + "패).");
+        } else if (((nw + nl) - (pw + pl)) >= 10) {
+          push("WARN", "RECORD_SPIKE", fname + ": 단일 저장 경기 수 급증 (+" + ((nw + nl) - (pw + pl)) + "전).");
+        }
+      });
+    } else if (nextLegendCount >= 2 && Math.floor(blackHofCount / 5) < 1) {
+      push("INFO", "LEGEND_CHECK", "블랙 5명 HOF 기록 없이 레전드 " + nextLegendCount + "명 보유(가챠 획득 여부 확인 권장).");
+    }
+
+    if (opts.record) {
+      findings.forEach(recordAuditEventV138);
+    }
+    return findings;
+  }
+
+  function scanAllAccountsAnomaliesV138(accountsMap) {
+    var all = _v138AuditEvents.slice();
+    if (accountsMap && typeof accountsMap === "object") {
+      Object.keys(accountsMap).forEach(function (k) {
+        var acc = accountsMap[k];
+        if (!acc || acc.isPendingJoin) return;
+        var found = auditAccountAnomaliesV138(null, acc, { record: false });
+        found.forEach(function (x) { all.push(x); });
+      });
+    }
+    return all;
+  }
+
   return {
     getCurrentUser: getCurrentUser,
     requireAuth: requireAuth,
@@ -1099,6 +1279,10 @@
     exportRosterCode: exportRosterCodeV133,
     importRosterCodes: importRosterCodesV133,
     getDiagnosticsReport: buildDiagnosticsReportV133,
+    auditAccountAnomalies: auditAccountAnomaliesV138,
+    scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
+    recordAuditEvent: recordAuditEventV138,
+    getAuditEvents: function () { return _v138AuditEvents.slice(); },
     syncAuthNow: function (force) {
       if (typeof root.__bnbcMmaSyncAuthNow === "function") {
         root.__bnbcMmaSyncAuthNow(!!force);
