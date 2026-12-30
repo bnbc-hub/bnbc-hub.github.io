@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
-  "updated_at_utc": "2026-12-30T02:45:09Z",
-  "updated_at_kst": "2026-12-30T11:45:09+09:00",
+  "updated_at_utc": "2026-12-30T14:45:54Z",
+  "updated_at_kst": "2026-12-30T23:45:54+09:00",
   "source": "ESPN MMA UFC Scoreboard (public API)",
   "window": {
     "past_days": 30,
