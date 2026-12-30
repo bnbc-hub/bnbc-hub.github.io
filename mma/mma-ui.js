@@ -431,6 +431,29 @@
       else window.MMACoachV167.hideWeaknessTooltipV167();
     };
     document.addEventListener("pointermove", (ev) => handlePointer(ev, false), { passive: true });
+    // v169: 로스터 본인 파이터 약점 진단 호버/탭 팝업 (기존 스탯 툴팁과 완전 분리)
+    document.addEventListener("pointerover", (ev) => {
+      const trg = ev.target && ev.target.closest ? ev.target.closest("[data-myweak-fid]") : null;
+      if (!trg || !window.MMACoachV167) return;
+      const f = findMyFighter(trg.getAttribute("data-myweak-fid"));
+      if (f) window.MMACoachV167.showOwnWeaknessPopupV169(f, ev.clientX || 0, ev.clientY || 0);
+    }, { passive: true });
+    document.addEventListener("pointerout", (ev) => {
+      const trg = ev.target && ev.target.closest ? ev.target.closest("[data-myweak-fid]") : null;
+      if (trg && window.MMACoachV167) window.MMACoachV167.hideOwnWeaknessPopupV169();
+    }, { passive: true });
+    document.addEventListener("click", (ev) => {
+      const trg = ev.target && ev.target.closest ? ev.target.closest("[data-myweak-fid]") : null;
+      if (!trg) {
+        if (window.MMACoachV167 && !(ev.target && ev.target.closest && ev.target.closest("#mma-myweak-tip-v169"))) {
+          window.MMACoachV167.hideOwnWeaknessPopupV169();
+        }
+        return;
+      }
+      const f = findMyFighter(trg.getAttribute("data-myweak-fid"));
+      if (f && window.MMACoachV167) window.MMACoachV167.showOwnWeaknessPopupV169(f, ev.clientX || 40, ev.clientY || 40);
+    });
+
     document.addEventListener("pointerdown", (ev) => {
       if (ev.target && ev.target.id === "mma-octagon-canvas") handlePointer(ev, true);
       else if (window.MMACoachV167) window.MMACoachV167.hideWeaknessTooltipV167();
@@ -4995,7 +5018,19 @@
       if (typeof window !== "undefined" && window.MMACoachV167 && viewerState.match) {
         const _cp = document.getElementById("mma-coach-panel-v167");
         if (_cp) {
-          window.MMACoachV167.updateCoachHudDomV167(viewerState.match.matchId || "live", _cp.getAttribute("data-side") || "A", viewerState.elapsedSec || 0);
+          const _side169 = _cp.getAttribute("data-side") || "A";
+          const _mid169 = viewerState.match.matchId || "live";
+          window.MMACoachV167.updateCoachHudDomV167(_mid169, _side169, viewerState.elapsedSec || 0);
+          const _pfSlot = document.getElementById("mma-postfight-slot-v169");
+          if (_pfSlot) {
+            const _isFin169 = Boolean(viewerState.revealed || (viewerState.durationSec && viewerState.elapsedSec >= viewerState.durationSec - 0.05));
+            const _hasCard = Boolean(_pfSlot.querySelector("#mma-postfight-v169"));
+            if (_isFin169 && !_hasCard) {
+              _pfSlot.innerHTML = window.MMACoachV167.renderPostFightReportHtmlV169(viewerState.match, _side169, true);
+            } else if (!_isFin169 && _hasCard) {
+              _pfSlot.innerHTML = "";
+            }
+          }
         }
       }
       const ov = drawOctagonFrame._lastOverlay;
@@ -6919,7 +6954,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
               ${renderStageBadgeV110(f.tier)}
               ${potBadge} ${perkBadge}
               <span class="mma-badge pers-${esc(resolvePersonalityV102(f).badgeCls)}" title="${esc(resolvePersonalityV102(f).desc)}">${esc(resolvePersonalityV102(f).name)}</span>
-              ${renderFoulBadgeV117(f)}
+              ${renderFoulBadgeV117(f)} <span class="mma-badge mma-myweak-trg-v169" data-myweak-fid="${esc(f.id)}">약점 진단</span>
             </div>
           </div>
           <div style="text-align:right; font-size:0.8rem; white-space:nowrap; flex-shrink:0;">
@@ -7763,7 +7798,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const isSideA = Boolean(myMatch.sideA && ((myAccId && myMatch.sideA.userId === myAccId) || (myGymNm && myMatch.sideA.gymName === myGymNm)));
           const isSideB = Boolean(myMatch.sideB && ((myAccId && myMatch.sideB.userId === myAccId) || (myGymNm && myMatch.sideB.gymName === myGymNm)));
           const mySide = isSideA ? "A" : (isSideB ? "B" : null);
-          return mySide ? window.MMACoachV167.renderCoachPanelHtmlV167(myMatch, mySide, viewerState.elapsedSec || 0) : "";
+          if (!mySide) return "";
+          const isFinal169 = Boolean(viewerState.revealed || (viewerState.durationSec && viewerState.elapsedSec >= viewerState.durationSec - 0.05));
+          return window.MMACoachV167.renderCoachPanelHtmlV167(myMatch, mySide, viewerState.elapsedSec || 0)
+            + `<div id="mma-postfight-slot-v169" data-mid="${esc(myMatch.matchId || "live")}" data-side="${mySide}">${window.MMACoachV167.renderPostFightReportHtmlV169(myMatch, mySide, isFinal169)}</div>`;
         })()}
         <div class="mma-live-cmp-always-v165" id="mma-live-cmp-always-v165">
           ${(sideAFighter || sideBFighter) ? renderFighterCompareTableV163(
@@ -8716,7 +8754,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         const res = window.MMACoachV167.issueCommandV167(m.matchId || "live", side, cmdId, viewerState.elapsedSec || 0, myF, oppF);
         if (res && res.ok) {
           window.MMACoachV167.updateCoachHudDomV167(m.matchId || "live", side, viewerState.elapsedSec || 0);
-          showToast(res.state.exploited ? `작전 지시: ${res.state.commandName} (20초 · 틈 포착!)` : `작전 지시: ${res.state.commandName} (20초 유지)`);
+          showToast(`작전 지시: ${res.state.commandName} (20초 유지)`);
         }
       }
       else if (act === "bbSwitchBout") switchBbLiveBoutV100(btn.dataset.mid);

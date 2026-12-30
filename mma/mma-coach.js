@@ -290,6 +290,7 @@
 
   // 경기별 코치 명령 상태 (메모리 저장, 20초 유지 후 자동 해제)
   const activeCommandsByMatch = {};
+  const issuedHistoryByMatch = {};
 
   function ensureMatchEntry(matchId) {
     const k = String(matchId || "default");
@@ -308,6 +309,11 @@
     const exploit = checkCommandExploitV167(commandId, oppFighter);
     const isUnderdogBoost = Boolean(cmd.isUnderdogPrivilege && tierGap >= 1);
     const entry = ensureMatchEntry(matchId);
+    const hk = String(matchId || "default");
+    if (!issuedHistoryByMatch[hk]) issuedHistoryByMatch[hk] = { A: [], B: [] };
+    if (issuedHistoryByMatch[hk][s].indexOf(cmd.id) === -1) {
+      issuedHistoryByMatch[hk][s].push(cmd.id);
+    }
     entry[s] = {
       commandId: cmd.id,
       commandName: cmd.name,
@@ -405,6 +411,7 @@
 
   function clearMatchContextV167() {
     hideWeaknessTooltipV167();
+    hideOwnWeaknessPopupV169();
   }
 
   // 상대 코너 명령 여부만 반환 (명령어 종류/ID는 절대 비공개)
@@ -422,23 +429,18 @@
     const mid = match.matchId || "live";
     const mySt = getCornerStateV167(mid, mySide, elapsedSec);
     const oppSt = getOpponentCornerStatusV167(mid, mySide, elapsedSec);
-    const myF = mySide === "A" ? (match.sideA && match.sideA.fighter) : (match.sideB && match.sideB.fighter);
-    const oppF = mySide === "A" ? (match.sideB && match.sideB.fighter) : (match.sideA && match.sideA.fighter);
-    const tierGap = getTierDiffAdvantageV167(myF, oppF);
 
+    // v169: 경기 중 완전 블라인드 (보정 +XX%, 특권 발동, 틈 포착 텍스트 모두 비노출)
     const statusBadge = mySt
       ? `<span class="mma-coach-pill-v167 active" id="mma-coach-my-status">작전 적용 중 · ${escHtml(mySt.commandName)} · 남은 ${Math.ceil(mySt.remainingSec)}초</span>`
       : `<span class="mma-coach-pill-v167" id="mma-coach-my-status">내 코너: 자율 전투</span>`;
     const oppBadge = `<span class="mma-coach-pill-v167 ${oppSt.active ? "opp-active" : ""}" id="mma-coach-opp-status">${oppSt.label}</span>`;
-    const exploitBadge = (mySt && mySt.exploited)
-      ? `<span class="mma-coach-pill-v167 exploit" id="mma-coach-exp-status">틈 포착 활성</span>`
-      : `<span class="mma-coach-pill-v167" id="mma-coach-exp-status" style="display:none;"></span>`;
 
+    // v169: 10종 버튼 모두 동일한 톤으로 노출 (언더독 특권 사전 표시 제거)
     const btnsHtml = COACH_COMMANDS_V167.map(cmd => {
       const isAct = Boolean(mySt && mySt.commandId === cmd.id);
-      const uTag = cmd.isUnderdogPrivilege ? `<span class="utag">${tierGap >= 1 ? "특권 발동" : "언더독"}</span>` : "";
-      return `<button type="button" class="mma-coach-btn-v167${cmd.isUnderdogPrivilege ? " underdog" : ""}${isAct ? " active" : ""}" data-act="coachCmdV167" data-cmd="${cmd.id}" data-side="${mySide}" title="${escHtml(cmd.effectSummary)}">
-        <span class="nm">${escHtml(cmd.name)}${uTag}</span>
+      return `<button type="button" class="mma-coach-btn-v167${isAct ? " active" : ""}" data-act="coachCmdV167" data-cmd="${cmd.id}" data-side="${mySide}" title="${escHtml(cmd.shortDesc)}">
+        <span class="nm">${escHtml(cmd.name)}</span>
         <span class="ds">${escHtml(cmd.shortDesc)}</span>
       </button>`;
     }).join("");
@@ -446,11 +448,11 @@
     return `<div class="mma-coach-panel-v167" id="mma-coach-panel-v167" data-mid="${escHtml(mid)}" data-side="${mySide}">
       <div class="mma-coach-head-v167">
         <div class="mma-coach-title-v167">📋 코치 작전 지시 (전략 10종 · 20초 유지)</div>
-        <div class="mma-coach-status-row-v167">${statusBadge}${exploitBadge}${oppBadge}</div>
+        <div class="mma-coach-status-row-v167">${statusBadge}${oppBadge}</div>
       </div>
       <div class="mma-coach-prog-v167"><div class="mma-coach-prog-fill-v167" id="mma-coach-prog-fill" style="width:${mySt ? mySt.progressPct.toFixed(1) : 0}%"></div></div>
       <div class="mma-coach-grid-v167">${btnsHtml}</div>
-      <div style="margin-top:6px; font-size:0.67rem; color:#94a3b8;">움직이는 상대 파이터에 마우스를 올리면(모바일 탭) 티어별 약점이 표시됩니다. 20초 후 자동으로 자율 전투로 복귀합니다.</div>
+      <div style="margin-top:6px; font-size:0.67rem; color:#94a3b8;">움직이는 상대 파이터에 마우스를 올리면(모바일 탭) 티어별 약점이 표시됩니다. 20초 후 자동으로 자율 전투로 복귀하며, 상세 전술 복기는 경기 종료 후 공개됩니다.</div>
     </div>`;
   }
 
@@ -461,26 +463,17 @@
     const oppSt = getOpponentCornerStatusV167(matchId, mySide, elapsedSec);
     const myEl = document.getElementById("mma-coach-my-status");
     const oppEl = document.getElementById("mma-coach-opp-status");
-    const expEl = document.getElementById("mma-coach-exp-status");
     const fillEl = document.getElementById("mma-coach-prog-fill");
     if (myEl) {
       myEl.className = "mma-coach-pill-v167" + (mySt ? " active" : "");
-      const mod = mySt ? getCombatModifiersV167(panel.getAttribute("data-mid") || "live", mySide, elapsedSec) : null;
+      // v169: 정확한 수치 보정 비공개, 남은 시간만 노출
       myEl.textContent = mySt
-        ? `작전 적용 중 · ${mySt.commandName} · 남은 ${Math.ceil(mySt.remainingSec)}초${mod && mod.pctLabel ? " (" + mod.pctLabel + ")" : ""}`
+        ? `작전 적용 중 · ${mySt.commandName} · 남은 ${Math.ceil(mySt.remainingSec)}초`
         : "내 코너: 자율 전투";
     }
     if (oppEl) {
       oppEl.className = "mma-coach-pill-v167" + (oppSt.active ? " opp-active" : "");
       oppEl.textContent = oppSt.label;
-    }
-    if (expEl) {
-      if (mySt && mySt.exploited) {
-        expEl.style.display = "inline-flex";
-        expEl.textContent = "틈 포착 활성";
-      } else {
-        expEl.style.display = "none";
-      }
     }
     if (fillEl) {
       fillEl.style.width = mySt ? `${mySt.progressPct.toFixed(1)}%` : "0%";
@@ -491,33 +484,177 @@
     });
   }
 
+  // v169: 경기 종료(FINAL) 전용 사후 전술 복기 데이터 및 HTML
+  function buildPostFightReportDataV169(match, mySide, isFinal) {
+    if (!isFinal || !match || !mySide) return null;
+    const myF = mySide === "A" ? (match.sideA && match.sideA.fighter) : (match.sideB && match.sideB.fighter);
+    const oppF = mySide === "A" ? (match.sideB && match.sideB.fighter) : (match.sideA && match.sideA.fighter);
+    if (!oppF) return null;
+    const tierGap = getTierDiffAdvantageV167(myF, oppF);
+    const mid = String(match.matchId || "default");
+    const usedIds = (issuedHistoryByMatch[mid] && issuedHistoryByMatch[mid][mySide]) ? issuedHistoryByMatch[mid][mySide] : [];
+
+    const underdogCmds = COACH_COMMANDS_V167.filter(c => c.isUnderdogPrivilege).map(c => ({
+      id: c.id,
+      name: c.name,
+      effectSummary: c.effectSummary,
+      applied: tierGap >= 1,
+      used: usedIds.indexOf(c.id) !== -1
+    }));
+
+    const oppShownWeaknesses = getHoverWeaknessesV167(oppF).map(w => {
+      const counterCmds = (w.counters || []).map(cid => getCommandById(cid)).filter(Boolean);
+      const hitCmd = counterCmds.find(c => usedIds.indexOf(c.id) !== -1) || null;
+      return {
+        id: w.id,
+        text: w.text,
+        counterNames: counterCmds.map(c => c.name),
+        hit: Boolean(hitCmd),
+        hitCmdName: hitCmd ? hitCmd.name : ""
+      };
+    });
+
+    return {
+      matchId: mid,
+      tierGap: tierGap,
+      oppName: oppF.name || "상대 선수",
+      underdogCmds: underdogCmds,
+      oppShownWeaknesses: oppShownWeaknesses
+    };
+  }
+
+  function renderPostFightReportHtmlV169(match, mySide, isFinal) {
+    const data = buildPostFightReportDataV169(match, mySide, isFinal);
+    if (!data) return "";
+    const udHtml = data.underdogCmds.map(c => `
+      <div class="mma-pf-item-v169">
+        <strong>${escHtml(c.name)}</strong>${c.used ? `<span class="mma-pf-hit-v169">사용</span>` : ""}
+        <div style="color:#94a3b8; font-size:0.71rem;">${escHtml(c.effectSummary)}</div>
+      </div>`).join("");
+    const wkHtml = data.oppShownWeaknesses.map(w => `
+      <div class="mma-pf-item-v169">
+        <div style="color:#e2e8f0;">${escHtml(w.text)}</div>
+        <div style="color:#7dd3fc; font-size:0.71rem;">공략 명령어: <strong>${escHtml(w.counterNames.join(" / "))}</strong>${w.hit ? `<span class="mma-pf-hit-v169">적중!</span>` : ""}</div>
+      </div>`).join("");
+    return `<div class="mma-postfight-v169" id="mma-postfight-v169" data-mid="${escHtml(data.matchId)}">
+      <div class="mma-postfight-head-v169">
+        <span class="mma-postfight-title-v169">🔎 전술 복기 (POST-FIGHT)</span>
+        <span class="mma-pf-tag-v169">${data.tierGap >= 1 ? `언더독 열세(${data.tierGap}티어) · 특권 적용됨` : "동등·우세 티어 (일반 보정)"}</span>
+      </div>
+      <div class="mma-postfight-grid-v169">
+        <div class="mma-postfight-box-v169">
+          <h4>이번 경기 언더독 특권 명령어 2종</h4>
+          ${udHtml}
+        </div>
+        <div class="mma-postfight-box-v169">
+          <h4>상대(${escHtml(data.oppName)}) 핵심 약점 · 공략 명령어</h4>
+          ${wkHtml}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // v169: 본인 파이터 전체 핵심 약점 그룹 리포트 (로스터 호버/탭 팝업용)
+  const STAT_GROUP_LABEL_V169 = {
+    WR: "레슬링·클린치 방어",
+    BJJ: "그라운드·전환 대응",
+    STR: "타격 거리·궤도",
+    SPD: "스텝·반응 속도",
+    CRD: "체력·후반 페이싱",
+    CHN: "내구·압박 버팀",
+    MNT: "멘탈·페인트 반응",
+    POW: "프레임·물리 힘"
+  };
+
+  function getOwnFighterWeaknessReportV169(fighter) {
+    if (!fighter) return null;
+    const tierKey = resolveTierKeyV167(fighter);
+    const tierName = TIER_LABEL_V167[tierKey] || tierKey;
+    const list = getFighterWeaknessesV167(fighter);
+    const rawStats = fighter.stats || {};
+    const statKeys8 = ["STR", "POW", "SPD", "WR", "BJJ", "CRD", "CHN", "MNT"];
+    const statPairs = statKeys8.map(k => ({ k, v: Number.isFinite(Number(rawStats[k])) ? Number(rawStats[k]) : 50 }));
+    statPairs.sort((a, b) => a.v - b.v);
+    const lowestSummary = statPairs.slice(0, 3).map(p => `${p.k} ${p.v}`).join(" · ");
+
+    const groupsMap = {};
+    list.forEach(w => {
+      const pk = (w.statKeys && w.statKeys[0]) || "STR";
+      const lbl = STAT_GROUP_LABEL_V169[pk] || pk;
+      if (!groupsMap[lbl]) groupsMap[lbl] = [];
+      groupsMap[lbl].push(w.text);
+    });
+    const groups = Object.keys(groupsMap).map(label => ({ label, items: groupsMap[label] }));
+
+    return {
+      name: fighter.name || "내 선수",
+      tierKey,
+      tierName,
+      totalCount: list.length,
+      styleLabel: fighter.archetypeName || fighter.style || "올라운더",
+      lowestSummary,
+      groups
+    };
+  }
+
+  function ensureOwnWeakTipEl() {
+    let el = document.getElementById("mma-myweak-tip-v169");
+    if (!el && typeof document !== "undefined" && document.body) {
+      el = document.createElement("div");
+      el.id = "mma-myweak-tip-v169";
+      el.className = "mma-myweak-tip-v169";
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function showOwnWeaknessPopupV169(fighter, clientX, clientY) {
+    const el = ensureOwnWeakTipEl();
+    const rep = getOwnFighterWeaknessReportV169(fighter);
+    if (!el || !rep) return;
+    el.innerHTML = `<div class="mw-head"><span>${escHtml(rep.name)}</span><span class="wt-tier">${escHtml(rep.tierName)} · 총 ${rep.totalCount}개</span></div>
+      <div class="mw-sub">${escHtml(rep.styleLabel)} · 취약 스탯: ${escHtml(rep.lowestSummary)}</div>
+      ${rep.groups.map(g => `<div class="mw-grp"><div class="mw-grp-title">▸ ${escHtml(g.label)} (${g.items.length})</div><ul>${g.items.map(t => `<li>${escHtml(t)}</li>`).join("")}</ul></div>`).join("")}`;
+    el.style.display = "block";
+    const pad = 12;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const rect = el.getBoundingClientRect();
+    let left = clientX + 14;
+    let top = clientY + 12;
+    if (left + rect.width + pad > vw) left = clientX - rect.width - 14;
+    if (left < pad) left = pad;
+    if (top + rect.height + pad > vh) top = Math.max(pad, vh - rect.height - pad);
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+  }
+
+  function hideOwnWeaknessPopupV169() {
+    const el = document.getElementById("mma-myweak-tip-v169");
+    if (el) el.style.display = "none";
+  }
+
   // 은은한 약점 공략 VFX (캔버스 버퍼 좌표계)
   function drawExploitVfxV167(bctx, targetX, targetY, elapsedSec) {
     if (!bctx) return;
+    // v169: 확정 문구("틈 포착") 제거 — 아주 희미하고 짧은 링/빛번짐(글린트)만 스쳐 지나감
+    const cycle = elapsedSec % 2.4;
+    if (cycle > 0.72) return;
+    const t = cycle / 0.72; // 0 -> 1
+    const alpha = Math.sin(t * Math.PI) * 0.22;
     bctx.save();
-    const pulse = (Math.sin(elapsedSec * 5.2) + 1) * 0.5;
-    const rx = 18 + pulse * 7;
-    const ry = 10 + pulse * 3;
-    bctx.strokeStyle = `rgba(56, 189, 248, ${(0.22 + pulse * 0.22).toFixed(3)})`;
-    bctx.lineWidth = 1.4;
+    bctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(3)})`;
+    bctx.lineWidth = 1.2;
     bctx.beginPath();
-    bctx.ellipse(targetX, targetY + 14, rx, ry, 0, 0, Math.PI * 2);
+    bctx.ellipse(targetX, targetY + 14, 15 + t * 10, 8 + t * 4, 0, 0, Math.PI * 2);
     bctx.stroke();
 
-    // 미세한 골드/시안 스파크 4점
-    for (let i = 0; i < 4; i++) {
-      const ang = elapsedSec * 2.2 + (Math.PI * 2 * i) / 4;
-      const sx = Math.round(targetX + Math.cos(ang) * (15 + pulse * 4));
-      const sy = Math.round(targetY - 4 + Math.sin(ang) * 9);
-      bctx.fillStyle = (i % 2 === 0) ? "rgba(251,191,36,0.58)" : "rgba(56,189,248,0.58)";
-      bctx.fillRect(sx, sy, 2, 2);
-    }
-
-    // 작고 깔끔한 "틈 포착" 표시
-    bctx.font = "bold 7px sans-serif";
-    bctx.textAlign = "center";
-    bctx.fillStyle = "rgba(224,242,254,0.78)";
-    bctx.fillText("틈 포착", targetX, targetY - 26);
+    // 미세한 빛번짐 2점
+    const gAlpha = (alpha * 1.1).toFixed(3);
+    bctx.fillStyle = `rgba(253, 230, 138, ${gAlpha})`;
+    bctx.fillRect(Math.round(targetX - 10 - t * 6), Math.round(targetY - 2 - t * 4), 2, 2);
+    bctx.fillStyle = `rgba(186, 230, 253, ${gAlpha})`;
+    bctx.fillRect(Math.round(targetX + 9 + t * 6), Math.round(targetY + 2 - t * 3), 2, 2);
     bctx.restore();
   }
 
@@ -590,6 +727,11 @@
     updateCoachHudDomV167,
     drawExploitVfxV167,
     showWeaknessTooltipV167,
-    hideWeaknessTooltipV167
+    hideWeaknessTooltipV167,
+    buildPostFightReportDataV169,
+    renderPostFightReportHtmlV169,
+    getOwnFighterWeaknessReportV169,
+    showOwnWeaknessPopupV169,
+    hideOwnWeaknessPopupV169
   };
 })(typeof window !== "undefined" ? window : globalThis);
