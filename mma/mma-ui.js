@@ -3705,7 +3705,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v150",
+      VERSION: "v151",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3721,7 +3721,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v150",
+      VERSION: "v151",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -5632,7 +5632,8 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           </div>
           <div class="mma-row">
             ${bridge ? `<button class="mma-btn gold sm" data-act="claimBnbc">BNBC 예측·퀴즈 보상 수령</button>` : ""}
-            <button class="mma-btn danger sm" data-act="resetSandbox">로컬 초기화</button>
+            ${renderResyncBtnHtmlV150(true)}
+            <button class="mma-btn danger sm" data-act="resetSandbox" title="브라우저 캐시만 초기화합니다. 먼저 재연동을 시도하세요">로컬 초기화</button>
           </div>
         </div>
         <div class="mma-hud-grid">

@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v150";
+  const BRIDGE_VERSION_V133 = "v151";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -162,7 +162,7 @@
     return isNaN(t) ? 0 : t;
   }
   function normKeyV150(val) {
-    const s = String(val || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const s = String(val || "").replace(/[\s_]+/g, " ").trim().toLowerCase();
     return (typeof s.normalize === "function") ? s.normalize("NFC") : s;
   }
   function findAccountKeyInMapV133(map, uid, nickname) {
