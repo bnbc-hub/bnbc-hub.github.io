@@ -212,9 +212,27 @@
       : accOrSponsor;
     const name = sp && typeof sp === "object" ? String(sp.name || "").trim() : "";
     if (!name) return { signed: false, name: "미계약", shortName: "미계약", label: "스폰서: 미계약", shortLabel: "미계약", cls: "none", baseWeekly: 0 };
-    const shortName = name.replace(/^지역\s+/, "").replace(/\s+전문\s+/, " ");
+    const shortName = name
+      .replace(/^동네 정육점 후원$/, "동네 정육점")
+      .replace(/^프리미엄 보충제 전문 기업$/, "프리미엄 보충제")
+      .replace(/^스포츠 어패럴 파트너$/, "스포츠 어패럴")
+      .replace(/^미디어 중계 파트너$/, "미디어 중계")
+      .replace(/^지역\s+/, "")
+      .replace(/\s+전문\s+/, " ");
     const baseWeekly = Number(sp.baseWeekly || 0);
-    const cls = /글로벌/.test(name) ? "global" : (/보충제/.test(name) ? "supp" : (/피트니스/.test(name) ? "fit" : "other"));
+    const cls = /글로벌/.test(name)
+      ? "global"
+      : (/미디어|중계/.test(name)
+        ? "media"
+        : (/어패럴/.test(name)
+          ? "apparel"
+          : (/프리미엄/.test(name) && /보충제/.test(name)
+            ? "prem-supp"
+            : (/보충제/.test(name)
+              ? "supp"
+              : (/피트니스/.test(name)
+                ? "fit"
+                : (/정육점/.test(name) ? "butcher" : "other"))))));
     return {
       signed: true,
       name,
@@ -3548,7 +3566,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v146",
+      VERSION: "v147",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3564,7 +3582,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v146",
+      VERSION: "v147",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -5271,8 +5289,13 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       if (cost > 0 && me.cash < cost) { showToast(`이전 비용 부족 (${cost.toLocaleString()}만 원 필요)`); return; }
       me.cash -= cost;
       me.gymTier = tier;
+      let spNote = "";
+      if (pvp && typeof pvp.enforceGymTierSponsorCompatibilityV147 === "function") {
+        const spChg = pvp.enforceGymTierSponsorCompatibilityV147(me, store.league, store.currentUserId, "체육관 등급 변경");
+        if (spChg && spChg.changed && spChg.to) spNote = ` · 스폰서: ${spChg.to} 전환`;
+      }
       persist(); render();
-      showToast(`${pvp.GYMS[tier - 1].name} 이전 완료!`);
+      showToast(`${pvp.GYMS[tier - 1].name} 이전 완료!${spNote}`);
     },
 
     useGymRoom(roomId, fighterId, moveId) {
@@ -5290,6 +5313,11 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       const { pvp } = getEngines();
       const me = getMe();
       const spDef = (pvp && typeof pvp.getSponsorDefV143 === "function") ? pvp.getSponsorDefV143(name) : null;
+      const curGymTier = Math.max(1, Math.min(5, Math.round(Number(me.gymTier) || 1)));
+      if (spDef && !spDef.requireChamp && Array.isArray(spDef.allowedTiers) && !spDef.allowedTiers.includes(curGymTier)) {
+        showToast(`[${spDef.name}]은(는) 현재 체육관 등급(T${curGymTier})에서 계약할 수 없습니다.`);
+        return;
+      }
       if (spDef && spDef.requireChamp) {
         const hasChamp = pvp && typeof pvp.accountHasChampionBeltV143 === "function"
           ? pvp.accountHasChampionBeltV143(me, store.league, store.currentUserId)
@@ -6936,15 +6964,14 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
             if (pvp && typeof pvp.enforceGlobalSponsorEligibilityV143 === "function") {
               pvp.enforceGlobalSponsorEligibilityV143(me, store.league, store.currentUserId, "챔피언 벨트 미보유");
             }
-            const spList = (pvp && Array.isArray(pvp.SPONSORS_V143)) ? pvp.SPONSORS_V143 : [
-              { id: "FITNESS", name: "지역 피트니스 체인", shortName: "피트니스 체인", baseWeekly: 250, requireChamp: false, riskLevel: "LOW", riskBadge: "무패널티 · 안정형", riskSummary: "패널티 없음" },
-              { id: "SUPPLEMENT", name: "보충제 전문 기업", shortName: "보충제 기업", baseWeekly: 400, requireChamp: false, riskLevel: "MEDIUM", riskBadge: "중간 리스크", riskSummary: "패배/부상 시 위약금 -200만 · 평판 -10" },
-              { id: "GLOBAL", name: "글로벌 브랜드", shortName: "글로벌 브랜드", baseWeekly: 800, requireChamp: true, riskLevel: "HIGH", riskBadge: "고위험 · 챔피언 전용", riskSummary: "챔피언 보유 시 해금 · 벨트 상실 시 보충제 기업 자동 강등" }
-            ];
+            const curGymTier = Math.max(1, Math.min(5, Math.round(Number(me.gymTier) || 1)));
+            const spList = (pvp && typeof pvp.getAvailableSponsorsForTierV147 === "function")
+              ? pvp.getAvailableSponsorsForTierV147(curGymTier)
+              : ((pvp && Array.isArray(pvp.SPONSORS_V143)) ? pvp.SPONSORS_V143 : []);
             const spCards = spList.map(sp => {
               const cur = me.sponsor && (me.sponsor.id === sp.id || me.sponsor.name === sp.name);
               const locked = Boolean(sp.requireChamp && !hasChamp);
-              const badgeCls = sp.riskLevel === "HIGH" ? "red" : (sp.riskLevel === "MEDIUM" ? "gold" : "mint");
+              const badgeCls = (sp.riskLevel === "HIGH" || sp.riskLevel === "HIGH_MID") ? "red" : ((sp.riskLevel === "MED_HIGH" || sp.riskLevel === "MEDIUM") ? "gold" : "mint");
               return `<div class="mma-fcard ${cur ? "selected" : ""}" style="padding:8px 10px;gap:4px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
                   <strong>${esc(sp.name)}</strong>
@@ -6959,7 +6986,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
             const logsHtml = recentLogs.length
               ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--mma-border);font-size:0.72rem;">${recentLogs.map(l => `<div class="${l.kind === "PENALTY" || l.kind === "DEMOTE" ? "c-red" : "c-muted"}">• ${esc(l.msg)}</div>`).join("")}</div>`
               : "";
-            return `<div class="mma-card-head"><h3>스폰서 계약 (3단계 리스크·리턴)</h3><span class="mma-badge ${hasChamp ? "gold" : ""}">${hasChamp ? "챔피언 보유 · 글로벌 해금" : "챔피언 미보유"}</span></div>
+            return `<div class="mma-card-head"><h3>스폰서 계약 (T${curGymTier} 등급별 맞춤)</h3><span class="mma-badge ${hasChamp ? "gold" : ""}">${hasChamp ? "챔피언 보유 · 글로벌 해금" : "챔피언 미보유"}</span></div>
               <div class="c-muted" style="margin-bottom:8px;">현재: ${renderSponsorBadgeV142(me.sponsor, false)}</div>
               <div style="display:grid;grid-template-columns:1fr;gap:6px;">${spCards}</div>
               ${logsHtml}`;

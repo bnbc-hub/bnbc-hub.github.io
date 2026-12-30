@@ -63,18 +63,44 @@
 
   const GYM_MOVE_COSTS_V140 = { 1: 0, 2: 600, 3: 6000, 4: 15000, 5: 40000 };
 
-  // v143: 3단계 스폰서 시스템 (리스크·리턴 & 챔피언 조건부 해금/강등)
+  // v147: 체육관 등급별(T1~T5) 스폰서 개편 + 챔피언 벨트 전용 글로벌 브랜드
   const SPONSORS_V143 = [
+    {
+      id: "BUTCHER",
+      name: "동네 정육점 후원",
+      shortName: "동네 정육점",
+      baseWeekly: 120,
+      tier: 1,
+      allowedTiers: [1],
+      requireChamp: false,
+      riskLevel: "LOW",
+      riskBadge: "무패널티 · T1 전용",
+      riskSummary: "T1 지하 단칸방 전용 · 패널티 없음",
+      penaltyFee: 0,
+      penaltyRep: 0,
+      scandalChance: 0,
+      scandalCutRate: 0,
+      scandalRep: 0,
+      scandalLabel: "",
+      demoteTo: null
+    },
     {
       id: "FITNESS",
       name: "지역 피트니스 체인",
       shortName: "피트니스 체인",
       baseWeekly: 250,
-      tier: 1,
+      tier: 2,
+      allowedTiers: [2, 3, 4, 5],
       requireChamp: false,
       riskLevel: "LOW",
       riskBadge: "무패널티 · 안정형",
-      riskSummary: "패널티 없음 · 누구나 언제든 계약 가능",
+      riskSummary: "T2~T5 체육관 · 패널티 없음",
+      penaltyFee: 0,
+      penaltyRep: 0,
+      scandalChance: 0,
+      scandalCutRate: 0,
+      scandalRep: 0,
+      scandalLabel: "",
       demoteTo: null
     },
     {
@@ -83,10 +109,74 @@
       shortName: "보충제 기업",
       baseWeekly: 400,
       tier: 2,
+      allowedTiers: [2],
       requireChamp: false,
       riskLevel: "MEDIUM",
       riskBadge: "중간 리스크",
-      riskSummary: "패배/부상 시 위약금 -200만 · 평판 -10 (무사고 시 12% 확률 성분·SNS 구설수: 스폰서금 30% 삭감 · 평판 -10)",
+      riskSummary: "패배/부상 시 위약금 -200만 · 평판 -10 (무사고 시 12% 구설수: 지급액 30% 삭감 · 평판 -10)",
+      penaltyFee: 200,
+      penaltyRep: -10,
+      scandalChance: 0.12,
+      scandalCutRate: 0.30,
+      scandalRep: -10,
+      scandalLabel: "성분·SNS 구설수",
+      demoteTo: null
+    },
+    {
+      id: "PREM_SUPPLEMENT",
+      name: "프리미엄 보충제 전문 기업",
+      shortName: "프리미엄 보충제",
+      baseWeekly: 500,
+      tier: 3,
+      allowedTiers: [3, 4, 5],
+      requireChamp: false,
+      riskLevel: "MED_HIGH",
+      riskBadge: "중상 리스크",
+      riskSummary: "패배/부상 시 위약금 -280만 · 평판 -12 (무사고 시 13% 구설수: 지급액 35% 삭감 · 평판 -12)",
+      penaltyFee: 280,
+      penaltyRep: -12,
+      scandalChance: 0.13,
+      scandalCutRate: 0.35,
+      scandalRep: -12,
+      scandalLabel: "성분·SNS 구설수",
+      demoteTo: null
+    },
+    {
+      id: "APPAREL",
+      name: "스포츠 어패럴 파트너",
+      shortName: "스포츠 어패럴",
+      baseWeekly: 650,
+      tier: 4,
+      allowedTiers: [4, 5],
+      requireChamp: false,
+      riskLevel: "HIGH_MID",
+      riskBadge: "상 리스크",
+      riskSummary: "패배/부상 시 위약금 -380만 · 평판 -15 (무사고 시 14% 구설수: 지급액 40% 삭감 · 평판 -15)",
+      penaltyFee: 380,
+      penaltyRep: -15,
+      scandalChance: 0.14,
+      scandalCutRate: 0.40,
+      scandalRep: -15,
+      scandalLabel: "화보·계약 구설수",
+      demoteTo: null
+    },
+    {
+      id: "MEDIA",
+      name: "미디어 중계 파트너",
+      shortName: "미디어 중계",
+      baseWeekly: 700,
+      tier: 5,
+      allowedTiers: [5],
+      requireChamp: false,
+      riskLevel: "HIGH_MID",
+      riskBadge: "상 리스크",
+      riskSummary: "패배/부상 시 위약금 -430만 · 평판 -18 (무사고 시 14% 구설수: 지급액 45% 삭감 · 평판 -18)",
+      penaltyFee: 430,
+      penaltyRep: -18,
+      scandalChance: 0.14,
+      scandalCutRate: 0.45,
+      scandalRep: -18,
+      scandalLabel: "방송·여론 구설수",
       demoteTo: null
     },
     {
@@ -94,14 +184,29 @@
       name: "글로벌 브랜드",
       shortName: "글로벌 브랜드",
       baseWeekly: 800,
-      tier: 3,
+      tier: 6,
+      allowedTiers: [1, 2, 3, 4, 5],
       requireChamp: true,
       riskLevel: "HIGH",
       riskBadge: "고위험 · 챔피언 전용",
-      riskSummary: "챔피언 1명+ 보유 시 해금 · 벨트 전부 상실 시 보충제 전문 기업(400만) 자동 강등 · 패배/방어 실패/부상 시 위약금 -500만 · 평판 -20 (무사고 시 15% 확률 브랜드 훼손: 스폰서금 50% 삭감 · 평판 -20)",
-      demoteTo: "보충제 전문 기업"
+      riskSummary: "챔피언 1명+ 보유 시 해금 · 벨트 전부 상실 시 체육관 등급별 하위 스폰서 자동 강등 · 패배/방어 실패/부상 시 위약금 -500만 · 평판 -20 (무사고 시 15% 이미지 훼손: 지급액 50% 삭감 · 평판 -20)",
+      penaltyFee: 500,
+      penaltyRep: -20,
+      scandalChance: 0.15,
+      scandalCutRate: 0.50,
+      scandalRep: -20,
+      scandalLabel: "이미지 훼손",
+      demoteTo: "체육관 등급별 하위 스폰서"
     }
   ];
+
+  const TIER_FALLBACK_SPONSOR_V147 = {
+    1: "BUTCHER",
+    2: "SUPPLEMENT",
+    3: "PREM_SUPPLEMENT",
+    4: "APPAREL",
+    5: "MEDIA"
+  };
 
   function getSponsorDefV143(idOrName) {
     const key = String(idOrName || "").trim();
@@ -112,9 +217,23 @@
       s.name === key ||
       s.shortName === key ||
       (s.id === "GLOBAL" && /글로벌/.test(key)) ||
-      (s.id === "SUPPLEMENT" && /보충제/.test(key)) ||
-      (s.id === "FITNESS" && /피트니스/.test(key))
+      (s.id === "MEDIA" && /미디어|중계/.test(key)) ||
+      (s.id === "APPAREL" && /어패럴/.test(key)) ||
+      (s.id === "PREM_SUPPLEMENT" && /프리미엄/.test(key) && /보충제/.test(key)) ||
+      (s.id === "SUPPLEMENT" && /보충제/.test(key) && !/프리미엄/.test(key)) ||
+      (s.id === "FITNESS" && /피트니스/.test(key)) ||
+      (s.id === "BUTCHER" && /정육점/.test(key))
     ) || null;
+  }
+
+  function getFallbackSponsorByTierV147(gymTier) {
+    const t = Math.max(1, Math.min(5, Math.round(Number(gymTier) || 1)));
+    return getSponsorDefV143(TIER_FALLBACK_SPONSOR_V147[t] || "BUTCHER");
+  }
+
+  function getAvailableSponsorsForTierV147(gymTier) {
+    const t = Math.max(1, Math.min(5, Math.round(Number(gymTier) || 1)));
+    return SPONSORS_V143.filter(s => s.requireChamp || (Array.isArray(s.allowedTiers) && s.allowedTiers.includes(t)));
   }
 
   function isSameUserIdV143(a, b) {
@@ -227,7 +346,8 @@
     const def = getSponsorDefV143(account.sponsor.id || account.sponsor.name);
     if (!def || def.id !== "GLOBAL") return { demoted: false };
     if (accountHasChampionBeltV143(account, league, userId)) return { demoted: false };
-    const fallback = getSponsorDefV143("SUPPLEMENT");
+    const gymTier = Math.max(1, Math.min(5, Math.round(Number(account.gymTier) || 1)));
+    const fallback = getFallbackSponsorByTierV147(gymTier);
     account.sponsor = {
       id: fallback.id,
       name: fallback.name,
@@ -236,9 +356,36 @@
       demotedFrom: def.name,
       demotedAt: Date.now()
     };
-    const msg = `[스폰서 자동 강등] ${reason} → ${def.name}(${def.baseWeekly}만)에서 ${fallback.name}(${fallback.baseWeekly}만)으로 전환되었습니다.`;
+    const msg = `[스폰서 자동 강등] ${reason}(T${gymTier}) → ${def.name}(${def.baseWeekly}만)에서 ${fallback.name}(${fallback.baseWeekly}만)으로 전환되었습니다.`;
     appendSponsorLogV143(account, msg, "DEMOTE");
-    return { demoted: true, from: def.name, to: fallback.name, message: msg };
+    return { demoted: true, from: def.name, to: fallback.name, toId: fallback.id, toWeekly: fallback.baseWeekly, message: msg };
+  }
+
+  function enforceGymTierSponsorCompatibilityV147(account, league, userId, reason = "체육관 등급 변경") {
+    if (!account || !account.sponsor) return { changed: false };
+    const globalCheck = enforceGlobalSponsorEligibilityV143(account, league, userId, "챔피언 벨트 미보유");
+    if (globalCheck.demoted) return { changed: true, from: globalCheck.from, to: globalCheck.to, message: globalCheck.message };
+    const def = getSponsorDefV143(account.sponsor.id || account.sponsor.name);
+    if (!def || def.requireChamp) return { changed: false };
+    const gymTier = Math.max(1, Math.min(5, Math.round(Number(account.gymTier) || 1)));
+    if (Array.isArray(def.allowedTiers) && def.allowedTiers.includes(gymTier)) {
+      return { changed: false };
+    }
+    const target = (def.id === "SUPPLEMENT" && gymTier >= 3)
+      ? getSponsorDefV143("PREM_SUPPLEMENT")
+      : getFallbackSponsorByTierV147(gymTier);
+    if (!target || target.id === def.id) return { changed: false };
+    account.sponsor = {
+      id: target.id,
+      name: target.name,
+      baseWeekly: target.baseWeekly,
+      tier: target.tier,
+      demotedFrom: def.name,
+      demotedAt: Date.now()
+    };
+    const msg = `[스폰서 자동 전환] ${reason}(T${gymTier}) → ${def.name}(${def.baseWeekly}만)에서 ${target.name}(${target.baseWeekly}만)으로 전환되었습니다.`;
+    appendSponsorLogV143(account, msg, target.baseWeekly < def.baseWeekly ? "DEMOTE" : "INFO");
+    return { changed: true, from: def.name, to: target.name, toId: target.id, toWeekly: target.baseWeekly, message: msg };
   }
 
   function applySponsorPenaltyV143(account, sponsorDef, ctx, rng) {
@@ -246,37 +393,23 @@
     let incomeCut = 0;
     let penaltyFee = 0;
     let repDelta = 0;
-    if (!account || !sponsorDef || sponsorDef.riskLevel === "LOW") {
+    if (!account || !sponsorDef || sponsorDef.riskLevel === "LOW" || !(sponsorDef.penaltyFee > 0 || sponsorDef.scandalChance > 0)) {
       return { incomeCut, penaltyFee, repDelta, events };
     }
     const baseIncome = Math.max(0, Number(ctx.sponsorIncome || 0));
-    if (sponsorDef.id === "SUPPLEMENT") {
-      const reasons = [];
-      if (ctx.lostMatch) reasons.push("경기 패배");
-      if (ctx.hasInjury) reasons.push("소속 파이터 부상");
-      if (reasons.length > 0) {
-        penaltyFee = 200;
-        repDelta = -10;
-        events.push(`[보충제 기업 패널티] ${reasons.join("·")} 발생 → 위약금 -200만 · 평판 -10`);
-      } else if (typeof rng === "function" && rng() < 0.12) {
-        incomeCut = Math.round(baseIncome * 0.30);
-        repDelta = -10;
-        events.push(`[보충제 기업 구설수] 성분·SNS 구설수 발생 → 스폰서금 -${incomeCut}만(30% 삭감) · 평판 -10`);
-      }
-    } else if (sponsorDef.id === "GLOBAL") {
-      const reasons = [];
-      if (ctx.lostTitleDefense) reasons.push("타이틀 방어 실패");
-      else if (ctx.lostMatch) reasons.push("경기 패배");
-      if (ctx.hasInjury) reasons.push("소속 파이터 부상");
-      if (reasons.length > 0) {
-        penaltyFee = 500;
-        repDelta = -20;
-        events.push(`[글로벌 브랜드 패널티] ${reasons.join("·")} 발생 → 위약금 -500만 · 평판 -20`);
-      } else if (typeof rng === "function" && rng() < 0.15) {
-        incomeCut = Math.round(baseIncome * 0.50);
-        repDelta = -20;
-        events.push(`[글로벌 브랜드 이미지 훼손] 대외 구설수 발생 → 스폰서금 -${incomeCut}만(50% 삭감) · 평판 -20`);
-      }
+    const reasons = [];
+    if (sponsorDef.id === "GLOBAL" && ctx.lostTitleDefense) reasons.push("타이틀 방어 실패");
+    else if (ctx.lostMatch) reasons.push("경기 패배");
+    if (ctx.hasInjury) reasons.push("소속 파이터 부상");
+    if (reasons.length > 0 && sponsorDef.penaltyFee > 0) {
+      penaltyFee = sponsorDef.penaltyFee;
+      repDelta = sponsorDef.penaltyRep || 0;
+      events.push(`[${sponsorDef.shortName} 패널티] ${reasons.join("·")} 발생 → 위약금 -${penaltyFee}만 · 평판 ${repDelta}`);
+    } else if (typeof rng === "function" && sponsorDef.scandalChance > 0 && rng() < sponsorDef.scandalChance) {
+      incomeCut = Math.round(baseIncome * (sponsorDef.scandalCutRate || 0));
+      repDelta = sponsorDef.scandalRep || 0;
+      const pctTxt = Math.round((sponsorDef.scandalCutRate || 0) * 100);
+      events.push(`[${sponsorDef.shortName} ${sponsorDef.scandalLabel || "구설수"}] 대외 구설수 발생 → 스폰서금 -${incomeCut}만(${pctTxt}% 삭감) · 평판 ${repDelta}`);
     }
     if (repDelta !== 0) {
       account.alignment = clamp(Number(account.alignment || 0) + repDelta, -100, 100);
@@ -1942,6 +2075,7 @@
           }
           acc.cash = PVP_CONFIG.STARTING_CASH;
           acc.gymTier = 1;
+          enforceGymTierSponsorCompatibilityV147(acc, league, userId, "파산으로 T1 강등");
           acc.roster = { LIGHT: [], HEAVY: [] };
           acc.bankruptcyWarning = false;
           acc.consecutiveLosses = 0;
@@ -2387,7 +2521,7 @@
   }
 
   return {
-    PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, SPONSORS_V143, getSponsorDefV143, accountHasChampionBeltV143, enforceGlobalSponsorEligibilityV143, applySponsorPenaltyV143, getFighterOwnedMovesV142, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
+    PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, SPONSORS_V143, TIER_FALLBACK_SPONSOR_V147, getSponsorDefV143, getFallbackSponsorByTierV147, getAvailableSponsorsForTierV147, accountHasChampionBeltV143, enforceGlobalSponsorEligibilityV143, enforceGymTierSponsorCompatibilityV147, applySponsorPenaltyV143, getFighterOwnedMovesV142, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
     ensureFighterModeRecords: ensureFighterModeRecordsPvp,
     resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,

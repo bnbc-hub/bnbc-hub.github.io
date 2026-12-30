@@ -3146,6 +3146,26 @@
   color: #94a3b8;
 }
 
+.mma-sponsor-badge-v142.butcher {
+  border-color: rgba(244, 114, 182, 0.45);
+  background: rgba(244, 114, 182, 0.14);
+  color: #fbcfe8;
+}
+.mma-sponsor-badge-v142.prem-supp {
+  border-color: rgba(251, 146, 60, 0.65);
+  background: rgba(249, 115, 22, 0.18);
+  color: #fdba74;
+}
+.mma-sponsor-badge-v142.apparel {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: rgba(168, 85, 247, 0.18);
+  color: #e9d5ff;
+}
+.mma-sponsor-badge-v142.media {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.18);
+  color: #bae6fd;
+}
 .mma-sponsor-badge-v142.global {
   border-color: rgba(251, 191, 36, 0.85);
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(254, 240, 138, 0.22));

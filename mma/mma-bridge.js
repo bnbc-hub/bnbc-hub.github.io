@@ -256,7 +256,7 @@
       fCnt += countActiveFightersV125(merged[k]);
     });
     return JSON.stringify({
-      version: BRIDGE_VERSION_V133,
+      version: (typeof root !== "undefined" && root.BNBC_VERSION) || "v147",
       timestamp: new Date().toISOString(),
       nickname: user.isAuthenticated ? user.nickname : "게스트",
       pin: user.isAuthenticated ? "****" : "",
