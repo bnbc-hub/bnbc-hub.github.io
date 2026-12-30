@@ -233,18 +233,19 @@
   function buildFighterTipPayloadV139(fObj, gymLabel, wcLabel, sponsorObj) {
     const f = fObj && typeof fObj === "object" ? fObj : {};
     const statsSrc = f.stats && typeof f.stats === "object" ? f.stats : f;
+    const grade = String(f.effectiveGrade || f.grade || "").toUpperCase();
+    const ftipStatMax = Math.max(100, Math.min(120, Number(f.pa) || (grade === "LEGEND" ? 120 : (grade === "BLACK" ? 105 : 100))));
     const stats = {};
     let sum = 0, cnt = 0;
     FTIP_STAT_META_V139.forEach(([k]) => {
       const v = Number(statsSrc[k]);
       if (Number.isFinite(v)) {
-        const cl = Math.max(0, Math.min(100, Math.round(v)));
+        const cl = Math.max(0, Math.min(ftipStatMax, Math.round(v)));
         stats[k] = cl;
         sum += cl; cnt += 1;
       }
     });
     const ovr = Number.isFinite(Number(f.ovr)) ? Math.round(Number(f.ovr)) : (cnt > 0 ? Math.round(sum / cnt) : null);
-    const grade = String(f.effectiveGrade || f.grade || "").toUpperCase();
     const rawName = f.name || gymLabel || "미상";
     return {
       gym: String(gymLabel || f.ownerNick || f.gymName || "").trim(),
@@ -3547,7 +3548,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v143",
+      VERSION: "v146",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3563,7 +3564,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v143",
+      VERSION: "v146",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -5583,20 +5584,28 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
     const mntValV116 = resolveFighterMentalV116(f);
     const mntBadgeV116 = getMentalGradeBadgeV116(mntValV116);
+    const round2V144 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const fmtStatV144 = (n) => {
+      const r = round2V144(n);
+      return Number.isInteger(r) ? String(r) : String(r);
+    };
     const statsHtml = STAT_KEYS.map(k => {
       const isMnt = k === "MNT";
-      const base = isMnt ? Math.round(mntValV116) : f.stats[k];
-      const inh = (f.inheritedBonus && f.inheritedBonus[k]) || 0;
-      const cur = isMnt ? Math.round(Number.isFinite(Number(eff.stats[k])) ? Number(eff.stats[k]) : mntValV116) : eff.stats[k];
-      const diff = cur - base;
-      const diffTxt = diff > 0 ? `<small class="c-mint">+${diff}</small>` : diff < 0 ? `<small class="c-red">${diff}</small>` : "";
+      if (!isMnt && f.stats && Number.isFinite(Number(f.stats[k]))) {
+        f.stats[k] = round2V144(f.stats[k]);
+      }
+      const base = isMnt ? Math.round(mntValV116) : round2V144(f.stats[k]);
+      const inh = round2V144((f.inheritedBonus && f.inheritedBonus[k]) || 0);
+      const cur = isMnt ? Math.round(Number.isFinite(Number(eff.stats[k])) ? Number(eff.stats[k]) : mntValV116) : round2V144(eff.stats[k]);
+      const diff = round2V144(cur - base);
+      const diffTxt = diff > 0 ? `<small class="c-mint">+${fmtStatV144(diff)}</small>` : diff < 0 ? `<small class="c-red">${fmtStatV144(diff)}</small>` : "";
       const spProg = Math.min(99, Math.max(0, Math.round(((f.statProgress && Number(f.statProgress[k])) || 0) * 100)));
       const paCap = Number(f.pa) || 99;
       const sparCap = getSparringCapUiV117(paCap);
       const capBadge = base >= paCap
         ? `<span class="mma-stat-cap-badge max">MAX</span>`
         : (base >= sparCap ? `<span class="mma-stat-cap-badge sparring">LIVE 돌파 필요</span>` : "");
-      return `<div class="mma-stat-cell${isMnt ? " mnt-cell" : ""}" title="${isMnt ? esc(mntBadgeV116.tooltip) : `기본 ${base} / 전승 +${inh} / 숙련도 ${spProg}%`}"><div class="mma-stat-top-line"><span>${STAT_NAMES[k]} ${capBadge}</span><span>${cur}${diffTxt}</span></div><div class="mma-stat-prog-wrap"><div class="mma-stat-prog-fill" style="width:${base >= paCap ? 100 : spProg}%"></div></div></div>`;
+      return `<div class="mma-stat-cell${isMnt ? " mnt-cell" : ""}" title="${isMnt ? esc(mntBadgeV116.tooltip) : `기본 ${fmtStatV144(base)} / 전승 +${fmtStatV144(inh)} / 숙련도 ${spProg}%`}"><div class="mma-stat-top-line"><span>${STAT_NAMES[k]} ${capBadge}</span><span>${fmtStatV144(cur)}${diffTxt}</span></div><div class="mma-stat-prog-wrap"><div class="mma-stat-prog-fill" style="width:${base >= paCap ? 100 : spProg}%"></div></div></div>`;
     }).join("");
 
     const traitsHtml = (f.traits || []).map(c => {
@@ -5775,7 +5784,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     if (typeof document === "undefined") return;
     const { gacha } = getEngines();
     const roster = (gacha && gacha.LEGEND_ROSTER_V135) || { LIGHT: [], HEAVY: [] };
-    const gradeMeta = (gacha && gacha.GRADES && gacha.GRADES.LEGEND) || { rate: 0.00001, statRange: [59, 68], basePA: 100, sigLv: 3 };
+    const gradeMeta = (gacha && gacha.GRADES && gacha.GRADES.LEGEND) || { rate: 0.00001, statRange: [59, 68], basePA: 120, sigLv: 3 };
     const tierPct = Number(gradeMeta.rate || 0.00001) * 100; // 0.001%
     const baseLo = (gradeMeta.statRange && gradeMeta.statRange[0]) || 59;
     const baseHi = (gradeMeta.statRange && gradeMeta.statRange[1]) || 68;
@@ -5842,7 +5851,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           <div class="lmod-stats">${statsHtml}</div>
           <div style="font-size:0.71rem;color:#e2e8f0;border-top:1px dashed rgba(250,204,21,0.28);padding-top:5px;">
             <div>⚔ <strong>스타일:</strong> ${esc(f.style || "")} · <strong>시그니처:</strong> ${esc(f.signatureLabel || "")} (Lv.${gradeMeta.sigLv || 3})</div>
-            <div class="c-muted" style="margin-top:2px;">★ 특성: ${esc(f.perkCode || "-")} · PA ${gradeMeta.basePA || 100} · 배너 확률 1/${wc === "LIGHT" ? lightCnt : heavyCnt}</div>
+            <div class="c-muted" style="margin-top:2px;">★ 특성: ${esc((f.perkCode && gacha && gacha.BLACK_PERKS && gacha.BLACK_PERKS[f.perkCode] ? gacha.BLACK_PERKS[f.perkCode].name : f.perkCode) || "-")} · PA ${gradeMeta.basePA || 120} · 배너 확률 1/${wc === "LIGHT" ? lightCnt : heavyCnt}</div>
           </div>
         </div>`;
     }).join("");
@@ -5884,7 +5893,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const assignBtns = sameSlots.length < 2
             ? `<button class="mma-btn primary sm" data-act="trayRoster" data-tid="${f.id}" data-rid="">로스터 즉시 편입</button>`
             : sameSlots.map(sf => `<button class="mma-btn gold sm" data-act="trayRoster" data-tid="${f.id}" data-rid="${sf.id}">${esc(sf.name)} 교체</button>`).join("");
-          return `<div class="mma-fcard ${getTierCardClsV110(f)} mma-tier-frame"><div class="mma-scout-hero">${renderFighterAvatarHtmlV111(f, { mode: "full", w: 80, h: 94 })}</div><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong>${renderTierBadgeV110(f.grade, { hasBlackPot: hasBlackPotV110(f), suffix: f.isBonusPull ? " (+1보너스)" : "" })}</div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk ? `<span class="mma-badge black">★ ${gacha.BLACK_PERKS[f.blackPerk].name}</span>` : ""}</div><div class="mma-scout-mnt-row">${(() => { const mb = getMentalGradeBadgeV116(resolveFighterMentalV116(f)); return `<span class="mma-mnt-badge ${mb.cls}" title="${esc(mb.tooltip)}">MNT ${mb.val} · ${esc(mb.label)}</span>`; })()}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
+          return `<div class="mma-fcard ${getTierCardClsV110(f)} mma-tier-frame"><div class="mma-scout-hero">${renderFighterAvatarHtmlV111(f, { mode: "full", w: 80, h: 94 })}</div><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(f.flag || "")} ${esc(f.name)}</strong>${renderTierBadgeV110(f.grade, { hasBlackPot: hasBlackPotV110(f), suffix: f.isBonusPull ? " (+1보너스)" : "" })}</div><div class="mma-row"><span class="mma-badge country">${esc(f.nationality || "")}</span><span class="mma-badge ${f.weightClass === "LIGHT" ? "light" : "heavy"}">${f.weightClass === "LIGHT" ? "경량" : "중량"}</span>${f.potentialTag === "BLACK_POTENTIAL" ? `<span class="mma-badge black">블랙급 잠재력(PA ${f.pa})</span>` : `<span class="mma-badge">PA ${f.pa}</span>`}${f.blackPerk && gacha && gacha.BLACK_PERKS && gacha.BLACK_PERKS[f.blackPerk] ? `<span class="mma-badge black">★ ${esc(gacha.BLACK_PERKS[f.blackPerk].name)}</span>` : ""}</div><div class="mma-scout-mnt-row">${(() => { const mb = getMentalGradeBadgeV116(resolveFighterMentalV116(f)); return `<span class="mma-mnt-badge ${mb.cls}" title="${esc(mb.tooltip)}">MNT ${mb.val} · ${esc(mb.label)}</span>`; })()}</div><div class="c-muted" style="font-size:0.75rem;">${esc(f.archetypeName)} · 팔 ${f.body.armReach} / 다리 ${f.body.legReach} / ${f.body.stance}<br/>포켓: ${gacha.POCKET_LABEL[f.specialtyPocket]}${f.subPocket ? " + " + gacha.POCKET_LABEL[f.subPocket] : ""}</div><div class="mma-row" style="margin-top:auto;">${assignBtns}<button class="mma-btn sm" data-act="trayBench" data-tid="${f.id}">보류함</button></div></div>`;
         }).join("")}</div></div>` : "";
 
     return `
@@ -6223,8 +6232,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
             : (() => {
             const lg = lastSparringGrowthV103;
             const g = lg.growth || {};
-            const coreTxt = Object.entries(g.coreDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
-            const extTxt = Object.entries(g.extDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${v}</strong></span>`).join("");
+            const fmtD144 = (n) => { const r = Math.round((Number(n) || 0) * 100) / 100; return Number.isInteger(r) ? String(r) : String(r); };
+            const coreTxt = Object.entries(g.coreDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${fmtD144(v)}</strong></span>`).join("");
+            const extTxt = Object.entries(g.extDeltas || {}).map(([k, v]) => `<span>${k} <strong>+${fmtD144(v)}</strong></span>`).join("");
             const cntTxt = lg.isCasual ? "일상 연습 (공식 횟수 미차감)" : `오늘 도전 ${lg.used}/${lg.dailyLimit}`;
             return `<div class="mma-spar-result-v103">
               <div class="hd"><strong>${esc(lg.label)} 결과</strong> · ${esc(lg.myName)} vs ${esc(lg.oppName)} (${esc(lg.oppGym)}) · <span class="${g.isWin ? "c-mint" : "c-gold"}">${g.isWin ? "승리" : "패배"} (${esc(lg.method)})</span></div>

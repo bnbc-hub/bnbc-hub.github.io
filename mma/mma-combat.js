@@ -237,12 +237,13 @@
         : (raw.extStats && typeof raw.extStats.MENTAL === "number")
           ? raw.extStats.MENTAL
           : 55;
+    const maxStatCap = Math.max(100, Math.min(120, Number(raw.pa) || (String(raw.effectiveGrade || raw.grade || "").toUpperCase() === "LEGEND" ? 120 : (String(raw.effectiveGrade || raw.grade || "").toUpperCase() === "BLACK" ? 105 : 100))));
     const stats = {};
     for (const k of ["STR", "SPD", "CRD", "BJJ", "WR", "POW", "CHN"]) {
       const base = (raw.stats && raw.stats[k]) || 50;
-      stats[k] = clamp(base + (isBigMatch && traits.has("T_M08") ? 4 : 0), 1, 100);
+      stats[k] = clamp(base + (isBigMatch && traits.has("T_M08") ? 4 : 0), 1, maxStatCap);
     }
-    stats.MNT = clamp(Math.round(rawMnt), 20, 99);
+    stats.MNT = clamp(Math.round(rawMnt), 20, maxStatCap);
     if (raw.blackPerk === "APEX_FIGHT_IQ" && stats.MNT < 85) stats.MNT = 85;
 
     let moveList = [];

@@ -2103,6 +2103,7 @@
 }
 .mma-stat-prog-fill {
   height: 100%;
+  max-width: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #38bdf8, #22c55e);
   transition: width 0.28s ease;
@@ -2994,6 +2995,7 @@
 #bnbc-v139-ftip .ftip-bar > i {
   display: block;
   height: 100%;
+  max-width: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #38bdf8, #22c55e);
 }
@@ -3103,6 +3105,7 @@
 #bnbc-v140-legend-modal .lmod-bar > i {
   display: block;
   height: 100%;
+  max-width: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #f59e0b, #fde047);
 }
@@ -3148,4 +3151,25 @@
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(254, 240, 138, 0.22));
   color: #fef08a;
   box-shadow: 0 0 8px rgba(250, 204, 21, 0.28);
+}
+
+/* v144: 스탯 수치·증가분 겹침 방지 및 정렬 정리 */
+.mma-stat-top-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.mma-stat-top-line > span:last-child {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.mma-stat-top-line small {
+  font-size: 0.66rem;
+  font-weight: 700;
 }

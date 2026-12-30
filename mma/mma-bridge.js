@@ -1181,11 +1181,16 @@
         push("WARN", "AGE_OUT_OF_RANGE", fname + ": 현역 나이 범위(18~45세) 이탈 (" + age + "세).");
       }
       var stats = f.stats || f;
+      var fPaV146 = Number(f.pa);
+      var statMaxAllowedV146 = 100;
+      if (Number.isFinite(fPaV146) && fPaV146 > 100) statMaxAllowedV146 = Math.min(120, fPaV146);
+      else if (gCode === "LEGEND") statMaxAllowedV146 = 120;
+      else if (gCode === "BLACK") statMaxAllowedV146 = 105;
       _v138CoreStats.forEach(function (sk) {
         if (stats && stats[sk] !== undefined) {
           var sv = Number(stats[sk]);
-          if (!Number.isFinite(sv) || sv < 0 || sv > 100) {
-            push("HIGH", "STAT_TAMPER", fname + ": 핵심 능력치 " + sk + " 범위(0~100) 이탈 (" + stats[sk] + ").");
+          if (!Number.isFinite(sv) || sv < 0 || sv > statMaxAllowedV146) {
+            push("HIGH", "STAT_TAMPER", fname + ": 핵심 능력치 " + sk + " 범위(0~" + statMaxAllowedV146 + ") 이탈 (" + stats[sk] + ").");
           }
         }
       });

@@ -288,17 +288,17 @@
 
   const GYM_ROOMS_V140 = [
     // T2 동네 체육관 (거친 기초·체력·근성)
-    { id: "t2_bag",       minTier: 2, type: "STAT",     name: "낡은 샌드백 존",          cost: 80,  weeklyLimit: 2, stats: { STR: 0.8, POW: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "타격(STR)·파워(POW) 소폭 강화" },
-    { id: "t2_circuit",   minTier: 2, type: "STAT",     name: "체력 서킷 코너",          cost: 70,  weeklyLimit: 2, stats: { CRD: 0.8, CHN: 0.8 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "체력(CRD)·턱(CHN) 기초 단련" },
+    { id: "t2_bag",       minTier: 2, type: "STAT",     name: "낡은 샌드백 존",          cost: 80,  weeklyLimit: 2, stats: { STR: 0.6, POW: 0.6 },   manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "타격(STR)·파워(POW) 소폭 강화(+0.6)" },
+    { id: "t2_circuit",   minTier: 2, type: "STAT",     name: "체력 서킷 코너",          cost: 70,  weeklyLimit: 2, stats: { CRD: 0.6, CHN: 0.6 },   manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "체력(CRD)·턱(CHN) 기초 단련(+0.6)" },
     { id: "t2_mat",       minTier: 2, type: "POLISH",   name: "기본기 매트",             cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 2,  fatigue: 0,   rehabWeeks: 0, moveExp: 35,  desc: "보유 기술 숙련 EXP +35 · 단련 교재 +2" },
     // T3 프로 아카데미 (체계적 전술·스파링·기술 분석)
-    { id: "t3_cage",      minTier: 3, type: "STAT",     name: "프로 스파링 케이지",      cost: 180, weeklyLimit: 2, stats: { STR: 0.6, SPD: 0.6, POW: 0.6, CRD: 0.6 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "실전 타격·속도·파워·체력 균형 성장" },
-    { id: "t3_grappling", minTier: 3, type: "STAT",     name: "그래플링 드릴 룸",       cost: 160, weeklyLimit: 2, stats: { WR: 1.1, BJJ: 1.1 },  manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "레슬링(WR)·주짓수(BJJ) 집중 연마" },
+    { id: "t3_cage",      minTier: 3, type: "STAT",     name: "프로 스파링 케이지",      cost: 180, weeklyLimit: 2, stats: { STR: 0.5, SPD: 0.5, POW: 0.5, CRD: 0.5 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "실전 타격·속도·파워·체력 균형 성장(+0.5)" },
+    { id: "t3_grappling", minTier: 3, type: "STAT",     name: "그래플링 드릴 룸",       cost: 160, weeklyLimit: 2, stats: { WR: 1.1, BJJ: 1.1 },  manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "레슬링(WR)·주짓수(BJJ) 집중 연마(+1.1)" },
     { id: "t3_video",     minTier: 3, type: "POLISH",   name: "기술 비디오 분석실",      cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 4,  fatigue: 0,   rehabWeeks: 0, moveExp: 60,  desc: "보유 기술 숙련 EXP +60 · 단련 교재 +4" },
     { id: "t3_ice",       minTier: 3, type: "RECOVERY", name: "리커버리 아이스 배스",    cost: 150, weeklyLimit: 1, stats: {},                     manualExp: 0,  fatigue: -22, rehabWeeks: 1, moveExp: 0,   desc: "피로 -22 · 부상 회복 보조 -1주" },
     // T4 월드 클래스 랩 (과학적 최적화·시그니처 연마)
-    { id: "t4_biomech",   minTier: 4, type: "STAT",     name: "바이오메카닉스 퍼포먼스 룸", cost: 350, weeklyLimit: 2, stats: { SPD: 1.0, STR: 1.0, POW: 1.0, CRD: 1.0 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "SPD·STR·POW·CRD 정밀 성장" },
-    { id: "t4_neuro",     minTier: 4, type: "STAT",     name: "멘탈·뉴로 포커스 챔버",  cost: 300, weeklyLimit: 2, stats: { MNT: 1.4, CHN: 1.4 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "멘탈(MNT)·턱(CHN) 집중 강화" },
+    { id: "t4_biomech",   minTier: 4, type: "STAT",     name: "바이오메카닉스 퍼포먼스 룸", cost: 350, weeklyLimit: 2, stats: { SPD: 1.0, STR: 1.0, POW: 1.0, CRD: 1.0 }, manualExp: 0, fatigue: 0, rehabWeeks: 0, moveExp: 0, desc: "SPD·STR·POW·CRD 정밀 성장(+1.0)" },
+    { id: "t4_neuro",     minTier: 4, type: "STAT",     name: "멘탈·뉴로 포커스 챔버",  cost: 300, weeklyLimit: 2, stats: { MNT: 1.4, CHN: 1.4 }, manualExp: 0,  fatigue: 0,   rehabWeeks: 0, moveExp: 0,   desc: "멘탈(MNT)·턱(CHN) 집중 강화(+1.4)" },
     { id: "t4_siglab",    minTier: 4, type: "POLISH",   name: "시그니처 연구 랩",        cost: 100, weeklyLimit: 2, stats: {},                     manualExp: 6,  fatigue: 0,   rehabWeeks: 0, moveExp: 95,  desc: "보유 기술/시그니처 숙련 EXP +95 · 단련 교재 +6" },
     { id: "t4_medical",   minTier: 4, type: "RECOVERY", name: "스포츠 메디컬 센터",      cost: 320, weeklyLimit: 2, stats: {},                     manualExp: 0,  fatigue: -35, rehabWeeks: 1, moveExp: 0,   desc: "피로 -35 · 부상 회복 -1주" },
     // T5 월드클래스 퍼포먼스 랩 (4억 신규 정점 연구소)
@@ -378,8 +378,9 @@
       Object.keys(room.stats).forEach(sk => {
         const inc = Number(room.stats[sk] || 0);
         if (inc > 0) {
-          const prev = Number(fighter.stats[sk] || 50);
-          const next = round2(clamp(prev + inc, 0, 100));
+          const prev = round2(Number(fighter.stats[sk] || 50));
+          const roomStatCap = Math.max(100, Math.min(120, Number(fighter.pa) || 100));
+          const next = round2(clamp(prev + inc, 0, roomStatCap));
           fighter.stats[sk] = next;
           statDeltas[sk] = round2(next - prev);
         }
@@ -2128,7 +2129,7 @@
   function getTierTempoMultV117(fighter, mode) {
     const tier = String((fighter && (fighter.gradeCode || fighter.grade || fighter.tier)) || "UNDERCARD").toUpperCase();
     if (tier === "STREET" || tier === "LOCAL") return 1.20;
-    if (tier === "TITLE" || tier === "BLACK") {
+    if (tier === "TITLE" || tier === "BLACK" || tier === "LEGEND") {
       if (mode === "BB_LIVE") return 1.28;
       return 0.78;
     }
