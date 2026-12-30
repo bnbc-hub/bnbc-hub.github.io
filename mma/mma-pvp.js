@@ -995,9 +995,17 @@
   }
 
 
-  // ===== v157: 타이틀전 우선권 & 랭킹전 비중 공식 (KO > SUB > TKO > DEC · AI 루키전 ×0.35) =====
+  // ===== v157 / v170: 타이틀전 우선권 & 랭킹전 비중 공식 (KO > SUB > TKO > DEC · AI 루키전 ×0.35 · 3연승+ 보너스) =====
   const METHOD_WEIGHTS_V157 = { KO: 4.0, SUB: 3.0, TKO: 2.0, DEC: 1.0 };
   const AI_ROOKIE_MATCH_WEIGHT_V157 = 0.35;
+
+  function computeStreakBonusV170(winStreak) {
+    const s = Math.max(0, Math.floor(Number(winStreak) || 0));
+    if (s < 3) return 0;
+    if (s === 3) return 2.0;
+    if (s === 4) return 3.5;
+    return round2(3.5 + (s - 4) * 1.5);
+  }
 
   function classifyFinishMethodV157(methodStr) {
     const m = String(methodStr || "").toUpperCase();
@@ -1037,11 +1045,15 @@
       weightedWinScore = round2(estFin * 3.0 + estDec * 1.0);
     }
     const elo = Number(f.elo) || PVP_CONFIG.INITIAL_ELO;
-    // 정렬 점수: 연승 → KO(4) > SUB(3) > TKO(2) > DEC(1) (AI 루키전 ×0.35) → 피니쉬 수 → 피니쉬율 → ELO
-    const score = winStreak * 10000 + Math.round(weightedWinScore * 1000) + finishes * 200 + Math.round(finishRate * 3) + recentFinishes * 50 + Math.round(elo * 0.1);
+    const streakBonus = computeStreakBonusV170(winStreak);
+    const streakBonusScore = Math.round(streakBonus * 1000);
+    // v170 정렬 점수: 연승 + 3연승+ 보너스 + KO(4) > SUB(3) > TKO(2) > DEC(1) (AI 루키전 ×0.35) + 피니쉬 수 + 피니쉬율 + 최근 피니쉬 + ELO
+    const score = winStreak * 10000 + Math.round((weightedWinScore + streakBonus) * 1000) + finishes * 200 + Math.round(finishRate * 3) + recentFinishes * 50 + Math.round(elo * 0.1);
     return {
       fighterId: f.id,
       winStreak,
+      streakBonus,
+      streakBonusScore,
       finishes,
       finishRate,
       recentFinishes,
@@ -1056,7 +1068,15 @@
     };
   }
 
-  function rankTitleContenders(entries, div) {
+  function normCanonKeyV173(val) {
+    let s = String(val || "");
+    if (typeof s.normalize === "function") {
+      try { s = s.normalize("NFC"); } catch (e) {}
+    }
+    return s.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, "").trim().toLowerCase().replace(/[\s_]+/g, "");
+  }
+
+  function rankTitleContenders(entries, div, opts = {}) {
     const champId = div && div.champion ? div.champion.fighterId : null;
     const list = (entries || []).filter(e => e && e.fighter && !e.isAiRookie && !e.fighter.isAiRookie && !e.isNpc);
     const ranked = list.map(e => {
@@ -1064,14 +1084,28 @@
       const isChamp = Boolean(champId && e.fighter.id === champId);
       return Object.assign({}, e, { priority: m, isChampion: isChamp });
     });
+    const tieWk = String((opts && opts.weekKey) || "");
+    const tieWc = String((opts && opts.weightClass) || "");
     ranked.sort((a, b) => {
-      // ① 연승 → ② KO>SUB>TKO>DEC 가중 점수(AI 루키전 ×0.35) → ③ 피니쉬 수 → ④ 피니쉬율 → ⑤ 최근 피니쉬 → ⑥ ELO
-      return (b.priority.winStreak - a.priority.winStreak) ||
+      // v170/v173: ① 통합 우선권 점수 내림차순 → 동점 시 연승/가중치/피니쉬/피니쉬율/최근 피니쉬/ELO
+      const primary = (b.priority.score - a.priority.score) ||
+        (b.priority.streakBonus - a.priority.streakBonus) ||
+        (b.priority.winStreak - a.priority.winStreak) ||
         (b.priority.weightedWinScore - a.priority.weightedWinScore) ||
         (b.priority.finishes - a.priority.finishes) ||
         (b.priority.finishRate - a.priority.finishRate) ||
         (b.priority.recentFinishes - a.priority.recentFinishes) ||
         (b.priority.elo - a.priority.elo);
+      if (primary !== 0) return primary;
+      // v173: 완전 동점 시 weekKey + weightClass 기반 결정론적 셔플 → 이름/오너 키 오름차순 (10인 전원 100% 동일 순서)
+      const kA = normCanonKeyV173((a.canonUserKey || a.gymName || a.userId || "") + "|" + (a.fighter.name || a.fighter.id || ""));
+      const kB = normCanonKeyV173((b.canonUserKey || b.gymName || b.userId || "") + "|" + (b.fighter.name || b.fighter.id || ""));
+      if (tieWk) {
+        const hA = hashString(`${tieWk}::${tieWc}::${kA}`);
+        const hB = hashString(`${tieWk}::${tieWc}::${kB}`);
+        if (hA !== hB) return hA - hB;
+      }
+      return kA.localeCompare(kB);
     });
     return ranked.map((r, i) => Object.assign(r, { priorityRank: i + 1 }));
   }
@@ -1330,9 +1364,25 @@
       const isAi = Boolean(meta.isAiRookieMatch || meta.isNpcMatch);
       // 하드 룰: AI 루키 경기는 어떤 경우에도 타이틀전이 될 수 없음!
       const isTitle = isAi ? false : Boolean(meta.isTitle);
-      const seedStr = `${weekKey}_BBLIVE_${wc}_${eA.fighter.id}_${eB.fighter.id}`;
+      // v173: RED/BLUE 진영 및 boutId를 normKey(owner + fighter.name) 기준으로 100% 고정 (챔피언 방어전만 챔피언=RED)
+      const ownerA = normCanonKeyV173(eA.canonUserKey || eA.gymName || eA.userId || "");
+      const ownerB = isAi ? "ai_rookie" : normCanonKeyV173(eB.canonUserKey || eB.gymName || eB.userId || "");
+      const fKeyA = normCanonKeyV173(ownerA + "|" + (eA.fighter.name || eA.fighter.id || ""));
+      const fKeyB = isAi ? "ai_" + normCanonKeyV173(eB.fighter.name || eB.fighter.id || "") : normCanonKeyV173(ownerB + "|" + (eB.fighter.name || eB.fighter.id || ""));
+      const isDefenseTitle = isTitle && !meta.isVacantTitle;
+      let sideRed = eA, sideBlue = eB, rKey = fKeyA, bKey = fKeyB;
+      if (!isAi && !isDefenseTitle && fKeyA.localeCompare(fKeyB) > 0) {
+        sideRed = eB; sideBlue = eA; rKey = fKeyB; bKey = fKeyA;
+      }
+      eA = sideRed; eB = sideBlue;
+      const canonBoutPair = isAi ? `${wc}_AI_${rKey}` : `${wc}_${rKey}_VS_${bKey}`;
+      const boutHash = hashString(`${weekKey}::${canonBoutPair}`).toString(36).toUpperCase();
+      const boutId = `BBL_${weekKey}_${wc}_${boutHash}`;
+      const seedStr = `${weekKey}::${boutId}`;
       matchups.push({
-        matchId: `BBL_${weekKey}_${wc}_${matchups.length + 1}`,
+        matchId: boutId,
+        boutId,
+        canonBoutPair,
         weekKey,
         weightClass: wc,
         totalRounds: isTitle ? 5 : 3,
@@ -1369,7 +1419,13 @@
 
     for (const wc of ["LIGHT", "HEAVY"]) {
       const div = (league && league.divisions && league.divisions[wc]) || { champion: null, priorityChallengerId: null, totalFights: 0, history: [] };
-      const ranked = rankTitleContenders(validByWeight[wc], div);
+      // v173: 입력 순서 의존 완전 제거 — 사전 정렬 후 weekKey + weightClass 결정론적 랭킹/페어링
+      validByWeight[wc].sort((a, b) => {
+        const ka = normCanonKeyV173((a.canonUserKey || a.gymName || a.userId || "") + "|" + (a.fighter.name || a.fighter.id || ""));
+        const kb = normCanonKeyV173((b.canonUserKey || b.gymName || b.userId || "") + "|" + (b.fighter.name || b.fighter.id || ""));
+        return ka.localeCompare(kb);
+      });
+      const ranked = rankTitleContenders(validByWeight[wc], div, { weekKey, weightClass: wc });
       priorityTables[wc] = ranked;
       const used = new Set();
 
@@ -1444,9 +1500,15 @@
       if (idB) finalSeenId.add(idB);
       if (nmA) finalSeenName.add(nmA);
       if (nmB) finalSeenName.add(nmB);
-      m.matchId = `BBL_${weekKey}_${m.weightClass}_${finalMatchups.length + 1}`;
       finalMatchups.push(m);
     }
+
+    // v173: 체급(LIGHT->HEAVY) -> 타이틀전 우선 -> boutId 오름차순으로 최종 카드 순서 고정
+    finalMatchups.sort((a, b) => {
+      if (a.weightClass !== b.weightClass) return a.weightClass === "LIGHT" ? -1 : 1;
+      if (Boolean(a.isTitle) !== Boolean(b.isTitle)) return a.isTitle ? -1 : 1;
+      return String(a.matchId || "").localeCompare(String(b.matchId || ""));
+    });
 
     return {
       weekKey,
@@ -2711,7 +2773,7 @@
     resolveMatchModeKey, ensureAccountPvpFields,
     calculateEloDelta, computeWeightClassRankings, computeGymRankings,
     issueGrudgeToken, declareGrudgeChallenge, respondGrudgeChallenge,
-    METHOD_WEIGHTS_V157, AI_ROOKIE_MATCH_WEIGHT_V157, classifyFinishMethodV157, computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
+    METHOD_WEIGHTS_V157, AI_ROOKIE_MATCH_WEIGHT_V157, computeStreakBonusV170, classifyFinishMethodV157, computeTitlePriorityMetrics, rankTitleContenders, getFighterUnavailableReason,
     findHealthyReplacementInWeightClass, resolveAutoReplacementForUser,
     BB_SPARRING_CONFIG, CASUAL_SPARRING_CONFIG, FOCUS_CAMP_STATS_V117, getSparringCapV117, getCasualCapV117, applyUnifiedMatchGrowth, getKstDateKey, getKstDayOfWeek, getBbSparringStatus, getCasualSparringStatus, isWednesdayEveningBlockedKstV156, computeBoutInjuryChanceV156, rollBoutInjuryV156, computeBbSparringGrowth,
     validateAndNormalizeRegistrations, buildAiRookieFighter, buildBbLiveMatchups,

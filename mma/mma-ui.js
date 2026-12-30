@@ -728,6 +728,24 @@
   let bbLiveWeightFilter = "ALL"; // ALL | LIGHT | HEAVY
   let bbLiveSelectedMatchId = null;
   let bbLiveCachedBracket = null;
+  let _bbLivePollTimerV173 = null;
+  function ensureBbLivePollingV173() {
+    if (typeof window === "undefined" || _bbLivePollTimerV173) return;
+    _bbLivePollTimerV173 = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (activeSubTab !== "fight" && activeSubTab !== "bbsparring") return;
+      if (bridge && typeof bridge.syncFromCloud === "function") {
+        try { bridge.syncFromCloud(); } catch (e) {}
+      }
+      if (bridge && typeof bridge.getBbLiveCardV173 === "function") {
+        try {
+          const sched = getKstSeasonScheduleV100();
+          if (sched && sched.weekKey) bridge.getBbLiveCardV173(sched.weekKey);
+        } catch (e2) {}
+      }
+    }, 15000);
+  }
+  ensureBbLivePollingV173();
   let bbLiveAutoNotices = [];
 
   // === v98: Owner-namespaced localStorage keys ===
@@ -1153,6 +1171,13 @@
       .toLowerCase()
       .replace(/\s+/g, " ");
   }
+  function normBbKeyV173(val) {
+    let s = String(val || "");
+    if (typeof s.normalize === "function") {
+      try { s = s.normalize("NFC"); } catch (e) {}
+    }
+    return s.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLowerCase().replace(/[\s_]+/g, "");
+  }
   function buildBbLiveEntriesMapV100(sched) {
     const me = getMe();
     const reg = loadBbLiveRegV100(sched.weekKey);
@@ -1162,34 +1187,44 @@
     const seenFighterNames = new Set();
     const registerUserKeys = (uid, acc) => {
       const keys = [uid, acc && acc.userId, acc && acc.memberId, acc && acc.nickname, acc && acc.gymName]
-        .map(v => String(v || "").trim().toLowerCase())
+        .map(v => normBbKeyV173(v))
         .filter(Boolean);
       keys.forEach(k => seenUserKeys.add(k));
     };
     const isSeenUser = (uid, acc) => {
       const keys = [uid, acc && acc.userId, acc && acc.memberId, acc && acc.nickname, acc && acc.gymName]
-        .map(v => String(v || "").trim().toLowerCase())
+        .map(v => normBbKeyV173(v))
         .filter(Boolean);
       return keys.some(k => seenUserKeys.has(k));
     };
 
-    registerUserKeys(store.currentUserId, me);
-    for (const wc of ["LIGHT", "HEAVY"]) {
-      if (reg[wc] && reg[wc].fighterId) {
-        const mf = ((me && me.roster && me.roster[wc]) || []).find(x => x && x.id === reg[wc].fighterId);
-        const fName = (mf && mf.name) || reg[wc].fighterName || "";
-        rawEntries.push(Object.assign({}, reg[wc], { userId: store.currentUserId, weightClass: wc, fighterName: fName }));
-        seenFighterIds.add(String(reg[wc].fighterId).trim());
-        const nk = normBbNameV148(fName);
-        if (nk) seenFighterNames.add(nk);
-      }
+    // v173: 로컬 `me` 선점/덮어쓰기 완전 제거!
+    // 오직 정본 허브(getHubAccounts) 기준으로 전 계정을 수집하고, 허브에 없는 경우에만 로컬 계정을 폴백 추가
+    const hubAccs = (bridge && typeof bridge.getHubAccounts === "function" ? bridge.getHubAccounts() : null) || {};
+    const hasHub = Object.keys(hubAccs).length > 0;
+    const mergedAccounts = hasHub ? Object.assign({}, hubAccs) : Object.assign({}, store.accounts);
+    if (!hasHub && store.currentUserId && me) {
+      mergedAccounts[store.currentUserId] = me;
+    } else if (hasHub && store.currentUserId && me) {
+      const myNorm = normBbKeyV173(me.nickname || me.memberId || store.currentUserId);
+      const existsInHub = Object.entries(hubAccs).some(([uid, acc]) => {
+        if (!acc) return false;
+        const k1 = normBbKeyV173(acc.nickname || acc.memberId || uid);
+        const k2 = normBbKeyV173(uid);
+        return (myNorm && (k1 === myNorm || k2 === myNorm));
+      });
+      if (!existsInHub) mergedAccounts[store.currentUserId] = me;
     }
 
-    // 다른 PIN 소유자 계정(캐시/허브) 중 정상 로스터 보유자만 중복 없이 대진 풀에 반영 (체급별 1명만)
-    const hubAccs = (bridge && typeof bridge.getHubAccounts === "function" ? bridge.getHubAccounts() : null) || {};
-    const mergedAccounts = Object.assign({}, store.accounts, hubAccs);
-    mergedAccounts[store.currentUserId] = me;
-    Object.entries(mergedAccounts).forEach(([uid, acc]) => {
+    // 전 유저 100% 동일 순서: normKey(memberNickname) 오름차순 정렬
+    const sortedEntries = Object.entries(mergedAccounts).sort(([uidA, accA], [uidB, accB]) => {
+      const nA = normBbKeyV173((accA && (accA.nickname || accA.memberId || accA.gymName)) || uidA);
+      const nB = normBbKeyV173((accB && (accB.nickname || accB.memberId || accB.gymName)) || uidB);
+      if (nA !== nB) return nA.localeCompare(nB);
+      return String(uidA).localeCompare(String(uidB));
+    });
+
+    sortedEntries.forEach(([uid, acc]) => {
       if (!acc || acc.isPendingJoin || !acc.roster) return;
       if (isDummyOrAiGymV128(uid, acc)) return;
       if (isSeenUser(uid, acc)) return;
@@ -1197,7 +1232,7 @@
       for (const wc of ["LIGHT", "HEAVY"]) {
         const arr = Array.isArray(acc.roster[wc]) ? acc.roster[wc] : [];
         const isEligible = (x) => {
-          if (!x || x.isRetired || (x.suspensionWeeks || 0) > 0) return false;
+          if (!x || x.isRetired || x.isReleased || (x.suspensionWeeks || 0) > 0) return false;
           const fid = String(x.id || "").trim();
           const fnm = normBbNameV148(x.name);
           if (fid && seenFighterIds.has(fid)) return false;
@@ -5984,6 +6019,35 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
       persist(); render(); showToast(`${f.name} 방출 완료`);
     },
 
+    releaseBenchFighter(benchId) {
+      if (!checkAuthForMutation()) return;
+      if (!benchId) return;
+      const lockSet = (actions._benchRelLockV171 = actions._benchRelLockV171 || new Set());
+      if (lockSet.has(benchId)) return;
+      const me = getMe();
+      const { gacha } = getEngines();
+      const bf = (me.bench || []).find(x => x && x.id === benchId);
+      if (!bf) return;
+      const gInfo = gacha.GRADES[bf.grade] || gacha.GRADES.STREET;
+      const expGain = (typeof gacha.getManualRefundExpByGradeV171 === "function")
+        ? gacha.getManualRefundExpByGradeV171(bf.grade)
+        : (gInfo ? gInfo.manualExp : 2);
+      if (!confirm(`[연습생 보류함] ${bf.name} (${gInfo ? gInfo.name : bf.grade}) 선수를 방출하고 단련 교재 +${expGain} EXP로 환원할까요?`)) return;
+      lockSet.add(benchId);
+      try {
+        const res = gacha.releaseBenchFighterToManual(me, benchId);
+        if (!res || !res.ok) {
+          showToast((res && res.message) || "보류함 선수 방출 실패");
+          return;
+        }
+        persist();
+        render();
+        showToast(`${res.fighter.name} 보류함 방출 → 단련 교재 +${res.gainedExp} EXP 획득! (보유: ${res.totalManualExp} EXP)`);
+      } finally {
+        lockSet.delete(benchId);
+      }
+    },
+
     runRandomSparring() {
       const sparStatus = getBbSparringStatusUiV103();
       if (!sparStatus.canChallenge) {
@@ -7053,7 +7117,9 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           const swapBtns = sameSlots.length < 2
             ? `<button class="mma-btn primary sm" data-act="benchSwap" data-bid="${bf.id}" data-rid="">로스터 빈자리 승격</button>`
             : sameSlots.map(sf => `<button class="mma-btn sm" data-act="benchSwap" data-bid="${bf.id}" data-rid="${sf.id}">${esc(sf.name)}와 교체</button>`).join("");
-          return `<div class="mma-move-item"><div style="display:flex;align-items:center;gap:8px;">${renderFighterAvatarHtmlV111(bf, { mode: "bust", w: 38, h: 38, className: "mma-avatar-bust sm" })}<div><strong>${esc(bf.flag || "")} ${esc(bf.name)}</strong> ${renderTierBadgeV110(bf.effectiveGrade || bf.grade, { hasBlackPot: hasBlackPotV110(bf), sm: true })} ${renderStageBadgeV110(bf.tier)} <span class="mma-badge country">${esc(bf.nationality || "")}</span> <span class="mma-badge ${bf.weightClass === "LIGHT" ? "light" : "heavy"}">${bf.weightClass === "LIGHT" ? "경량" : "중량"}</span> · ${esc(bf.archetypeName)} (PA ${bf.pa})</div></div><div class="mma-row">${swapBtns}</div></div>`;
+          const bExpGain = (typeof gacha.getManualRefundExpByGradeV171 === "function") ? gacha.getManualRefundExpByGradeV171(bf.grade) : ((gacha.GRADES[bf.grade] || gacha.GRADES.STREET).manualExp);
+          const relBtn = `<button class="mma-btn danger sm" data-act="releaseBench" data-bid="${bf.id}" title="보류함 방출 시 단련 교재 +${bExpGain} EXP 환원">방출·교재 환원 (+${bExpGain})</button>`;
+          return `<div class="mma-move-item"><div style="display:flex;align-items:center;gap:8px;">${renderFighterAvatarHtmlV111(bf, { mode: "bust", w: 38, h: 38, className: "mma-avatar-bust sm" })}<div><strong>${esc(bf.flag || "")} ${esc(bf.name)}</strong> ${renderTierBadgeV110(bf.effectiveGrade || bf.grade, { hasBlackPot: hasBlackPotV110(bf), sm: true })} ${renderStageBadgeV110(bf.tier)} <span class="mma-badge country">${esc(bf.nationality || "")}</span> <span class="mma-badge ${bf.weightClass === "LIGHT" ? "light" : "heavy"}">${bf.weightClass === "LIGHT" ? "경량" : "중량"}</span> · ${esc(bf.archetypeName)} (PA ${bf.pa})</div></div><div class="mma-row">${swapBtns}${relBtn}</div></div>`;
         }).join("")
       : `<div class="c-muted">보류함이 비어 있습니다. (최대 2명 보관 가능 · 유지비 0원)</div>`;
 
@@ -7455,18 +7521,30 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
 
     const renderPriorityMini = (wc, title) => {
       const list = (bracket.priorityTables && bracket.priorityTables[wc]) || [];
-      if (!list.length) return `<div class="mma-card" style="padding:10px;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><div class="c-muted" style="font-size:0.76rem;margin-top:4px;">참가 신청 선수 없음</div></div>`;
-      return `<div class="mma-card" style="padding:10px;">
-        <div class="mma-card-head" style="margin-bottom:6px;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><span class="mma-badge gold">KO &gt; SUB &gt; TKO &gt; DEC</span></div>
-        <div class="mma-priority-note-v165">비중: KO(4) &gt; SUB(3) &gt; TKO(2) &gt; DEC(1) · AI 루키전 ×0.35</div>
-        <div class="mma-table-scroll-v165"><table class="mma-table"><thead><tr><th>순위</th><th>선수</th><th class="num">연승</th><th class="num">피니쉬</th><th class="num">우선권 점수</th></tr></thead><tbody>
-        ${list.slice(0, 6).map(r => `<tr>
-          <td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
-          <td><strong>${esc(normalizeFighterNameV122(r.fighter.name))}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
-          <td class="num c-mint">${r.priority.winStreak}연승</td>
-          <td class="num">${r.priority.finishes}회 (${Math.round(r.priority.finishRate)}%)</td>
-          <td class="num c-gold">${r.priority.score.toLocaleString()}</td>
-        </tr>`).join("")}
+      if (!list.length) return `<div class="mma-card mma-priority-card-v170" style="padding:10px;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><div class="c-muted" style="font-size:0.76rem;margin-top:4px;">참가 신청 선수 없음</div></div>`;
+      return `<div class="mma-card mma-priority-card-v170" style="padding:10px;">
+        <div class="mma-card-head" style="margin-bottom:6px;gap:6px;flex-wrap:wrap;"><strong style="font-size:0.84rem;">${title} 타이틀전 우선권</strong><span class="mma-badge gold">KO &gt; SUB &gt; TKO &gt; DEC</span></div>
+        <div class="mma-priority-note-v165">비중: KO(4)&gt;SUB(3)&gt;TKO(2)&gt;DEC(1) · AI ×0.35 · 3연승+ 보너스</div>
+        <div class="mma-table-scroll-v165"><table class="mma-table mma-priority-table-v170">
+        <colgroup><col class="col-rank" /><col class="col-name" /><col class="col-streak" /><col class="col-fin" /><col class="col-score" /></colgroup>
+        <thead><tr><th>순위</th><th>선수</th><th class="num">연승</th><th class="num">피니쉬</th><th class="num">우선권</th></tr></thead><tbody>
+        ${list.slice(0, 6).map(r => {
+          const stk = Number(r.priority.winStreak) || 0;
+          const bns = Number(r.priority.streakBonus) || 0;
+          const bnsScore = Number(r.priority.streakBonusScore) || 0;
+          const streakTitle = bns > 0 ? ` title="3연승+ 보너스 +${bns.toFixed(1)} (+${bnsScore.toLocaleString()}점)"` : "";
+          const streakCell = stk >= 3
+            ? `<span class="mma-streak-hot-v170"${streakTitle}>${stk}연승</span>`
+            : `<span class="c-mint">${stk}연승</span>`;
+          const scoreTitle = bnsScore > 0 ? ` title="3연승+ 보너스 +${bnsScore.toLocaleString()}점 반영"` : "";
+          return `<tr>
+          <td class="col-rank">${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
+          <td class="col-name"><span class="nm-ellip"><strong>${esc(normalizeFighterNameV122(r.fighter.name))}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</span></td>
+          <td class="num col-streak">${streakCell}</td>
+          <td class="num col-fin">${r.priority.finishes}회 (${Math.round(r.priority.finishRate)}%)</td>
+          <td class="num col-score c-gold"${scoreTitle}>${r.priority.score.toLocaleString()}</td>
+        </tr>`;
+        }).join("")}
         </tbody></table></div>
       </div>`;
     };
@@ -7566,7 +7644,7 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
           ${renderWeightRegCard("LIGHT", "경량급")}
           ${renderWeightRegCard("HEAVY", "중량급")}
         </div>
-        <div class="mma-grid-2" style="margin-top:10px;">
+        <div class="mma-grid-2 mma-priority-grid-v170" style="margin-top:10px;">
           ${renderPriorityMini("LIGHT", "경량급")}
           ${renderPriorityMini("HEAVY", "중량급")}
         </div>
@@ -8770,6 +8848,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "claimHof") actions.claimHofTicket(btn.dataset.hid);
       else if (act === "claimLegendHof") actions.claimLegendHof(btn.dataset.wc || "LIGHT");
       else if (act === "release") actions.releaseFighter(btn.dataset.id);
+      else if (act === "releaseBench") actions.releaseBenchFighter(btn.dataset.bid);
       else if (act === "randomSparring") actions.runRandomSparring();
       else if (act === "casualSparring") actions.runCasualSparring();
       else if (act === "selectSparFighter" && el.dataset && el.dataset.id) {

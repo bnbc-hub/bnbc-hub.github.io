@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v169";
+  const BRIDGE_VERSION_V133 = "v173";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -368,6 +368,80 @@
   }
   const entryRegisteredV125 = Object.create(null);
   let syncInflightPromiseV127 = null;
+  let _lastSeedGuardPromptV172 = "";
+  function getActiveFighterIdSetV172(acc) {
+    const ids = new Set();
+    if (!acc || !acc.roster) return ids;
+    const addArr = function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (f) {
+        if (f && f.id && !f.isRetired && !f.isReleased) ids.add(String(f.id));
+      });
+    };
+    if (Array.isArray(acc.roster)) addArr(acc.roster);
+    else {
+      addArr(acc.roster.LIGHT);
+      addArr(acc.roster.HEAVY);
+    }
+    return ids;
+  }
+
+  // ===== v173: 10인 실시간 공유 BB LIVE 카드·결과 RPC (SQL 미실행 시 조용히 폴백) =====
+  let _cachedLiveCardV173 = null;
+  function getBbLiveCardV173(weekKey) {
+    if (!weekKey) return Promise.resolve(null);
+    return callRpc("get_bnbc_mma_live_card", { p_week_key: String(weekKey) })
+      .then(function (res) {
+        if (res && res.ok && res.found) {
+          _cachedLiveCardV173 = res;
+          return res;
+        }
+        return null;
+      })
+      .catch(function () { return null; });
+  }
+  function upsertBbLiveCardV173(weekKey, cardJson) {
+    if (!weekKey || !cardJson) return Promise.resolve(null);
+    return callRpc("upsert_bnbc_mma_live_card", { p_week_key: String(weekKey), p_card_json: cardJson })
+      .then(function (res) {
+        if (res && res.ok) {
+          _cachedLiveCardV173 = res;
+          return res;
+        }
+        return null;
+      })
+      .catch(function () { return null; });
+  }
+  function saveBbLiveResultV173(weekKey, boutId, resultJson) {
+    if (!weekKey || !boutId || !resultJson) return Promise.resolve(null);
+    return callRpc("save_bnbc_mma_live_result", { p_week_key: String(weekKey), p_bout_id: String(boutId), p_result_json: resultJson })
+      .catch(function () { return null; });
+  }
+
+  function checkRosterSeedMismatchV172(localAcc, serverAcc) {
+    if (!serverAcc || isPendingEmptyV133(serverAcc)) {
+      return { blocked: false, reason: "NO_SERVER_ROSTER", overlap: 0, localCount: 0, serverCount: 0, localSig: "", serverSig: "" };
+    }
+    const localIds = getActiveFighterIdSetV172(localAcc);
+    const serverIds = getActiveFighterIdSetV172(serverAcc);
+    if (serverIds.size === 0 || localIds.size === 0) {
+      return { blocked: false, reason: "EMPTY_SIDE", overlap: 0, localCount: localIds.size, serverCount: serverIds.size, localSig: "", serverSig: "" };
+    }
+    let overlap = 0;
+    localIds.forEach(function (id) { if (serverIds.has(id)) overlap += 1; });
+    const localSig = Array.from(localIds).sort().join(",");
+    const serverSig = Array.from(serverIds).sort().join(",");
+    return {
+      blocked: overlap === 0,
+      reason: overlap === 0 ? "ZERO_OVERLAP" : "OK",
+      overlap: overlap,
+      localCount: localIds.size,
+      serverCount: serverIds.size,
+      localSig: localSig,
+      serverSig: serverSig
+    };
+  }
+
   function countActiveFightersV125(acc) {
     if (!acc || !acc.roster) return 0;
     const isAlive = function (f) { return f && !f.isRetired && !f.isAiSparring; };
@@ -1135,6 +1209,11 @@
       exportRosterCode: exportRosterCodeV133,
       importRosterCodes: importRosterCodesV133,
       getDiagnosticsReport: buildDiagnosticsReportV133,
+    getBbLiveCardV173: getBbLiveCardV173,
+    upsertBbLiveCardV173: upsertBbLiveCardV173,
+    saveBbLiveResultV173: saveBbLiveResultV173,
+    getCachedBbLiveCardV173: function () { return _cachedLiveCardV173; },
+    checkRosterSeedMismatchV172: checkRosterSeedMismatchV172,
     auditAccountAnomalies: auditAccountAnomaliesV138,
     scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
     recordAuditEvent: recordAuditEventV138,
@@ -1219,6 +1298,23 @@
               lastSaveStatusV129 = { ok: false, msg: msgGuard, at: Date.now() };
               updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
               console.warn("[BNBCMmaBridge]", msgGuard);
+              return;
+            }
+            // v172: 다른 기기 구 로스터/다른 시드가 서버 정본을 무단 덮어쓰는 사고 차단 (교집합 0명)
+            const seedGuardV172 = checkRosterSeedMismatchV172(myAccount, cachedMe);
+            if (seedGuardV172.blocked) {
+              const msgSeed = "로스터 시드 불일치 보호됨: 로컬(" + seedGuardV172.localCount + "명) vs 서버(" + seedGuardV172.serverCount + "명) 일치 0명";
+              lastSaveStatusV129 = { ok: false, msg: msgSeed, at: Date.now() };
+              updateSyncStatusFromCacheV122(syncStatusV122.ok, syncStatusV122.errorMsg);
+              console.warn("[BNBCMmaBridge]", msgSeed);
+              const promptKey = user.userId + "|" + seedGuardV172.serverSig + "|" + seedGuardV172.localSig;
+              if (_lastSeedGuardPromptV172 !== promptKey && typeof confirm === "function") {
+                _lastSeedGuardPromptV172 = promptKey;
+                const wantRestore = confirm("서버 로스터와 구성이 완전히 다릅니다. 먼저 서버 복원(재연동)을 진행할까요?");
+                if (wantRestore && typeof root.__bnbcMmaSyncAuthNow === "function") {
+                  try { root.__bnbcMmaSyncAuthNow(true); } catch (eRestore) {}
+                }
+              }
               return;
             }
             if (cachedMe && !isPendingEmptyV133(cachedMe) && cachedMe.cashResetEpoch && cachedMe.cashResetEpoch !== myAccount.cashResetEpoch && typeof myAccount.cash !== "number") {
@@ -2029,6 +2125,11 @@
     exportRosterCode: exportRosterCodeV133,
     importRosterCodes: importRosterCodesV133,
     getDiagnosticsReport: buildDiagnosticsReportV133,
+    getBbLiveCardV173: getBbLiveCardV173,
+    upsertBbLiveCardV173: upsertBbLiveCardV173,
+    saveBbLiveResultV173: saveBbLiveResultV173,
+    getCachedBbLiveCardV173: function () { return _cachedLiveCardV173; },
+    checkRosterSeedMismatchV172: checkRosterSeedMismatchV172,
     auditAccountAnomalies: auditAccountAnomaliesV138,
     scanAllAccountsAnomalies: scanAllAccountsAnomaliesV138,
     recordAuditEvent: recordAuditEventV138,

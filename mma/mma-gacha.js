@@ -2087,6 +2087,24 @@
     return { ok: true, dismantledCount: count, gainedExp, totalManualExp: account.trainingManualExp };
   }
 
+  // v171: 연습생 보류함 단일 선수 방출 → 티어별 단련 교재(trainingManualExp) 환원
+  function getManualRefundExpByGradeV171(grade) {
+    return (GRADES[grade] || GRADES.STREET).manualExp;
+  }
+
+  function releaseBenchFighterToManual(account, benchFighterId) {
+    ensureAccountV95Fields(account);
+    if (!Array.isArray(account.bench)) account.bench = [];
+    const idx = account.bench.findIndex(f => f && f.id === benchFighterId);
+    if (idx === -1) {
+      return { ok: false, reason: "NOT_FOUND", message: "보류함에서 해당 선수를 찾을 수 없습니다." };
+    }
+    const fighter = account.bench.splice(idx, 1)[0];
+    const gainedExp = getManualRefundExpByGradeV171(fighter.grade);
+    account.trainingManualExp = (Number(account.trainingManualExp) || 0) + gainedExp;
+    return { ok: true, fighter, gainedExp, totalManualExp: account.trainingManualExp };
+  }
+
   const PA_DECAY_TABLE = {
     INJURY_MODERATE: -4,
     INJURY_SEVERE: -9,
@@ -2343,7 +2361,7 @@
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,
     previewEarlyRetirement, retireFighterEarly, processAutoRetirements,
     retireFighterCeremony, getHofClaimStatus, claimHofTickets,
-    assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray,
+    assignFromTrayToRoster, moveTrayToBench, dismantleRemainingTray, getManualRefundExpByGradeV171, releaseBenchFighterToManual,
     applyPotentialDecay, checkPotentialAwakening,
     settlePredictionRankingRewards, settleWeeklyQuizRankingRewards, grantMissionTicket, getIsoWeekKey, getKstSeasonWeekKey, LEGEND_ROSTER_V135, getLegendClaimStatus, claimLegendFromHof
   };
