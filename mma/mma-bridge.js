@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v151";
+  const BRIDGE_VERSION_V133 = "v152";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -1127,10 +1127,14 @@
                 p_week_key: ""
               }).then(function (res) {
                 if (res && res.ok === false) {
-                  const msg = "자동 등록 거부: " + (res.error || res.detail || res.message || "AUTH_REQUIRED");
+                  const errRaw = String(res.error || res.detail || res.message || "AUTH_REQUIRED");
+                  const msg = "자동 등록 거부: " + errRaw;
                   lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
                   updateSyncStatusFromCacheV122(false, msg);
                   console.warn("[BNBCMmaBridge]", msg);
+                  if (isPinAuthError(errRaw) && root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
+                    root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
+                  }
                   if (mountedHandle && typeof mountedHandle.render === "function") {
                     try { mountedHandle.render(); } catch (eR) {}
                   }
@@ -1253,7 +1257,8 @@
     if (user.isAuthenticated) {
       clearGuestLocalStorage();
     }
-    lastAuthKey = user.userId + ":" + (user.isAuthenticated ? "1" : "0");
+    function pinKeyTagV152(p) { const s = String(p || ""); let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return s ? String(s.length) + "_" + (h >>> 0).toString(36) : "0"; }
+    lastAuthKey = user.userId + ":" + (user.isAuthenticated ? "1" : "0") + ":" + pinKeyTagV152(user.pin);
 
     mountedHandle = root.MMAGymUI.mount(targetSel, adapter);
     if (user.isAuthenticated && user.pin && typeof adapter.ensurePinRegisteredOnEntry === "function") {
@@ -1264,7 +1269,7 @@
 
     function syncAuthNow(force) {
       const cur = getCurrentUser();
-      const key = cur.userId + ":" + (cur.isAuthenticated ? "1" : "0");
+      const key = cur.userId + ":" + (cur.isAuthenticated ? "1" : "0") + ":" + pinKeyTagV152(cur.pin);
       if (cur.isAuthenticated) {
         clearGuestLocalStorage();
       }
