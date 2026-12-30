@@ -1236,16 +1236,50 @@
     const isNumbered = typeof deps.isNumbered === "boolean" ? deps.isNumbered : Boolean(schedule.isNumbered);
     const wedStartMs = Number(deps.startedAtMs || schedule.wedStartMs) || Date.now();
 
+    function normFighterNameV148(name) {
+      return String(name || "")
+        .replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+    }
+    function canonUserKeyV148(acc, fallbackUid) {
+      const raw = (acc && (acc.memberId || acc.userId || acc.nickname)) || fallbackUid || "";
+      return String(raw).trim().toLowerCase();
+    }
+    function canonGymKeyV148(acc, fallbackUid) {
+      const raw = (acc && (acc.gymName || acc.nickname || acc.memberId || acc.userId)) || fallbackUid || "";
+      return String(raw).trim().toLowerCase();
+    }
+
     const norm = validateAndNormalizeRegistrations(weekKey, accountsMap, rawEntries, { nowMs: deps.nowMs || Date.now() });
     const validByWeight = { LIGHT: [], HEAVY: [] };
+    const seenFighterIdsPool = new Set();
+    const seenFighterNamesPool = new Set();
+    const seenUserWcPool = new Set();
 
     for (const entry of norm.validEntries) {
       const acc = accountsMap[entry.userId];
       const fighter = findFighterInAccount(acc, entry.fighterId);
       if (!acc || !fighter) continue;
+      const uKey = canonUserKeyV148(acc, entry.userId);
+      const wc = entry.weightClass === "HEAVY" ? "HEAVY" : "LIGHT";
+      const userWcKey = `${uKey}__${wc}`;
+      const fIdKey = String(fighter.id || "").trim();
+      const fNameKey = normFighterNameV148(fighter.name);
+      // v148: 동일 유저(서로 다른 userId 키 포함) / 동일 fighterId / 동일 정규화 이름은 체급·전체 통틀어 1회만 등록
+      if (uKey && seenUserWcPool.has(userWcKey)) continue;
+      if (fIdKey && seenFighterIdsPool.has(fIdKey)) continue;
+      if (fNameKey && seenFighterNamesPool.has(fNameKey)) continue;
+      if (uKey) seenUserWcPool.add(userWcKey);
+      if (fIdKey) seenFighterIdsPool.add(fIdKey);
+      if (fNameKey) seenFighterNamesPool.add(fNameKey);
+
       ensureFighterPvpFields(fighter);
-      validByWeight[entry.weightClass].push({
+      validByWeight[wc].push({
         userId: entry.userId,
+        canonUserKey: uKey,
+        canonGymKey: canonGymKeyV148(acc, entry.userId),
         gymName: acc.gymName || entry.userId,
         fighter,
         tactic: entry.tactic || fighter.tactic || { focus: "BALANCE", pace: "NORMAL", style: "BALANCED", scoutingBonus: 0 },
@@ -1330,19 +1364,53 @@
         }
       }
 
-      // 나머지 인간 유저 매칭
+      // v148: 나머지 PIN 유저 우선 1:1 매칭 (서로 다른 체육관/계정 우선, 같은 짐은 최후순위)
       const rem = ranked.filter(e => !used.has(e.userId));
       while (rem.length >= 2) {
         const a = rem.shift();
-        const b = rem.shift();
+        let oppIdx = rem.findIndex(cand =>
+          (cand.canonGymKey && a.canonGymKey ? cand.canonGymKey !== a.canonGymKey : cand.userId !== a.userId) &&
+          cand.fighter.id !== a.fighter.id
+        );
+        if (oppIdx < 0) oppIdx = 0;
+        const b = rem.splice(oppIdx, 1)[0];
+        used.add(a.userId);
+        used.add(b.userId);
         pushBbMatch(wc, a, b, { isTitle: false, prioritySnapshot: { red: a.priority, blue: b.priority } });
       }
-      // 홀수 인원 시 AI 루키 자동 매칭 (타이틀전 절대 불가!)
+      // 홀수여서 마지막에 남는 단 1명의 PIN 유저만 AI 루키 자동 매칭 (타이틀전 절대 불가!)
       if (rem.length === 1) {
         const solo = rem.shift();
+        used.add(solo.userId);
         const rookie = buildAiRookieFighter(weekKey, wc, solo.fighter, gachaEngine, movesDb);
+        const rNameKey = normFighterNameV148(rookie.name);
+        if (rNameKey && seenFighterNamesPool.has(rNameKey)) {
+          rookie.name = `${rookie.name} (루키)`;
+        }
         pushBbMatch(wc, solo, { fighter: rookie }, { isTitle: false, isAiRookieMatch: true, isNpcMatch: true, prioritySnapshot: { red: solo.priority, blue: null } });
       }
+    }
+
+    // v148: 최종 병합 중복 제거 가드 (동일 PIN 파이터 ID/이름이 한 주간 대진표에 절대 2회 등장하지 않음)
+    const finalMatchups = [];
+    const finalSeenId = new Set();
+    const finalSeenName = new Set();
+    for (const m of matchups) {
+      const sA = m.sideA || {};
+      const sB = m.sideB || {};
+      const idA = !sA.isNpc && sA.fighterId ? String(sA.fighterId).trim() : "";
+      const idB = !sB.isNpc && sB.fighterId ? String(sB.fighterId).trim() : "";
+      const nmA = !sA.isNpc && sA.fighterName ? normFighterNameV148(sA.fighterName) : "";
+      const nmB = !sB.isNpc && sB.fighterName ? normFighterNameV148(sB.fighterName) : "";
+      if ((idA && finalSeenId.has(idA)) || (idB && finalSeenId.has(idB)) || (nmA && finalSeenName.has(nmA)) || (nmB && finalSeenName.has(nmB))) {
+        continue;
+      }
+      if (idA) finalSeenId.add(idA);
+      if (idB) finalSeenId.add(idB);
+      if (nmA) finalSeenName.add(nmA);
+      if (nmB) finalSeenName.add(nmB);
+      m.matchId = `BBL_${weekKey}_${m.weightClass}_${finalMatchups.length + 1}`;
+      finalMatchups.push(m);
     }
 
     return {
@@ -1350,7 +1418,7 @@
       isNumbered,
       lockedAtMs: deps.nowMs || Date.now(),
       startedAtMs: wedStartMs,
-      matchups,
+      matchups: finalMatchups,
       priorityTables,
       autoNotices: norm.autoNotices,
       blockedDuplicates: norm.blockedDuplicates
