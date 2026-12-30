@@ -29,7 +29,7 @@
   let cachedWeeklyQuizResult = null;
   let cachedHubAccounts = null;
   let syncStatusV122 = { ok: false, lastSyncAt: 0, realUserCount: 0, fighterCount: 0, errorMsg: "대기 중", saveOk: null, saveErrorMsg: "" };
-  const BRIDGE_VERSION_V133 = "v152";
+  const BRIDGE_VERSION_V133 = "v155";
   const LAST_GOOD_HUB_KEY_V133 = "bnbc_mma_hub_last_good_v133";
   const MANUAL_CODES_KEY_V133 = "bnbc_mma_manual_codes_v133";
   const ROSTER_CODE_PREFIX_V133 = "BNBC1:";
@@ -682,6 +682,150 @@
     return null;
   }
 
+  // ===== v154: Cloud-First 완전 무손실 본인 계정 조회 헬퍼 =====
+  // ===== v155: 웹 버전 = 모바일 버전 강제 (모바일 구 로컬 캐시 1회 폐기 & 웹/서버 정본 우선) =====
+  let mobileSessionMutatedV155 = false;
+  function isMobileClientV155() {
+    try {
+      if (root && root.__BNBC_FORCE_MOBILE_TEST === true) return true;
+      if (root && root.__BNBC_FORCE_MOBILE_TEST === false) return false;
+      const ua = (typeof navigator !== "undefined" && navigator && navigator.userAgent) ? String(navigator.userAgent) : "";
+      if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|Opera Mini|IEMobile/i.test(ua)) return true;
+      const coarse = (root && typeof root.matchMedia === "function" && root.matchMedia("(pointer: coarse)").matches);
+      const narrow = (root && typeof root.innerWidth === "number" && root.innerWidth <= 900);
+      return Boolean(coarse && narrow);
+    } catch (e) {
+      return false;
+    }
+  }
+  function getMobileWebWinsFlagKeyV155(user) {
+    const raw = (user && (user.nickname || user.userId)) ? String(user.nickname || user.userId) : "";
+    const norm = raw.trim().toLowerCase().replace(/[\s_]+/g, "");
+    return "bnbc_mma_v155_web_wins_" + (norm || "guest");
+  }
+  function hasMobileWebWinsDoneV155(user) {
+    try {
+      if (typeof localStorage === "undefined") return false;
+      return localStorage.getItem(getMobileWebWinsFlagKeyV155(user)) === "1";
+    } catch (e) { return false; }
+  }
+  function setMobileWebWinsDoneV155(user) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(getMobileWebWinsFlagKeyV155(user), "1");
+    } catch (e) {}
+  }
+  function purgeMobileMmaLocalCachesV155(user) {
+    try {
+      if (typeof localStorage === "undefined" || !user) return 0;
+      const uidLow = String(user.userId || "").trim().toLowerCase();
+      const nickLow = String(user.nickname || "").trim().toLowerCase().replace(/[\s_]+/g, "");
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const kl = k.toLowerCase();
+        const isMmaKey = kl.indexOf("bnbc_mma_v95_cache_") === 0 ||
+          kl.indexOf("bnbc_mma_v104_store_") === 0 ||
+          kl.indexOf("bnbc_mma_v100_bblive_reg_") === 0 ||
+          kl.indexOf("bnbc_mma_v98_history_") === 0 ||
+          kl.indexOf("bnbc_mma_v98_active_") === 0 ||
+          kl.indexOf("bnbc_mma_v98_pulls_") === 0 ||
+          kl === "bnbc_mma_hub_last_good_v133";
+        if (!isMmaKey) continue;
+        if (kl === "bnbc_mma_hub_last_good_v133" || (uidLow && kl.indexOf(uidLow) !== -1) || (nickLow && kl.replace(/[\s_]+/g, "").indexOf(nickLow) !== -1)) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      return toRemove.length;
+    } catch (e) { return 0; }
+  }
+
+  function isDefaultStarterAccountV154(acc) {
+    return Boolean(acc && acc.isDefaultStarter === true);
+  }
+  function parseAccUpdatedMsV154(acc, fallbackIso) {
+    const raw = (acc && (acc.updatedAt || acc.updated_at)) || fallbackIso || "";
+    const ms = raw ? Date.parse(raw) : 0;
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  function persistServerAccountToCacheV154(user, serverAcc, updatedAtIso) {
+    try {
+      if (typeof localStorage === "undefined" || !user || !user.userId || !serverAcc) return;
+      const key = LOCAL_CACHE_PREFIX + user.userId;
+      let storeObj = null;
+      try {
+        const raw = localStorage.getItem(key);
+        storeObj = raw ? JSON.parse(raw) : null;
+      } catch (e) { storeObj = null; }
+      if (!storeObj || typeof storeObj !== "object") {
+        storeObj = { currentUserId: user.userId, accounts: {} };
+      }
+      if (!storeObj.accounts || typeof storeObj.accounts !== "object") storeObj.accounts = {};
+      const clean = stripSecretsV133(serverAcc);
+      clean.userId = user.userId;
+      clean.nickname = user.nickname;
+      clean.isDefaultStarter = false;
+      if (updatedAtIso) clean.updatedAt = updatedAtIso;
+      storeObj.currentUserId = user.userId;
+      storeObj.accounts[user.userId] = clean;
+      localStorage.setItem(key, JSON.stringify(storeObj));
+    } catch (e) {}
+  }
+  function fetchMyFullAccountFromCloudV154(user) {
+    if (!user || !user.isAuthenticated || !user.pin || !user.nickname) {
+      return Promise.resolve({ ok: false, error: "NOT_AUTHENTICATED" });
+    }
+    return callRpc("get_bnbc_mma_my_account", {
+      p_nickname: user.nickname,
+      p_pin: user.pin
+    }).then(function (res) {
+      if (res && res.ok === false) {
+        return {
+          ok: false,
+          invalidPin: isPinAuthError(res.error || res.message || ""),
+          error: String(res.error || res.message || "RPC_ERROR")
+        };
+      }
+      if (res && res.ok === true && res.found === false) {
+        return { ok: true, found: false, source: "my_account" };
+      }
+      if (res && res.ok === true && res.found === true && res.account_json && typeof res.account_json === "object") {
+        return {
+          ok: true,
+          found: true,
+          source: "my_account",
+          account: res.account_json,
+          updatedAt: res.updated_at || (res.account_json.updatedAt || "")
+        };
+      }
+      return { ok: false, error: "INVALID_RESPONSE" };
+    }).catch(function (err) {
+      // v154 SQL 미적용(404) 시 get_bnbc_mma_hub 로 Cloud-First 폴백 조회
+      if (isMissingDbError(err)) {
+        return callRpc("get_bnbc_mma_hub", { p_nickname: user.nickname }).then(function (hub) {
+          const accs = (hub && hub.accounts && typeof hub.accounts === "object") ? hub.accounts : {};
+          const k = findAccountKeyInMapV133(accs, user.userId, user.nickname);
+          const row = k ? accs[k] : null;
+          if (!row || isPendingEmptyV133(row)) {
+            return { ok: true, found: false, source: "hub_fallback" };
+          }
+          return {
+            ok: true,
+            found: true,
+            source: "hub_fallback",
+            account: row,
+            updatedAt: row.updatedAt || row.updated_at || ""
+          };
+        }).catch(function (e2) {
+          return { ok: false, error: (e2 && e2.message) || "NETWORK_ERROR" };
+        });
+      }
+      return { ok: false, error: (err && err.message) || "NETWORK_ERROR" };
+    });
+  }
+
   function createAdapter() {
     return {
       getCurrentUser: getCurrentUser,
@@ -699,6 +843,8 @@
     getAuditEvents: function () { return _v138AuditEvents.slice(); },
       pickRandomOpponent: pickRandomOpponent,
 
+      markMobileSessionMutated: function () { mobileSessionMutatedV155 = true; },
+      isMobileClient: isMobileClientV155,
       loadState: function (userId) {
         const user = getCurrentUser();
         const reqUid = String(userId || user.userId || "guest_preview").trim();
@@ -870,16 +1016,61 @@
             resolve();
             return;
           }
-          const cachedMeKey = findAccountKeyInMapV133(cachedHubAccounts, user.userId, user.nickname);
-          const cachedMe = cachedMeKey ? cachedHubAccounts[cachedMeKey] : null;
-          const localActiveCnt = countActiveFightersV125(myAccount);
-          const serverActiveCnt = countActiveFightersV125(cachedMe);
-          if (cachedMe && !isPendingEmptyV133(cachedMe) && serverActiveCnt > 0 && localActiveCnt === 0) {
-            savedOk = false;
-            saveError = "빈 로스터 보호됨(" + serverActiveCnt + "명)";
-            resolve();
-            return;
-          }
+          // v154 Cloud-First: 로컬이 스타터/빈 상태면 업로드 전에 무조건 서버 정본부터 내려받기!
+          fetchMyFullAccountFromCloudV154(user).then(function (fullRes) {
+            if (fullRes && fullRes.invalidPin) {
+              savedOk = false;
+              saveError = "PIN 불일치(재로그인 필요)";
+              if (root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
+                root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
+              }
+              resolve();
+              return;
+            }
+            if (!fullRes || !fullRes.ok) {
+              savedOk = false;
+              saveError = "서버 조회 실패 · 덮어쓰기 차단";
+              resolve();
+              return;
+            }
+            if (fullRes.found && fullRes.account) {
+              const sAcc = fullRes.account;
+              const sCnt = countActiveFightersV125(sAcc);
+              const lCnt = countActiveFightersV125(myAccount);
+              const sMs = parseAccUpdatedMsV154(sAcc, fullRes.updatedAt);
+              const lMs = parseAccUpdatedMsV154(myAccount, "");
+              const isMobResync = isMobileClientV155();
+              const needMobPurge = isMobResync && !hasMobileWebWinsDoneV155(user);
+              const mobReadOnlySync = isMobResync && !mobileSessionMutatedV155;
+              if (needMobPurge || mobReadOnlySync || isDefaultStarterAccountV154(myAccount) || lCnt === 0 || (sCnt > 0 && sMs >= lMs)) {
+                if (needMobPurge) {
+                  purgeMobileMmaLocalCachesV155(user);
+                  setMobileWebWinsDoneV155(user);
+                }
+                persistServerAccountToCacheV154(user, sAcc, fullRes.updatedAt);
+                if (!cachedHubAccounts) cachedHubAccounts = {};
+                cachedHubAccounts[user.userId] = sAcc;
+                saveLastGoodHubV133(cachedHubAccounts);
+                if (mountedHandle && typeof mountedHandle.applyCloudAccount === "function") {
+                  mountedHandle.applyCloudAccount(sAcc, fullRes.updatedAt, needMobPurge ? "웹(서버) 정본 데이터로 모바일을 동기화했습니다." : "");
+                }
+                savedOk = true;
+                markSaveOkV150();
+                resolve();
+                return;
+              }
+            }
+            const cachedMeKey = findAccountKeyInMapV133(cachedHubAccounts, user.userId, user.nickname);
+            const cachedMe = cachedMeKey ? cachedHubAccounts[cachedMeKey] : null;
+            const localActiveCnt = countActiveFightersV125(myAccount);
+            const serverActiveCnt = countActiveFightersV125(cachedMe);
+            if (cachedMe && !isPendingEmptyV133(cachedMe) && serverActiveCnt > 0 && localActiveCnt === 0) {
+              savedOk = false;
+              saveError = "빈 로스터 보호됨(" + serverActiveCnt + "명)";
+              resolve();
+              return;
+            }
+            myAccount.isDefaultStarter = false;
           myAccount.userId = user.userId;
           myAccount.nickname = user.nickname;
           myAccount.updatedAt = new Date().toISOString();
@@ -908,6 +1099,7 @@
             saveError = classifySyncErrorV150(err);
             schedulePendingSaveRetryV150(payload, saveError, !isMissingDbError(err));
             resolve();
+          });
           });
         });
 
@@ -1021,155 +1213,157 @@
         if (entryRegisteredV125[uid] && !optionalAccountSnapshot) {
           return Promise.resolve({ ok: true, skipped: true, throttled: true, userId: uid });
         }
-        return callRpc("get_bnbc_mma_hub", { p_nickname: user.nickname })
-          .catch(function (err) {
-            const msg = isMissingDbError(err) ? "SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v133.sql 실행 필요)" : ((err && err.message) || "네트워크 오류");
-            updateSyncStatusFromCacheV122(false, msg);
-            return null;
-          })
-          .then(function (hub) {
-            const existingAccounts = (hub && hub.accounts && typeof hub.accounts === "object") ? hub.accounts : {};
-            const merged = Object.assign({}, cachedHubAccounts || loadLastGoodHubV133() || {});
-            Object.keys(existingAccounts).forEach(function (k) {
-              const row = existingAccounts[k];
-              if (!row || isGuestGymName(row.gymName || k)) return;
-              if (row.isAiRookie || row.isNpc || /^rival_|^ai_|^npc_|^guest_/i.test(k)) return;
-              const existKey = findAccountKeyInMapV133(merged, row.memberId || k, row.nickname);
-              const prev = existKey ? merged[existKey] : null;
-              if (prev && countActiveFightersV125(prev) > 0 && (isPendingEmptyV133(row) || countActiveFightersV125(row) === 0)) {
-                return;
+        if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+          try { mountedHandle.setCloudSyncStatus(true, ""); } catch (eS) {}
+        }
+        return fetchMyFullAccountFromCloudV154(user).then(function (fullRes) {
+          if (fullRes && fullRes.invalidPin) {
+            if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+              try { mountedHandle.setCloudSyncStatus(false, "PIN 불일치 — 다시 로그인해 주세요."); } catch (eS) {}
+            }
+            if (root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
+              root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
+            }
+            return { ok: false, error: "INVALID_PIN" };
+          }
+          if (!fullRes || !fullRes.ok) {
+            const emsg = "서버 연결을 확인한 뒤 '재연동'을 눌러 주세요.";
+            updateSyncStatusFromCacheV122(false, emsg);
+            if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+              try { mountedHandle.setCloudSyncStatus(false, emsg); } catch (eS) {}
+            }
+            return { ok: false, error: (fullRes && fullRes.error) || "NETWORK_ERROR" };
+          }
+
+          // 로컬 후보 조회
+          const localRaw = (function () {
+            try {
+              const keys = [
+                LOCAL_CACHE_PREFIX + uid,
+                LOCAL_CACHE_PREFIX + String(uid || "").toLowerCase(),
+                LOCAL_CACHE_PREFIX + String(user.nickname || "").trim(),
+                LOCAL_CACHE_PREFIX + String(user.nickname || "").trim().toLowerCase()
+              ];
+              for (let i = 0; i < keys.length; i++) {
+                const raw = localStorage.getItem(keys[i]);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.accounts) continue;
+                const mk = findAccountKeyInMapV133(parsed.accounts, uid, user.nickname);
+                if (mk && parsed.accounts[mk]) return parsed.accounts[mk];
               }
-              merged[existKey || k] = row;
-            });
-            cachedHubAccounts = merged;
-            saveLastGoodHubV133(merged);
+              return null;
+            } catch (e) { return null; }
+          })();
+          const localAcc = optionalAccountSnapshot || localRaw || null;
+          const localCnt = countActiveFightersV125(localAcc);
+          const localIsStarter = isDefaultStarterAccountV154(localAcc);
 
-            // v127: 대소문자·공백·member_id/nickname 차이에도 기존 DB 계정을 놓치지 않고 매칭
-            const uidLow = String(uid || "").trim().toLowerCase();
-            const nickLow = String(user.nickname || "").trim().toLowerCase();
-            let serverAcc = existingAccounts[uid] || existingAccounts[user.nickname] || null;
-            if (!serverAcc) {
-              const foundKey = Object.keys(existingAccounts).find(function (k) {
-                const row = existingAccounts[k];
-                const kLow = String(k || "").trim().toLowerCase();
-                const rNick = row ? String(row.nickname || "").trim().toLowerCase() : "";
-                const rUid = row ? String(row.memberId || row.userId || "").trim().toLowerCase() : "";
-                return kLow === uidLow || kLow === nickLow || rNick === nickLow || rUid === uidLow;
-              });
-              if (foundKey) serverAcc = existingAccounts[foundKey];
-            }
-            const localRaw = (function () {
-              try {
-                const keys = [
-                  LOCAL_CACHE_PREFIX + uid,
-                  LOCAL_CACHE_PREFIX + String(uid || "").toLowerCase(),
-                  LOCAL_CACHE_PREFIX + String(user.nickname || "").trim(),
-                  LOCAL_CACHE_PREFIX + String(user.nickname || "").trim().toLowerCase()
-                ];
-                for (let i = 0; i < keys.length; i++) {
-                  const raw = localStorage.getItem(keys[i]);
-                  if (!raw) continue;
-                  const parsed = JSON.parse(raw);
-                  if (!parsed || !parsed.accounts) continue;
-                  const mk = findAccountKeyInMapV133(parsed.accounts, uid, user.nickname);
-                  if (mk && parsed.accounts[mk]) return parsed.accounts[mk];
-                }
-                return null;
-              } catch (e) { return null; }
-            })();
-            const localCandidate = optionalAccountSnapshot || localRaw || null;
-            const serverIsPendingEmpty = isPendingEmptyV133(serverAcc);
-            const myAcc = (countActiveFightersV125(localCandidate) > 0)
-              ? localCandidate
-              : (localCandidate || (!serverIsPendingEmpty ? serverAcc : null) || {
-              userId: uid,
-              gymName: user.displayName || user.nickname,
-              nickname: user.nickname,
-              roster: { LIGHT: [], HEAVY: [] },
-              cash: CASH_RESET_AMOUNT_V123,
-              cashResetEpoch: CASH_RESET_EPOCH_V123,
-              tickets: 0,
-              pity: 0,
-              hallOfFame: [],
-              registeredAt: new Date().toISOString()
-            });
-            // v126: 본인 인증 정보 기준으로 userId / nickname / gymName 강제 동기화
-            myAcc.userId = uid;
-            myAcc.nickname = user.nickname;
-            if (!myAcc.gymName || isGuestGymName(myAcc.gymName)) {
-              myAcc.gymName = user.displayName || (user.nickname + " 짐");
-            }
-            // v133: 빈 pending 서버 행이나 기존 유효 잔고(cash)를 절대 3000으로 덮어쓰지 않음
-            if (serverAcc && !serverIsPendingEmpty && serverAcc.cashResetEpoch && serverAcc.cashResetEpoch !== myAcc.cashResetEpoch && typeof myAcc.cash !== "number") {
-              myAcc.cash = Number(serverAcc.cash);
-              myAcc.cashResetEpoch = serverAcc.cashResetEpoch;
-            } else if (myAcc.cashResetEpoch !== CASH_RESET_EPOCH_V123 && typeof myAcc.cash !== "number") {
-              myAcc.cash = CASH_RESET_AMOUNT_V123;
-              myAcc.cashResetEpoch = CASH_RESET_EPOCH_V123;
-            }
+          // CASE A: 서버에 정본 계정이 있음 -> Cloud-First 무조건 우선 적용 (모바일 랜덤 스타터 폐기!)
+          if (fullRes.found && fullRes.account) {
+            const sAcc = fullRes.account;
+            const sCnt = countActiveFightersV125(sAcc);
+            const sMs = parseAccUpdatedMsV154(sAcc, fullRes.updatedAt);
+            const lMs = parseAccUpdatedMsV154(localAcc, "");
+            const isMob = isMobileClientV155();
+            const firstMobileWebWins = isMob && !hasMobileWebWinsDoneV155(user);
+            const mobileServerWins = isMob && !mobileSessionMutatedV155;
+            const shouldUseServer = firstMobileWebWins || mobileServerWins || !localAcc || localIsStarter || localCnt === 0 || (sCnt > 0 && sMs >= lMs);
 
-            const localCnt = countActiveFightersV125(localCandidate);
-            const serverCnt = serverIsPendingEmpty ? 0 : countActiveFightersV125(serverAcc);
-            // 로컬에 선수가 있고 서버가 비었거나(isPendingJoin 포함) 로컬이 같거나 많으면 로컬 유지 후 서버 업로드
-            const shouldPush = (!serverAcc || serverIsPendingEmpty || (localCnt > 0 && (serverCnt === 0 || localCnt >= serverCnt))) && !(localCnt === 0 && serverCnt > 0);
-
-            if (shouldPush && localCnt >= 0) {
-              if (localCnt === 0 && serverCnt > 0) {
-                cachedHubAccounts[uid] = serverAcc;
-                saveLastGoodHubV133(cachedHubAccounts);
-                updateSyncStatusFromCacheV122(true, "");
-                return { ok: true, protectedServer: true, userId: uid };
+            if (shouldUseServer) {
+              if (firstMobileWebWins) {
+                purgeMobileMmaLocalCachesV155(user);
+                setMobileWebWinsDoneV155(user);
               }
-              return callSaveWithRetryV133({
-                p_nickname: user.nickname,
-                p_pin: user.pin,
-                p_account_json: stripSecretsV133(myAcc),
-                p_week_key: ""
-              }).then(function (res) {
-                if (res && res.ok === false) {
-                  const errRaw = String(res.error || res.detail || res.message || "AUTH_REQUIRED");
-                  const msg = "자동 등록 거부: " + errRaw;
-                  lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
-                  updateSyncStatusFromCacheV122(false, msg);
-                  console.warn("[BNBCMmaBridge]", msg);
-                  if (isPinAuthError(errRaw) && root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
-                    root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
-                  }
-                  if (mountedHandle && typeof mountedHandle.render === "function") {
-                    try { mountedHandle.render(); } catch (eR) {}
-                  }
-                  return { ok: false, error: msg };
+              persistServerAccountToCacheV154(user, sAcc, fullRes.updatedAt);
+              if (!cachedHubAccounts) cachedHubAccounts = {};
+              cachedHubAccounts[uid] = sAcc;
+              saveLastGoodHubV133(cachedHubAccounts);
+              entryRegisteredV125[uid] = true;
+              updateSyncStatusFromCacheV122(true, "");
+              const syncToast = firstMobileWebWins ? "웹(서버) 정본 데이터로 모바일을 동기화했습니다." : "";
+              if (mountedHandle && typeof mountedHandle.applyCloudAccount === "function") {
+                try { mountedHandle.applyCloudAccount(sAcc, fullRes.updatedAt, syncToast); } catch (eA) {}
+              }
+              return { ok: true, pulledFromCloud: true, mobileWebWinsApplied: firstMobileWebWins, source: fullRes.source, userId: uid };
+            }
+
+            // 로컬이 실제 플레이 변경분(non-starter)이고 서버보다 확실히 최신일 때만 업로드
+            const pushAcc = stripSecretsV133(localAcc);
+            pushAcc.userId = uid;
+            pushAcc.nickname = user.nickname;
+            pushAcc.isDefaultStarter = false;
+            return callSaveWithRetryV133({
+              p_nickname: user.nickname,
+              p_pin: user.pin,
+              p_account_json: pushAcc,
+              p_week_key: ""
+            }).then(function (res) {
+              if (res && res.ok === false) {
+                const errRaw = String(res.error || res.detail || res.message || "AUTH_REQUIRED");
+                updateSyncStatusFromCacheV122(false, "저장 거부: " + errRaw);
+                if (isPinAuthError(errRaw) && root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
+                  root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
                 }
-                lastSaveStatusV129 = { ok: true, msg: "", at: Date.now() };
-                entryRegisteredV125[uid] = true;
-                cachedHubAccounts[uid] = myAcc;
-                updateSyncStatusFromCacheV122(true, "");
-                if (mountedHandle && typeof mountedHandle.render === "function") {
-                  try { mountedHandle.render(); } catch (eR) {}
-                }
-                return { ok: true, registered: !serverAcc, synced: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
-              }).catch(function (err) {
-                const msg = isMissingDbError(err) ? "자동 등록 SQL 미적용 (sql/bnbc_mma_multiplayer_sync_v133.sql 실행 필요)" : ("자동 등록 실패: " + ((err && err.message) || String(err)));
-                lastSaveStatusV129 = { ok: false, msg: msg, at: Date.now() };
-                updateSyncStatusFromCacheV122(false, msg);
-                console.warn("[BNBCMmaBridge] 자동 등록 실패:", msg);
-                if (mountedHandle && typeof mountedHandle.render === "function") {
-                  try { mountedHandle.render(); } catch (eR) {}
-                }
-                return { ok: false, error: msg, missingSql: isMissingDbError(err) };
-              });
+                return { ok: false, error: errRaw };
+              }
+              entryRegisteredV125[uid] = true;
+              if (!cachedHubAccounts) cachedHubAccounts = {};
+              cachedHubAccounts[uid] = pushAcc;
+              saveLastGoodHubV133(cachedHubAccounts);
+              updateSyncStatusFromCacheV122(true, "");
+              if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+                try { mountedHandle.setCloudSyncStatus(false, ""); } catch (eS) {}
+              }
+              return { ok: true, pushedLocal: true, userId: uid };
+            });
+          }
+
+          // CASE B: 서버에 진짜 없음(found: false, 최초 신규 유저) -> 현재 스타터 1회 업로드하여 전 기기 동일화
+          if (!localAcc) {
+            if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+              try { mountedHandle.setCloudSyncStatus(false, ""); } catch (eS) {}
+            }
+            return { ok: true, found: false, waitingForStarter: true, userId: uid };
+          }
+          const newAcc = stripSecretsV133(localAcc);
+          newAcc.userId = uid;
+          newAcc.nickname = user.nickname;
+          newAcc.isDefaultStarter = false;
+          newAcc.updatedAt = new Date().toISOString();
+          if (!newAcc.gymName || isGuestGymName(newAcc.gymName)) {
+            newAcc.gymName = user.displayName || (user.nickname + " 짐");
+          }
+          return callSaveWithRetryV133({
+            p_nickname: user.nickname,
+            p_pin: user.pin,
+            p_account_json: newAcc,
+            p_week_key: ""
+          }).then(function (res) {
+            if (res && res.ok === false) {
+              const errRaw = String(res.error || res.detail || res.message || "AUTH_REQUIRED");
+              updateSyncStatusFromCacheV122(false, "자동 등록 거부: " + errRaw);
+              if (isPinAuthError(errRaw) && root.BNBC_AUTH && typeof root.BNBC_AUTH.markInvalid === "function") {
+                root.BNBC_AUTH.markInvalid("PIN이 올바르지 않습니다. 다시 확인해 주세요.", true);
+              }
+              if (mountedHandle && typeof mountedHandle.setCloudSyncStatus === "function") {
+                try { mountedHandle.setCloudSyncStatus(false, "자동 등록 거부: " + errRaw); } catch (eS) {}
+              }
+              return { ok: false, error: errRaw };
             }
             entryRegisteredV125[uid] = true;
-            if (serverAcc && !serverIsPendingEmpty && serverCnt > 0) {
-              cachedHubAccounts[uid] = serverAcc;
-              saveLastGoodHubV133(cachedHubAccounts);
-            } else if (localCnt > 0) {
-              cachedHubAccounts[uid] = myAcc;
-              saveLastGoodHubV133(cachedHubAccounts);
-            }
+            if (isMobileClientV155()) setMobileWebWinsDoneV155(user);
+            persistServerAccountToCacheV154(user, newAcc, newAcc.updatedAt);
+            if (!cachedHubAccounts) cachedHubAccounts = {};
+            cachedHubAccounts[uid] = newAcc;
+            saveLastGoodHubV133(cachedHubAccounts);
             updateSyncStatusFromCacheV122(true, "");
-            return { ok: true, registered: false, alreadyExists: true, mergedCount: Object.keys(cachedHubAccounts).length, userId: uid };
+            if (mountedHandle && typeof mountedHandle.applyCloudAccount === "function") {
+              try { mountedHandle.applyCloudAccount(newAcc, newAcc.updatedAt); } catch (eA) {}
+            }
+            return { ok: true, registered: true, userId: uid };
           });
+        });
       },
 
       // === v100: BB LIVE 사전 참가 신청 / 취소 / 상태 조회 / 자동 대체 RPC ===

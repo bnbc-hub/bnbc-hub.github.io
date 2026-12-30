@@ -555,6 +555,7 @@
     if (!reg) return;
     const ok = getOwnerKeyV98();
     try { localStorage.setItem(getBbLiveRegKeyV100(ok), JSON.stringify(reg)); } catch (e) {}
+    if (bridge && typeof bridge.markMobileSessionMutated === "function") { try { bridge.markMobileSessionMutated(); } catch (e) {} }
     emitBbLiveStatusEventV100(reg);
   }
 
@@ -3705,7 +3706,7 @@
   }
   if (typeof window !== "undefined") {
     window.BNBC_MMA_UI_V117 = {
-      VERSION: "v152",
+      VERSION: "v155",
       renderModeHeroBannerV118,
       revealMatchResultV118,
       isPlaybackFinished: () => isPlaybackFinishedV118,
@@ -3721,7 +3722,7 @@
   // 공통 픽셀 파이터 렌더러 외부 노출 (프로필/비교 화면 재사용 가능)
   if (typeof window !== "undefined") {
     window.BNBC_MMA_PIXEL = {
-      VERSION: "v152",
+      VERSION: "v155",
       generatePixelAppearance,
       computeFighterPhysique,
       drawPixelFighter,
@@ -4558,6 +4559,7 @@
     } else {
       accounts[userId] = makeGymAccount(displayName, "LOCAL", "LOCAL");
       accounts[userId].tickets = 10;
+      accounts[userId].isDefaultStarter = true;
     }
     accounts["rival_tiger"] = makeGymAccount("호랑이 탑팀", "UNDERCARD", "LOCAL");
     accounts["rival_viper"] = makeGymAccount("바이퍼 MMA", "LOCAL", "UNDERCARD");
@@ -4711,6 +4713,8 @@
   let lastTabCloudSyncMsV149 = 0;
   let resyncBusyV150 = false;
   let resyncFeedbackV150 = null;
+  let cloudSyncLoadingV154 = false;
+  let cloudSyncErrorV154 = "";
   function triggerThrottledCloudSyncV149(force = false) {
     if (!bridge || typeof bridge.syncFromCloud !== "function") return;
     const now = Date.now();
@@ -4797,7 +4801,9 @@
       const me = getMe();
       const res = gacha.pullFighters(me, me, { mode, payMode, weightClass: gachaBannerWeight, movesDb: moves });
       if (!res.ok) { showToast(res.message); return; }
+      me.isDefaultStarter = false;
       me.checkedInThisWeek = true;
+      if (bridge && typeof bridge.markMobileSessionMutated === "function") bridge.markMobileSessionMutated();
       saveWeeklyPullLedgerV98(me);
       persist(); render();
       const top = res.pulled.some(f => f.grade === "LEGEND") ? "👑 LEGEND(0.001%) 전설 등장!!" :
@@ -5609,6 +5615,10 @@ ${f.name} 선수로 교체할까요? (체급당 1명만 출전 가능)`);
     let banners = "";
     if (bridge && !user.isAuthenticated) {
       banners += `<div class="mma-banner lock"><span><strong>비로그인 미리보기 모드</strong> · 뽑기·로스터 등록·조기 은퇴·명예의 전당 수령은 상단 BNBC PIN 로그인 후 영구 저장됩니다.</span><span class="mma-badge purple">PIN 인증 필요</span></div>`;
+    } else if (cloudSyncLoadingV154) {
+      banners += `<div class="mma-banner info"><span>☁️ <strong>서버에서 내 계정 불러오는 중...</strong> (PC·모바일 DB 일치 확인)</span></div>`;
+    } else if (cloudSyncErrorV154) {
+      banners += `<div class="mma-banner warn"><span>⚠️ <strong>서버 계정 동기화 대기:</strong> ${esc(cloudSyncErrorV154)}</span>${renderResyncBtnHtmlV150(true)}</div>`;
     }
     if (me.status === "DORMANT") {
       banners += `<div class="mma-banner info"><span>현재 동면 상태입니다. 복귀 시 소속 선수 ELO -50 후 재개됩니다.</span><button class="mma-btn primary sm" data-act="wakeUp">동면 해제 및 복귀</button></div>`;
@@ -7776,10 +7786,48 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     render();
     ensureViewerLoop();
     emitBbLiveStatusEventV100();
+    function applyCloudAccountV154(serverAcc, updatedAtIso, toastMsg) {
+      if (!serverAcc || typeof serverAcc !== "object" || !store || !store.accounts) return false;
+      const curUid = store.currentUserId || (bridge && bridge.getCurrentUser ? bridge.getCurrentUser().userId : "");
+      if (!curUid || curUid === "guest_preview") return false;
+      const clean = JSON.parse(JSON.stringify(serverAcc));
+      clean.userId = curUid;
+      clean.isDefaultStarter = false;
+      if (updatedAtIso) clean.updatedAt = updatedAtIso;
+      store.accounts[curUid] = clean;
+      try {
+        const ok = sanitizeOwnerKeyV104(curUid);
+        localStorage.setItem(getPerOwnerStoreKeyV104(ok), JSON.stringify(store));
+      } catch (e) {}
+      try {
+        if (clean.bbLiveReg && typeof clean.bbLiveReg === "object") {
+          const ok = sanitizeOwnerKeyV104(curUid);
+          localStorage.setItem(getBbLiveRegKeyV100(ok), JSON.stringify(clean.bbLiveReg));
+        }
+      } catch (e) {}
+      try {
+        if (Array.isArray(clean.matchHistory)) {
+          const ok = sanitizeOwnerKeyV104(curUid);
+          localStorage.setItem(getHistoryStorageKeyV98(ok), JSON.stringify(clean.matchHistory));
+        }
+      } catch (e) {}
+      cloudSyncLoadingV154 = false;
+      cloudSyncErrorV154 = "";
+      render();
+      if (toastMsg) { try { showToast(toastMsg); } catch (eT) {} }
+      return true;
+    }
+    function setCloudSyncStatusV154(loading, errMsg) {
+      cloudSyncLoadingV154 = Boolean(loading);
+      cloudSyncErrorV154 = String(errMsg || "");
+      render();
+    }
     return {
       render, getStore: () => store, getWedLiveClockState, getKstScheduleV98, syncWeeklyPullLedgerV98,
       openBbLiveFightTab: () => { activeSubTab = "fight"; render(); ensureViewerLoop(); },
-      loadBbLiveRegV100, auditBbLiveAutoReplacementV100
+      loadBbLiveRegV100, auditBbLiveAutoReplacementV100,
+      applyCloudAccount: applyCloudAccountV154,
+      setCloudSyncStatus: setCloudSyncStatusV154
     };
   }
 
