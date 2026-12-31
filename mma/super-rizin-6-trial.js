@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v190 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v192 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -138,37 +138,86 @@
       .replace(/"/g, '&quot;');
   }
 
+  // 공식 규칙(v192): 배당 3.0배 이상 차이 나는 경기 중 대회당 최다 배당 격차 딱 1경기만 슈퍼언더독/슈퍼업셋 지정
+  function getEventSuperUpsetBoutId(oddsOverrides) {
+    var bestId = null;
+    var bestRatio = -1;
+    var bestOrder = 999999;
+    for (var i = 0; i < BOUTS.length; i++) {
+      var b = BOUTS[i];
+      var ov = (oddsOverrides && oddsOverrides[b.id]) || null;
+      if (ov && ov.mode === 'neutral') continue;
+      var eligible = false;
+      var ratio = 1;
+      if (ov && (ov.fav === 'A' || ov.fav === 'B')) {
+        if (ov.superdog) {
+          eligible = true;
+          var oaOv = ov.oddsA != null ? Number(ov.oddsA) : b.fighterA.odds;
+          var obOv = ov.oddsB != null ? Number(ov.oddsB) : b.fighterB.odds;
+          if (oaOv > 0 && obOv > 0 && Math.abs(oaOv - obOv) >= 1e-6) {
+            ratio = Math.max(oaOv, obOv) / Math.min(oaOv, obOv);
+          } else {
+            ratio = 3.0;
+          }
+        }
+      } else {
+        var oA = b.fighterA.odds;
+        var oB = b.fighterB.odds;
+        if (oA != null && oB != null && oA > 0 && oB > 0 && Math.abs(oA - oB) >= 1e-6) {
+          ratio = Math.max(oA, oB) / Math.min(oA, oB);
+          if (ratio >= 3.0) eligible = true;
+        }
+      }
+      if (!eligible) continue;
+      var rFixed = Number(ratio.toFixed(6));
+      if (rFixed > bestRatio || (rFixed === bestRatio && b.order < bestOrder)) {
+        bestRatio = rFixed;
+        bestOrder = b.order;
+        bestId = b.id;
+      }
+    }
+    return bestId;
+  }
+
   function getBoutOddsInfo(bout, oddsOverrides) {
     var ov = (oddsOverrides && oddsOverrides[bout.id]) || null;
+    var superBoutId = getEventSuperUpsetBoutId(oddsOverrides);
+    var isThisBoutSuper = (bout.id === superBoutId);
     if (ov && ov.mode === 'neutral') {
-      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: null, oddsB: null, labelA: '중립', labelB: '중립', isOverride: true };
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: null, oddsB: null, labelA: '중립', labelB: '중립', isOverride: true, isSuperBout: false };
     }
     if (ov && (ov.fav === 'A' || ov.fav === 'B')) {
-      var isASuper = !!ov.superdog && ov.fav === 'B';
-      var isBSuper = !!ov.superdog && ov.fav === 'A';
+      var oAov = ov.oddsA != null ? Number(ov.oddsA) : bout.fighterA.odds;
+      var oBov = ov.oddsB != null ? Number(ov.oddsB) : bout.fighterB.odds;
+      var ratioOv = (oAov > 0 && oBov > 0 && Math.abs(oAov - oBov) >= 1e-6)
+        ? Number((Math.max(oAov, oBov) / Math.min(oAov, oBov)).toFixed(2))
+        : (ov.superdog ? 3.0 : 1.5);
+      var isASuper = isThisBoutSuper && !!ov.superdog && ov.fav === 'B';
+      var isBSuper = isThisBoutSuper && !!ov.superdog && ov.fav === 'A';
       return {
         roleA: ov.fav === 'A' ? 'top' : (isASuper ? 'super' : 'dog'),
         roleB: ov.fav === 'B' ? 'top' : (isBSuper ? 'super' : 'dog'),
-        ratio: ov.superdog ? 3.0 : 1.5,
-        oddsA: ov.oddsA != null ? Number(ov.oddsA) : bout.fighterA.odds,
-        oddsB: ov.oddsB != null ? Number(ov.oddsB) : bout.fighterB.odds,
+        ratio: ratioOv,
+        oddsA: oAov,
+        oddsB: oBov,
         labelA: ov.fav === 'A' ? '탑독' : (isASuper ? '슈퍼언더독' : '언더독'),
         labelB: ov.fav === 'B' ? '탑독' : (isBSuper ? '슈퍼언더독' : '언더독'),
-        isOverride: true
+        isOverride: true,
+        isSuperBout: isASuper || isBSuper
       };
     }
 
     var oA = bout.fighterA.odds;
     var oB = bout.fighterB.odds;
     if (oA == null || oB == null || oA <= 0 || oB <= 0) {
-      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '배당 미확인(중립)', labelB: '배당 미확인(중립)', isOverride: false };
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '배당 미확인(중립)', labelB: '배당 미확인(중립)', isOverride: false, isSuperBout: false };
     }
     if (Math.abs(oA - oB) < 1e-6) {
-      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '중립', labelB: '중립', isOverride: false };
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '중립', labelB: '중립', isOverride: false, isSuperBout: false };
     }
     var fav = oA < oB ? 'A' : 'B';
     var ratio = fav === 'A' ? (oB / oA) : (oA / oB);
-    var isSuper = ratio >= 3.0;
+    var isSuper = isThisBoutSuper && ratio >= 3.0;
     return {
       roleA: fav === 'A' ? 'top' : (isSuper ? 'super' : 'dog'),
       roleB: fav === 'B' ? 'top' : (isSuper ? 'super' : 'dog'),
@@ -177,7 +226,8 @@
       oddsB: oB,
       labelA: fav === 'A' ? '탑독' : (isSuper ? '슈퍼언더독' : '언더독'),
       labelB: fav === 'B' ? '탑독' : (isSuper ? '슈퍼언더독' : '언더독'),
-      isOverride: false
+      isOverride: false,
+      isSuperBout: isSuper
     };
   }
 
@@ -340,8 +390,8 @@
     // 2) 언더독 적중 보너스 (2개 2점, 3개 3점, ...)
     var underdogBonus = underdogHits >= 2 ? underdogHits : 0;
 
-    // 3) 슈퍼업셋 보너스 (3배+ 차이 언더독 적중 시 경기당 +3점)
-    var superUpsetBonus = superUpsetHits * 3;
+    // 3) 슈퍼업셋 보너스 (배당 3.0배+ 최다 격차 대회당 최대 1경기 적중 시 +3점)
+    var superUpsetBonus = Math.min(1, superUpsetHits) * 3;
 
     // 4) 올킬 / 하이퍼 올킬
     var allKillBonus = (settledCount === BOUTS.length && hits === BOUTS.length) ? 3 : 0;
@@ -898,7 +948,7 @@
           '<span style="font-weight:800;">배당 색상:</span>' +
           '<span class="oc-pill topdog">빨강 · 탑독(정배)</span>' +
           '<span class="oc-pill underdog">파랑 · 언더독(역배)</span>' +
-          '<span class="oc-pill superdog">보라 · 슈퍼언더독(3배+ 차이)</span>' +
+          '<span class="oc-pill superdog">보라 · 슈퍼언더독(3배+ · 대회당 최대 1경기)</span>' +
           '<span class="oc-pill superupset">적중 시 슈퍼업셋 +3점</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px;margin-bottom:12px;">' + memberChips + '</div>' +
@@ -912,7 +962,7 @@
           '</button>' +
         '</div>' +
         '<div class="table-scroll"><table><thead><tr><th class="center">#</th><th>대진 · 특이사항</th><th>승자 선택 (배당 색상 자동)</th><th>상세 결과</th><th>공개 배당 / 출처</th></tr></thead><tbody>' + boutRows + '</tbody></table></div>' +
-        '<div class="note" style="margin-top:10px;"><strong>채점 규칙 요약:</strong> 적중 <code>3점</code> · <code>DEC +1</code> · <code>T/KO +2</code> · <code>SUB +3</code> · 언더독 적중 보너스(2개 2점, 3개 3점…) · 올킬 <code>+3</code> · 하이퍼 올킬 <code>+5</code> · 슈퍼업셋 <code>+3</code> · <strong>올탑독 시 하단 1·2·3번(6·7·8경기) 상세결과 보너스 제외</strong> · 5·6 판정(업적 X) / 7 판정(업적 O).</div>' +
+        '<div class="note" style="margin-top:10px;"><strong>채점 규칙 요약:</strong> 적중 <code>3점</code> · <code>DEC +1</code> · <code>T/KO +2</code> · <code>SUB +3</code> · 언더독 적중 보너스(2개 2점, 3개 3점…) · 올킬 <code>+3</code> · 하이퍼 올킬 <code>+5</code> · 슈퍼업셋 <code>+3</code>(배당 3배+ 최다 격차 <strong>대회당 1경기</strong>: 초 RIZIN.6은 6번 오시마 사오리만 적용, 1번 아키모토 쿄마는 일반 언더독) · <strong>올탑독 시 하단 1·2·3번(6·7·8경기) 상세결과 보너스 제외</strong> · 5·6 판정(업적 X) / 7 판정(업적 O).</div>' +
       '</div>' +
       adminHtml +
       leaderboardHtml +
@@ -1021,6 +1071,7 @@
     DEADLINE_MS: DEADLINE_MS,
     MEMBERS: MEMBERS,
     BOUTS: BOUTS,
+    getEventSuperUpsetBoutId: getEventSuperUpsetBoutId,
     getBoutOddsInfo: getBoutOddsInfo,
     isLockedAt: isLockedAt,
     formatCountdown: formatCountdown,
