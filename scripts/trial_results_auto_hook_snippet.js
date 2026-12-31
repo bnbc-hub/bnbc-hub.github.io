@@ -13,6 +13,17 @@
 (function (global) {
   "use strict";
 
+  function publishAutoResultsForLiveTracker(payload) {
+    try {
+      if (!payload || typeof payload !== 'object') return;
+      global.BNBC_TRIAL_AUTO_RESULTS = payload;
+      if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+        global.dispatchEvent(new global.CustomEvent('bnbc:trial-results-updated', { detail: payload }));
+      }
+    } catch (e) {}
+  }
+
+
   var DEFAULT_DATA_URL = "./data/trial_results.json";
   var DEFAULT_EVENT_ID = "super-rizin-6-20261231";
   var VALID_METHODS = {

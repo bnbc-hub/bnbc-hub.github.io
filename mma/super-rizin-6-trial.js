@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v192 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v194 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -138,7 +138,7 @@
       .replace(/"/g, '&quot;');
   }
 
-  // 공식 규칙(v192): 배당 3.0배 이상 차이 나는 경기 중 대회당 최다 배당 격차 딱 1경기만 슈퍼언더독/슈퍼업셋 지정
+  // 공식 규칙(v193): 배당 3.0배 이상 차이 나는 경기 중 대회당 최다 배당 격차 딱 1경기만 슈퍼언더독/슈퍼업셋 지정
   function getEventSuperUpsetBoutId(oddsOverrides) {
     var bestId = null;
     var bestRatio = -1;
@@ -498,8 +498,102 @@
     timerId: null,
     statusMsg: '',
     statusType: 'info',
-    loaded: false
+    loaded: false,
+    livePollId: null,
+    autoBouts: []
   };
+
+  function getLiveTracker() {
+    if (typeof window !== 'undefined' && window.BNBC_LIVE_TRACKER) return window.BNBC_LIVE_TRACKER;
+    return null;
+  }
+
+  function getAutoBoutsForEvent() {
+    try {
+      var storeAuto = (typeof window !== 'undefined' && window.BNBC_TRIAL_AUTO_RESULTS) ? window.BNBC_TRIAL_AUTO_RESULTS : null;
+      if (!storeAuto) return [];
+      var ev = storeAuto[EVENT_ID] || (Array.isArray(storeAuto.events) ? storeAuto.events.find(function (e) { return e && e.eventId === EVENT_ID; }) : null);
+      return (ev && Array.isArray(ev.bouts)) ? ev.bouts : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getLiveSnapshot(nowMs) {
+    var lt = getLiveTracker();
+    if (!lt) {
+      return { statuses: {}, detailById: {}, liveBoutId: '', estimatedBoutId: '', isEstimated: false, confirmedAny: false, finalCount: 0, liveCount: 0, totalCount: BOUTS.length, currentOrder: null, mode: 'upcoming' };
+    }
+    return lt.resolveBoutStatuses(BOUTS, {
+      results: state.results || {},
+      autoBouts: (state.autoBouts && state.autoBouts.length) ? state.autoBouts : getAutoBoutsForEvent(),
+      eventStartMs: DEADLINE_MS,
+      nowMs: nowMs != null ? nowMs : Date.now()
+    });
+  }
+
+  function toggleLiveBout(boutId) {
+    var auth = getAuth();
+    if (!auth) {
+      setStatus('LIVE 지정은 PIN 인증 후 사용할 수 있습니다.', 'warn');
+      renderAll();
+      return;
+    }
+    var lt = getLiveTracker();
+    if (!lt) return;
+    var nextResults = lt.applyLiveToggle(state.results || {}, boutId, {
+      updatedBy: auth.name || auth.nickname || '',
+      updatedAt: new Date().toISOString(),
+      source: 'manual',
+      markPreviousFinal: true
+    });
+    var nextOdds = JSON.parse(JSON.stringify(state.oddsOverrides || {}));
+    var nextMeta = lt.extractLiveMeta(nextResults);
+    var toggledLabel = nextMeta.liveBoutId
+      ? ('#' + (BOUTS.findIndex(function (x) { return x.id === nextMeta.liveBoutId; }) + 1) + ' LIVE 지정 완료! (전 PIN 유저 실시간 동기화)')
+      : 'LIVE 지정 해제 완료';
+
+    if (state.sourceMode === 'supabase') {
+      var live = window.BNBC_SUPABASE_LIVE;
+      fetch(live.url + '/rest/v1/rpc/set_bnbc_trial_results', {
+        method: 'POST',
+        headers: live.getHeaders(),
+        body: JSON.stringify({
+          p_event_id: EVENT_ID,
+          p_nickname: auth.name || auth.nickname,
+          p_pin: auth.pin,
+          p_results: nextResults,
+          p_odds_overrides: nextOdds
+        })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res || !res.ok) {
+            setStatus((res && res.error) || 'LIVE 상태 저장 실패', 'err');
+            renderAll();
+            return;
+          }
+          state.results = nextResults;
+          state.adminDraftResults = JSON.parse(JSON.stringify(nextResults));
+          setStatus(toggledLabel, 'ok');
+          fetchStatusFromServer();
+        })
+        .catch(function (e) {
+          setStatus('LIVE 상태 저장 오류: ' + e.message, 'err');
+          renderAll();
+        });
+      return;
+    }
+
+    var local = readLocalStore();
+    local.results = nextResults;
+    local.oddsOverrides = nextOdds;
+    writeLocalStore(local);
+    state.results = nextResults;
+    state.adminDraftResults = JSON.parse(JSON.stringify(nextResults));
+    setStatus(toggledLabel + ' (로컬 임시 모드)', 'ok');
+    renderAll();
+  }
 
   function getAuth() {
     var live = (typeof window !== 'undefined') ? window.BNBC_SUPABASE_LIVE : null;
@@ -758,13 +852,18 @@
     if (!el) return;
     var locked = isLockedAt(Date.now());
     var count = state.submissions.length;
+    var snap = getLiveSnapshot(Date.now());
+    var lt = getLiveTracker();
+    var bannerLiveBadge = (lt && snap.liveBoutId)
+      ? lt.getBoutLiveBadgeHtml('live', snap.detailById[snap.liveBoutId])
+      : ((lt && snap.isEstimated) ? lt.getBoutLiveBadgeHtml('estimated', { order: snap.currentOrder }) : '');
     el.innerHTML =
       '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">' +
         '<span style="font-size:0.74rem;font-weight:900;padding:3px 9px;border-radius:999px;background:' + (locked ? '#475569' : '#dc2626') + ';color:#fff;letter-spacing:0.02em;">' +
           (locked ? '마감 · 공개' : '오늘 13:00 마감') +
         '</span>' +
         '<div style="display:flex;flex-direction:column;gap:2px;">' +
-          '<strong style="font-size:0.95rem;color:#fff;">🔥 일회성 시험 예측 · 초 RIZIN.6 (8경기)</strong>' +
+          '<strong style="font-size:0.95rem;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">🔥 일회성 시험 예측 · 초 RIZIN.6 (8경기) ' + bannerLiveBadge + '</strong>' +
           '<span style="font-size:0.77rem;color:#e2e8f0;">나고야 반테린 돔 · ' + count + '/10명 제출 · <span id="sr6-banner-cd" style="color:#fde047;font-weight:800;">' + escHtml(formatCountdown(Date.now())) + '</span></span>' +
         '</div>' +
       '</div>' +
@@ -791,6 +890,9 @@
     var mine = auth ? state.submissions.find(function (s) { return normKey(s.nickname) === normKey(auth.name || auth.nickname); }) : null;
     var diff = (mine && mine.initial_picks) ? computeEditDiff(mine.initial_picks, draft) : { winnerEdits: 0, methodEdits: 0, allowed: true };
     var scored = scoreAllMembers(state.submissions, state.results, state.oddsOverrides);
+    var lt = getLiveTracker();
+    var liveSnap = getLiveSnapshot(Date.now());
+    var liveProgressBarHtml = lt ? lt.renderEventProgressBar({ bouts: BOUTS, snapshot: liveSnap }) : '';
 
     var memberChips = MEMBERS.map(function (name) {
       var s = state.submissions.find(function (x) { return normKey(x.nickname) === normKey(name); });
@@ -825,13 +927,19 @@
         return '<button type="button" class="seg-btn' + (sel ? ' active' : '') + '" data-sr6-m="' + b.id + ':' + m + '"' + (locked ? ' disabled' : '') + '>' + escHtml(m) + '</button>';
       }).join('');
 
-      return '<tr>' +
+      var bStatus = (liveSnap.statuses && liveSnap.statuses[b.id]) || 'upcoming';
+      var bDetail = (liveSnap.detailById && liveSnap.detailById[b.id]) || { order: b.order };
+      var rowLiveCls = bStatus === 'live' ? 'bnbc-bout-is-live' : (bStatus === 'estimated' ? 'bnbc-bout-is-estimated' : (bStatus === 'final' ? 'bnbc-bout-is-final' : ''));
+      var bStatusBadge = lt ? (' ' + lt.getBoutLiveBadgeHtml(bStatus, bDetail)) : '';
+      var bGauge = lt ? lt.renderBoutGaugeHtml(bStatus) : '';
+      return '<tr class="' + rowLiveCls + '" data-bout-id="' + escHtml(b.id) + '" data-fighter-a="' + escHtml(b.fighterA.name) + '" data-fighter-b="' + escHtml(b.fighterB.name) + '">' +
         '<td class="center" style="font-weight:900;">' + b.order + '</td>' +
         '<td>' +
-          '<div style="font-size:0.74rem;font-weight:800;color:#475569;">' + escHtml(b.cardLabel) + (b.isMainEvent ? ' <span class="tag-pill rose">MAIN</span>' : '') + (b.bottomExclude ? ' <span class="tag-pill amber">올탑독 제외</span>' : '') + '</div>' +
+          '<div style="font-size:0.74rem;font-weight:800;color:#475569;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' + escHtml(b.cardLabel) + (b.isMainEvent ? ' <span class="tag-pill rose">MAIN</span>' : '') + (b.bottomExclude ? ' <span class="tag-pill amber">올탑독 제외</span>' : '') + bStatusBadge + '</div>' +
           '<div style="font-weight:800;color:#0f172a;margin-top:2px;">' + escHtml(b.fighterA.name) + ' <span class="muted">vs</span> ' + escHtml(b.fighterB.name) + '</div>' +
           (b.note ? '<div style="font-size:0.71rem;color:#b45309;font-weight:700;margin-top:2px;">※ ' + escHtml(b.note) + '</div>' : '') +
           resTxt +
+          bGauge +
         '</td>' +
         '<td><div style="display:flex;flex-wrap:wrap;gap:6px;">' +
           pickBtn('A', b.fighterA, oi.roleA, oi.labelA, oi.oddsA) +
@@ -867,7 +975,12 @@
           var roleCls = role === 'top' ? 'role-top' : (role === 'super' ? 'role-super' : (role === 'dog' ? 'role-dog' : 'role-neutral'));
           return '<td><div class="pb-cell-chip ' + roleCls + hitCls + '"><span>' + escHtml(name.split(' ')[0]) + '</span><span style="font-size:0.62rem;">' + escHtml(pk.method) + '</span></div></td>';
         }).join('');
-        return '<tr><td style="font-weight:800;white-space:nowrap;">#' + b.order + ' ' + escHtml(b.fighterA.name.split(' ')[0]) + ' vs ' + escHtml(b.fighterB.name.split(' ')[0]) + '</td>' + cells + '</tr>';
+        var mSt = (liveSnap.statuses && liveSnap.statuses[b.id]) || 'upcoming';
+        var mDet = (liveSnap.detailById && liveSnap.detailById[b.id]) || { order: b.order };
+        var mRowCls = mSt === 'live' ? 'bnbc-bout-is-live' : (mSt === 'estimated' ? 'bnbc-bout-is-estimated' : (mSt === 'final' ? 'bnbc-bout-is-final' : ''));
+        var mBadge = lt ? (' ' + lt.getBoutLiveBadgeHtml(mSt, mDet)) : '';
+        var mGauge = (lt && (mSt === 'live' || mSt === 'estimated')) ? lt.renderBoutGaugeHtml(mSt) : '';
+        return '<tr class="' + mRowCls + '"><td style="font-weight:800;white-space:nowrap;">#' + b.order + ' ' + escHtml(b.fighterA.name.split(' ')[0]) + ' vs ' + escHtml(b.fighterB.name.split(' ')[0]) + mBadge + mGauge + '</td>' + cells + '</tr>';
       }).join('');
       matrixHtml =
         '<div class="card">' +
@@ -879,7 +992,7 @@
 
     // 실시간 정산 순위표 (결과 입력 시 자동 계산)
     var leaderboardHtml = '';
-    if (Object.keys(state.results || {}).length > 0 && scored.length > 0) {
+    if (BOUTS.some(function (b) { return state.results && state.results[b.id] && state.results[b.id].winner; }) && scored.length > 0) {
       var lbRows = scored.map(function (row) {
         var sc = row.score;
         var badges = [];
@@ -911,8 +1024,10 @@
       var adminRows = BOUTS.map(function (b) {
         var r = state.adminDraftResults[b.id] || {};
         var o = state.adminDraftOdds[b.id] || {};
+        var isCurLive = (liveSnap.liveBoutId === b.id);
         return '<tr>' +
           '<td style="font-weight:800;">#' + b.order + ' ' + escHtml(b.fighterA.name) + ' vs ' + escHtml(b.fighterB.name) + '</td>' +
+          '<td class="center"><button type="button" class="bnbc-live-toggle-btn' + (isCurLive ? ' is-active' : '') + '" data-sr6-live-toggle="' + b.id + '">' + (isCurLive ? '● LIVE 해제' : 'LIVE 지정') + '</button></td>' +
           '<td><select class="pick-select" data-sr6-res-w="' + b.id + '"><option value="">미확정</option><option value="A"' + (r.winner === 'A' ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + '</option><option value="B"' + (r.winner === 'B' ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + '</option></select></td>' +
           '<td><select class="pick-select" data-sr6-res-m="' + b.id + '"><option value="">—</option><option value="DEC"' + (r.method === 'DEC' ? ' selected' : '') + '>DEC</option><option value="T/KO"' + (r.method === 'T/KO' ? ' selected' : '') + '>T/KO</option><option value="SUB"' + (r.method === 'SUB' ? ' selected' : '') + '>SUB</option></select></td>' +
           '<td><select class="pick-select" data-sr6-ov="' + b.id + '"><option value="">기본 배당</option><option value="A"' + (o.fav === 'A' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독</option><option value="B"' + (o.fav === 'B' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독</option><option value="A_SUPER"' + (o.fav === 'A' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독(3x+)</option><option value="B_SUPER"' + (o.fav === 'B' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독(3x+)</option><option value="NEUTRAL"' + (o.mode === 'neutral' ? ' selected' : '') + '>중립</option></select></td>' +
@@ -921,7 +1036,7 @@
       adminHtml =
         '<div class="card" style="border:2px solid #f59e0b;background:#fffbeb;">' +
           '<div class="card-head"><div><h2>운영자 결과 입력 · 정산 / 배당 지정</h2><p>공식 결과 저장 시 10인 전체 점수가 자동 계산됩니다. (PIN 인증 필요)</p></div><button type="button" class="seg-btn" id="sr6-admin-close">닫기</button></div>' +
-          '<div class="table-scroll"><table><thead><tr><th>경기</th><th>공식 승자</th><th>종료 방식</th><th>배당/탑독 오버라이드</th></tr></thead><tbody>' + adminRows + '</tbody></table></div>' +
+          '<div class="table-scroll"><table><thead><tr><th>경기</th><th class="center">진행 상태</th><th>공식 승자</th><th>종료 방식</th><th>배당/탑독 오버라이드</th></tr></thead><tbody>' + adminRows + '</tbody></table></div>' +
           '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" class="action-btn emerald" id="sr6-admin-save">결과 저장 · 자동 정산</button></div>' +
         '</div>';
     }
@@ -951,6 +1066,7 @@
           '<span class="oc-pill superdog">보라 · 슈퍼언더독(3배+ · 대회당 최대 1경기)</span>' +
           '<span class="oc-pill superupset">적중 시 슈퍼업셋 +3점</span>' +
         '</div>' +
+        liveProgressBarHtml +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px;margin-bottom:12px;">' + memberChips + '</div>' +
         statusBanner +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">' +
@@ -1018,6 +1134,11 @@
         state.adminDraftResults[id].method = sel.value;
       };
     });
+    root.querySelectorAll('[data-sr6-live-toggle]').forEach(function (btn) {
+      btn.onclick = function () {
+        toggleLiveBout(btn.getAttribute('data-sr6-live-toggle'));
+      };
+    });
     root.querySelectorAll('[data-sr6-ov]').forEach(function (sel) {
       sel.onchange = function () {
         var id = sel.getAttribute('data-sr6-ov');
@@ -1047,6 +1168,19 @@
         if (bCd) bCd.textContent = cdTxt;
         if (pCd) pCd.textContent = cdTxt;
       }, 1000);
+    }
+    if (!state.livePollId) {
+      state.livePollId = setInterval(function () {
+        if (isLockedAt(Date.now()) && state.sourceMode === 'supabase') {
+          fetchStatusFromServer();
+        }
+      }, 30000);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('bnbc:trial-results-updated', function () {
+        state.autoBouts = getAutoBoutsForEvent();
+        renderAll();
+      });
     }
     var tabBtn = document.querySelector('#main-tabs .tab-btn[data-tab="sr6trial"]');
     if (tabBtn) {
@@ -1079,6 +1213,8 @@
     maskSubmissionsForViewer: maskSubmissionsForViewer,
     scoreMemberPick: scoreMemberPick,
     scoreAllMembers: scoreAllMembers,
+    getLiveSnapshot: getLiveSnapshot,
+    toggleLiveBout: toggleLiveBout,
     refresh: fetchStatusFromServer,
     renderAll: renderAll
   };

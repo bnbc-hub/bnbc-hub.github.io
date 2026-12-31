@@ -13,11 +13,12 @@
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory();
+    module.exports = factory(root);
   } else {
-    root.MMACombatEngine = factory();
+    root.MMACombatEngine = factory(root);
   }
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : this, function (root) {
+  root = root || (typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {}));
   "use strict";
 
   const POCKETS = ["P1_ULTRA_CLOSE", "P2_CLOSE", "P3_MID_SHORT", "P4_MID_LONG"];

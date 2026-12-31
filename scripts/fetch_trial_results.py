@@ -291,8 +291,17 @@ def parse_espn_ufc_scoreboard(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             status_obj = comp.get("status", {}) if isinstance(comp.get("status"), dict) else {}
             status_type = status_obj.get("type", {}) if isinstance(status_obj.get("type"), dict) else {}
             completed = bool(status_type.get("completed", False))
+            status_state = str(status_type.get("state") or "").strip().lower()
             status_desc = str(status_type.get("description") or status_type.get("shortDetail") or "")
             status_name = str(status_type.get("name") or "")
+            period = status_obj.get("period")
+            display_clock = str(status_obj.get("displayClock") or "").strip()
+            if completed or status_state == "post":
+                bout_live_status = "final"
+            elif status_state == "in":
+                bout_live_status = "live"
+            else:
+                bout_live_status = "upcoming"
 
             method_raw_parts = [
                 status_desc,
@@ -357,12 +366,16 @@ def parse_espn_ufc_scoreboard(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "verified": verified,
                     "manualOverride": False,
                     "locked": False,
+                    "status": bout_live_status,
+                    "period": period if bout_live_status == "live" else None,
+                    "displayClock": display_clock if bout_live_status == "live" else "",
                     "sourceType": "auto",
                     "source": ESPN_UFC_SCOREBOARD_URL,
                 }
             )
 
         select_super_upset(bouts)
+        current_bout_id = next((b["boutId"] for b in bouts if b.get("status") == "live"), None)
         events_out.append(
             {
                 "eventId": event_id,
@@ -371,6 +384,7 @@ def parse_espn_ufc_scoreboard(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "date": ev_date,
                 "sourceUrl": ESPN_UFC_SCOREBOARD_URL,
                 "status": "ok",
+                "currentBoutId": current_bout_id,
                 "updatedAt": utc_now_iso(),
                 "bouts": bouts,
             }
@@ -475,6 +489,7 @@ def parse_sherdog_event_html(
                     "verified": True,
                     "manualOverride": False,
                     "locked": False,
+                    "status": "final" if verified else "upcoming",
                     "sourceType": "auto",
                     "source": source_url,
                 }
