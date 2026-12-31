@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
-  "updated_at_utc": "2026-12-30T14:45:54Z",
-  "updated_at_kst": "2026-12-30T23:45:54+09:00",
+  "updated_at_utc": "2026-12-31T02:44:37Z",
+  "updated_at_kst": "2026-12-31T11:44:37+09:00",
   "source": "ESPN MMA UFC Scoreboard (public API)",
   "window": {
     "past_days": 30,
@@ -890,12 +890,12 @@
     {
       "id": "600062420",
       "name": "UFC Fight Night: Salkilld vs. Saint Denis",
-      "date_utc": "2027-02-06T19:00:00Z",
-      "date_kst": "2027-02-07T04:00:00+09:00",
+      "date_utc": "2027-02-06T22:00:00Z",
+      "date_kst": "2027-02-07T07:00:00+09:00",
       "venue": "Afterpay Arena, Sydney, NSW, Australia",
       "is_ppv": false,
       "status": "upcoming",
-      "reveal_at_kst": "2027-02-06T16:00:00+09:00",
+      "reveal_at_kst": "2027-02-06T19:00:00+09:00",
       "fights": [
         {
           "id": "401945368",
