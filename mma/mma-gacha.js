@@ -44,7 +44,7 @@
     MAINCARD_BLACK_POTENTIAL_RATE: 0.01,
     AWAKENING_TRAINING_REQ: 60,
     AWAKENING_PA_MIN: 92,
-    ROSTER_PER_WEIGHT: 2,
+    ROSTER_PER_WEIGHT: 3,
     BENCH_LIMIT: 2,
     INITIAL_MOVE_COUNT: 30,
     AGE_START: 18,
@@ -655,6 +655,8 @@
       tickets: 3,
       weeklyPullUsed: 0,
       weeklyPullWeekKey: getKstSeasonWeekKey(),
+      bonusFreePulls: 0,
+      bonusV188FreePull10Applied: false,
       pityBlack: 0,
       pityMaincard: 0,
       totalPulls: 0,
@@ -684,6 +686,12 @@
     if (!account) return account;
     if (typeof account.weeklyPullUsed !== "number" || Number.isNaN(account.weeklyPullUsed) || account.weeklyPullUsed < 0) {
       account.weeklyPullUsed = 0;
+    }
+    if (typeof account.bonusFreePulls !== "number" || Number.isNaN(account.bonusFreePulls) || account.bonusFreePulls < 0) {
+      account.bonusFreePulls = 0;
+    }
+    if (typeof account.bonusV188FreePull10Applied !== "boolean") {
+      account.bonusV188FreePull10Applied = false;
     }
     if (!account.weeklyPullWeekKey) {
       account.weeklyPullWeekKey = getKstSeasonWeekKey();
@@ -1326,13 +1334,35 @@
     return fighter;
   }
 
+  function getFreePullsRemaining(account) {
+    if (!account) return CONFIG.WEEKLY_PULL_LIMIT;
+    const weeklyRem = Math.max(0, CONFIG.WEEKLY_PULL_LIMIT - (Number(account.weeklyPullUsed) || 0));
+    const bonusRem = Math.max(0, Math.floor(Number(account.bonusFreePulls) || 0));
+    return weeklyRem + bonusRem;
+  }
+
+  function applyV188BonusFreePulls(account) {
+    if (!account || typeof account !== "object") return { applied: false, reason: "NO_ACCOUNT" };
+    if (account.bonusV188FreePull10Applied === true) {
+      return { applied: false, reason: "ALREADY_APPLIED", remaining: getFreePullsRemaining(account) };
+    }
+    const prevBonus = Math.max(0, Math.floor(Number(account.bonusFreePulls) || 0));
+    account.bonusFreePulls = prevBonus + 10;
+    account.bonusV188FreePull10Applied = true;
+    return { applied: true, added: 10, remaining: getFreePullsRemaining(account) };
+  }
+
   function resetWeeklyPullLimit(account, nextWeekKey = null) {
     const targetKey = nextWeekKey || getKstSeasonWeekKey();
     if (account.weeklyPullWeekKey && account.weeklyPullWeekKey === targetKey) {
       return account;
     }
+    // v188: 월요일 주간 충전 시 Math.max(현재 보유, 20) 규칙 적용 (30/20 -> 30/20 유지, 20 미만 -> 20 충전)
+    const remBefore = getFreePullsRemaining(account);
+    const remAfter = Math.max(remBefore, CONFIG.WEEKLY_PULL_LIMIT);
     account.weeklyPullWeekKey = targetKey;
     account.weeklyPullUsed = 0;
+    account.bonusFreePulls = Math.max(0, remAfter - CONFIG.WEEKLY_PULL_LIMIT);
     return account;
   }
 
@@ -1951,7 +1981,7 @@
 
     // v137: 주간 20회 한도는 무료 뽑기(FREE)에만 적용 — 티켓/현금은 20회 초과 자유 사용
     if (payMode === "FREE") {
-      const remFree = Math.max(0, CONFIG.WEEKLY_PULL_LIMIT - (account.weeklyPullUsed || 0));
+      const remFree = getFreePullsRemaining(account);
       if (remFree < quotaCost) {
         return {
           ok: false,
@@ -1959,7 +1989,12 @@
           message: `이번 주 무료 뽑기 잔여 횟수(${remFree}회)가 부족합니다. 보유 티켓이나 현금으로 계속 뽑을 수 있습니다.`
         };
       }
-      account.weeklyPullUsed = (account.weeklyPullUsed || 0) + quotaCost;
+      // v188: 보너스 무료 뽑기(+10 이벤트 등)부터 우선 차감하여 다음 주 월요일 Math.max(현재 보유, 20) 정합성 유지
+      const curBonus = Math.max(0, Math.floor(Number(account.bonusFreePulls) || 0));
+      const useBonus = Math.min(curBonus, quotaCost);
+      const useWeekly = quotaCost - useBonus;
+      account.bonusFreePulls = curBonus - useBonus;
+      account.weeklyPullUsed = (Number(account.weeklyPullUsed) || 0) + useWeekly;
     } else if (payMode === "TICKET") {
       if (account.tickets < quotaCost) {
         return { ok: false, reason: "INSUFFICIENT_TICKETS", message: `뽑기권이 부족합니다. (필요: ${quotaCost}장, 보유: ${account.tickets}장)` };
@@ -2016,7 +2051,7 @@
       payMode,
       weightClass,
       pulled,
-      remainingWeeklyQuota: Math.max(0, CONFIG.WEEKLY_PULL_LIMIT - (account.weeklyPullUsed || 0)),
+      remainingWeeklyQuota: getFreePullsRemaining(account),
       pityBlack: account.pityBlack,
       pityMaincard: account.pityMaincard
     };
@@ -2040,7 +2075,7 @@
       return {
         ok: false,
         reason: "WEIGHT_SLOT_FULL",
-        message: `${WEIGHT_BASE[fighter.weightClass].label} 슬롯(2/2)이 가득 찼습니다. 교체할 선수를 지정하거나 보류함으로 보내세요.`
+        message: `${WEIGHT_BASE[fighter.weightClass].label} 슬롯(${CONFIG.ROSTER_PER_WEIGHT}/${CONFIG.ROSTER_PER_WEIGHT})이 가득 찼습니다. 교체할 선수를 지정하거나 보류함으로 보내세요.`
       };
     }
 
@@ -2333,7 +2368,7 @@
     account.legendBlackClaimedCount = st.spent + st.req;
 
     let placement = "PENDING_TRAY";
-    if (Array.isArray(account.roster[wc]) && account.roster[wc].length < 2) {
+    if (Array.isArray(account.roster[wc]) && account.roster[wc].length < CONFIG.ROSTER_PER_WEIGHT) {
       account.roster[wc].push(fighter);
       placement = "ROSTER";
     } else {
@@ -2357,7 +2392,7 @@
     computeMentalV109, computeMentalV116, getMentalLabelV109, ensureFighterV109Fields, ensureFighterV116Fields, ensureFighterV117Fields, generateNicknameV116,
     ensureFighterModeRecords, ensureFighterAppearanceV112, pickWeightedCountry,
     createAccountState, ensureAccountV95Fields, ensureFighterV95Fields,
-    resetWeeklyPullLimit, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
+    resetWeeklyPullLimit, getFreePullsRemaining, applyV188BonusFreePulls, generateGlobalName, generateFighter, rollGradeWithPity, pullFighters,
     computeFighterAge, getAgeCurveModifiers, getEffectiveStats,
     previewEarlyRetirement, retireFighterEarly, processAutoRetirements,
     retireFighterCeremony, getHofClaimStatus, claimHofTickets,

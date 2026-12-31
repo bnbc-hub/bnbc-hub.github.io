@@ -422,21 +422,33 @@
   let _cachedSparringRoomsV174 = [];
   function createSparringInviteV174(payload) {
     if (!payload) return Promise.resolve({ ok: false, fallback: true });
-    return callRpc("create_bnbc_mma_sparring_invite", {
-      p_host_id: String(payload.hostId || ""),
-      p_host_pin: String(payload.hostPin || ""),
-      p_guest_id: String(payload.guestId || ""),
+    const user = getCurrentUser();
+    const roomId = String(payload.roomId || ("SPAR_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7).toUpperCase()));
+    const hostNick = String(payload.challengerNick || payload.hostNick || (user && user.nickname) || payload.hostId || "");
+    const hostPin = String(payload.challengerPin || payload.hostPin || (user && user.pin) || "");
+    const oppNick = String(payload.opponentNick || payload.guestNick || payload.guestId || "");
+    return callRpc("create_bnbc_sparring_invite", {
+      p_room_id: roomId,
+      p_week_key: String(payload.weekKey || ""),
+      p_challenger_id: String(payload.challengerId || payload.hostId || ""),
+      p_challenger_nick: hostNick,
+      p_challenger_pin: hostPin,
+      p_opponent_id: String(payload.opponentId || payload.guestId || ""),
+      p_opponent_nick: oppNick,
       p_weight_class: String(payload.weightClass || "LIGHT"),
-      p_match_seed: String(payload.matchSeed || ""),
-      p_payload_json: payload.payloadJson || {}
+      p_challenger_fighter: payload.challengerFighter || (payload.payloadJson && payload.payloadJson.challengerFighter) || {},
+      p_opponent_fighter: payload.opponentFighter || (payload.payloadJson && payload.payloadJson.opponentFighter) || {},
+      p_match_seed: String(payload.matchSeed || "")
     }).then(function (res) {
-      if (res && res.ok) return res;
+      if (res && res.ok) return Object.assign({}, res, { roomId: roomId });
       return { ok: false, fallback: true, raw: res };
     }).catch(function () { return { ok: false, fallback: true }; });
   }
   function listSparringRoomsV174(memberId) {
-    if (!memberId) return Promise.resolve([]);
-    return callRpc("list_bnbc_mma_sparring_rooms", { p_member_id: String(memberId) })
+    const user = getCurrentUser();
+    const nick = String(memberId || (user && user.nickname) || "");
+    if (!nick) return Promise.resolve([]);
+    return callRpc("list_bnbc_sparring_rooms", { p_nickname: nick })
       .then(function (res) {
         if (res && res.ok && Array.isArray(res.rooms)) {
           _cachedSparringRoomsV174 = res.rooms;
@@ -447,22 +459,22 @@
   }
   function respondSparringInviteV174(roomId, guestId, guestPin, accept, startedAtMs) {
     if (!roomId || !guestId) return Promise.resolve({ ok: false, fallback: true });
-    return callRpc("respond_bnbc_mma_sparring_invite", {
+    const user = getCurrentUser();
+    const nick = String(guestId || (user && user.nickname) || "");
+    const pin = String(guestPin || (user && user.pin) || "");
+    return callRpc("respond_bnbc_sparring_invite", {
       p_room_id: String(roomId),
-      p_guest_id: String(guestId),
-      p_guest_pin: String(guestPin || ""),
-      p_accept: Boolean(accept),
-      p_started_at: Number(startedAtMs) || Date.now()
+      p_nickname: nick,
+      p_pin: pin,
+      p_action: accept ? "accept" : "decline"
     }).then(function (res) {
       return (res && res.ok) ? res : { ok: false, fallback: true, raw: res };
     }).catch(function () { return { ok: false, fallback: true }; });
   }
   function finishSparringRoomV174(roomId, memberId, memberPin, resultJson) {
-    if (!roomId || !memberId || !resultJson) return Promise.resolve({ ok: false, fallback: true });
-    return callRpc("finish_bnbc_mma_sparring_room", {
+    if (!roomId || !resultJson) return Promise.resolve({ ok: false, fallback: true });
+    return callRpc("finish_bnbc_sparring_room", {
       p_room_id: String(roomId),
-      p_member_id: String(memberId),
-      p_member_pin: String(memberPin || ""),
       p_result_json: resultJson
     }).then(function (res) {
       return (res && res.ok) ? res : { ok: false, fallback: true, raw: res };

@@ -757,7 +757,7 @@
       ? "BB LIVE 경기 종료 · 공식 전적/랭킹 집계 중 (20:20 KST 완료)"
       : "BB LIVE 20:20 집계 완료 · 결과/다시보기 및 다음 주 준비";
     const bannerSubText = phase === "REG_OPEN"
-      ? "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료 · 체급별 1명 지정"
+      ? "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료 · 체급별 최대 2명 지정"
       : phase === "LOCKED_PREVIEW"
       ? "수 20:00 시작 · 20:15 종료 · 20:20 집계 완료 예정입니다."
       : phase === "LIVE_NOW"
@@ -1220,21 +1220,30 @@
     };
   }
 
+  const BB_LIVE_MAX_PER_WEIGHT_V188 = 2;
   function validateAndNormalizeRegistrations(weekKey, accountsMap, rawEntries, opts = {}) {
-    // (userId, weightClass) 당 정확히 1명만 허용 (경량급+중량급 동시 신청은 허용!)
+    // v188: (userId, weightClass) 당 최대 2명 출전 허용 (경량급 2명 + 중량급 2명 동시 신청 가능)
     const byKey = new Map();
+    const countByUserWc = new Map();
     const blockedDuplicates = [];
     for (const raw of (rawEntries || [])) {
       if (!raw || !raw.userId || !raw.fighterId) continue;
       const acc = accountsMap[raw.userId];
       const f = acc ? findFighterInAccount(acc, raw.fighterId) : null;
       const wc = (raw.weightClass === "HEAVY" || (f && f.weightClass === "HEAVY")) ? "HEAVY" : "LIGHT";
-      const key = `${raw.userId}__${wc}`;
-      if (byKey.has(key)) {
-        const prev = byKey.get(key);
-        blockedDuplicates.push({ userId: raw.userId, weightClass: wc, replacedFighterId: prev.fighterId, keptFighterId: raw.fighterId });
+      const userWcKey = `${raw.userId}__${wc}`;
+      const fighterKey = `${userWcKey}__${raw.fighterId}`;
+      if (byKey.has(fighterKey)) {
+        blockedDuplicates.push({ userId: raw.userId, weightClass: wc, replacedFighterId: raw.fighterId, keptFighterId: raw.fighterId });
+        continue;
       }
-      byKey.set(key, Object.assign({}, raw, { weekKey, weightClass: wc, fighterName: (f && f.name) || raw.fighterName || "" }));
+      const curCnt = countByUserWc.get(userWcKey) || 0;
+      if (curCnt >= BB_LIVE_MAX_PER_WEIGHT_V188) {
+        blockedDuplicates.push({ userId: raw.userId, weightClass: wc, replacedFighterId: raw.fighterId, reason: "MAX_2_PER_WEIGHT" });
+        continue;
+      }
+      countByUserWc.set(userWcKey, curCnt + 1);
+      byKey.set(fighterKey, Object.assign({}, raw, { weekKey, weightClass: wc, fighterName: (f && f.name) || raw.fighterName || "" }));
     }
 
     const validEntries = [];
@@ -1293,6 +1302,7 @@
       }
     }
 
+    rookie.id = `AI_ROOKIE_${weekKey}_${wc}_${targetFighter ? targetFighter.id : "OPEN"}`;
     rookie.isNpc = true;
     rookie.isAiRookie = true;
     rookie.isAiSparring = true;
@@ -1340,7 +1350,7 @@
     const validByWeight = { LIGHT: [], HEAVY: [] };
     const seenFighterIdsPool = new Set();
     const seenFighterNamesPool = new Set();
-    const seenUserWcPool = new Set();
+    const userWcCountPool = new Map();
 
     for (const entry of norm.validEntries) {
       const acc = accountsMap[entry.userId];
@@ -1351,11 +1361,12 @@
       const userWcKey = `${uKey}__${wc}`;
       const fIdKey = String(fighter.id || "").trim();
       const fNameKey = normFighterNameV148(fighter.name);
-      // v148: 동일 유저(서로 다른 userId 키 포함) / 동일 fighterId / 동일 정규화 이름은 체급·전체 통틀어 1회만 등록
-      if (uKey && seenUserWcPool.has(userWcKey)) continue;
+      // v188: 동일 유저(서로 다른 userId 키 포함)는 체급별 최대 2명 등록 허용 / 동일 fighterId·이름 중복은 1회 제한
+      const curUserWcCnt = userWcCountPool.get(userWcKey) || 0;
+      if (uKey && curUserWcCnt >= BB_LIVE_MAX_PER_WEIGHT_V188) continue;
       if (fIdKey && seenFighterIdsPool.has(fIdKey)) continue;
       if (fNameKey && seenFighterNamesPool.has(fNameKey)) continue;
-      if (uKey) seenUserWcPool.add(userWcKey);
+      if (uKey) userWcCountPool.set(userWcKey, curUserWcCnt + 1);
       if (fIdKey) seenFighterIdsPool.add(fIdKey);
       if (fNameKey) seenFighterNamesPool.add(fNameKey);
 
@@ -1405,6 +1416,8 @@
         isVacantTitle: isTitle && Boolean(meta.isVacantTitle),
         isNpcMatch: isAi,
         isAiRookieMatch: isAi,
+        isSameGymMatch: Boolean(!isAi && ((eA.canonGymKey && eB.canonGymKey && eA.canonGymKey === eB.canonGymKey) || (eA.canonUserKey && eB.canonUserKey && eA.canonUserKey === eB.canonUserKey) || eA.userId === eB.userId)),
+        sameGymReason: (!isAi && isTitle && ((eA.canonGymKey && eB.canonGymKey && eA.canonGymKey === eB.canonGymKey) || eA.userId === eB.userId)) ? "타이틀전 한정 동일 관장 맞대결 허용" : (meta.sameGymReason || null),
         isOfficial: true,
         startedAtMs: wedStartMs,
         durationSec: 900,
@@ -1442,58 +1455,73 @@
       });
       const ranked = rankTitleContenders(validByWeight[wc], div, { weekKey, weightClass: wc });
       priorityTables[wc] = ranked;
-      const used = new Set();
+      const usedFighterIds = new Set();
+      const isSameGymV188 = (x, y) => {
+        if (!x || !y) return false;
+        if (x.canonGymKey && y.canonGymKey && x.canonGymKey === y.canonGymKey) return true;
+        if (x.canonUserKey && y.canonUserKey && x.canonUserKey === y.canonUserKey) return true;
+        return String(x.userId || "") === String(y.userId || "");
+      };
 
       // 짝수 주차(넘버링): 체급별 독립 BB 타이틀전 배정 (연승 → 피니쉬 우선권, AI 절대 불가)
+      // v188: 타이틀전에 한해 동일 관장(같은 체육관) 소속 파이터 맞대결(내전) 허용!
       if (isNumbered) {
-        const champEntry = div.champion ? ranked.find(e => e.fighter.id === div.champion.fighterId && !used.has(e.userId)) : null;
+        const champEntry = div.champion ? ranked.find(e => e.fighter.id === div.champion.fighterId && !usedFighterIds.has(e.fighter.id)) : null;
         if (champEntry) {
-          const challengers = ranked.filter(e => e.userId !== champEntry.userId && !used.has(e.userId));
+          const challengers = ranked.filter(e => e.fighter.id !== champEntry.fighter.id && !usedFighterIds.has(e.fighter.id));
           if (challengers.length > 0) {
             const topChal = challengers[0];
-            used.add(champEntry.userId);
-            used.add(topChal.userId);
+            usedFighterIds.add(champEntry.fighter.id);
+            usedFighterIds.add(topChal.fighter.id);
             pushBbMatch(wc, champEntry, topChal, {
               isTitle: true, isVacantTitle: false,
+              sameGymReason: isSameGymV188(champEntry, topChal) ? "타이틀전 한정 동일 관장 맞대결 허용" : null,
               prioritySnapshot: { red: champEntry.priority, blue: topChal.priority }
             });
           }
         } else if (ranked.length >= 2) {
           const c1 = ranked[0];
           const c2 = ranked[1];
-          used.add(c1.userId);
-          used.add(c2.userId);
+          usedFighterIds.add(c1.fighter.id);
+          usedFighterIds.add(c2.fighter.id);
           pushBbMatch(wc, c1, c2, {
             isTitle: true, isVacantTitle: true,
+            sameGymReason: isSameGymV188(c1, c2) ? "타이틀전 한정 동일 관장 맞대결 허용" : null,
             prioritySnapshot: { red: c1.priority, blue: c2.priority }
           });
         }
       }
 
-      // v148: 나머지 PIN 유저 우선 1:1 매칭 (서로 다른 체육관/계정 우선, 같은 짐은 최후순위)
-      const rem = ranked.filter(e => !used.has(e.userId));
-      while (rem.length >= 2) {
+      // v188: 일반(논타이틀전) 매칭 — 동일 관장(같은 체육관) 내전 엄격 차단!
+      const rem = ranked.filter(e => !usedFighterIds.has(e.fighter.id));
+      const unmatchedSameGym = [];
+      while (rem.length > 0) {
         const a = rem.shift();
-        let oppIdx = rem.findIndex(cand =>
-          (cand.canonGymKey && a.canonGymKey ? cand.canonGymKey !== a.canonGymKey : cand.userId !== a.userId) &&
-          cand.fighter.id !== a.fighter.id
-        );
-        if (oppIdx < 0) oppIdx = 0;
+        const oppIdx = rem.findIndex(cand => !isSameGymV188(cand, a) && cand.fighter.id !== a.fighter.id);
+        if (oppIdx < 0) {
+          unmatchedSameGym.push(a);
+          continue;
+        }
         const b = rem.splice(oppIdx, 1)[0];
-        used.add(a.userId);
-        used.add(b.userId);
+        usedFighterIds.add(a.fighter.id);
+        usedFighterIds.add(b.fighter.id);
         pushBbMatch(wc, a, b, { isTitle: false, prioritySnapshot: { red: a.priority, blue: b.priority } });
       }
-      // 홀수여서 마지막에 남는 단 1명의 PIN 유저만 AI 루키 자동 매칭 (타이틀전 절대 불가!)
-      if (rem.length === 1) {
-        const solo = rem.shift();
-        used.add(solo.userId);
+      // 홀수 또는 동일 관장만 남아 논타이틀 매칭이 불가한 선수는 AI 루키 자동 매칭 (타이틀전 절대 불가!)
+      for (const solo of unmatchedSameGym) {
+        usedFighterIds.add(solo.fighter.id);
         const rookie = buildAiRookieFighter(weekKey, wc, solo.fighter, gachaEngine, movesDb);
         const rNameKey = normFighterNameV148(rookie.name);
         if (rNameKey && seenFighterNamesPool.has(rNameKey)) {
           rookie.name = `${rookie.name} (루키)`;
         }
-        pushBbMatch(wc, solo, { fighter: rookie }, { isTitle: false, isAiRookieMatch: true, isNpcMatch: true, prioritySnapshot: { red: solo.priority, blue: null } });
+        pushBbMatch(wc, solo, { fighter: rookie }, {
+          isTitle: false,
+          isAiRookieMatch: true,
+          isNpcMatch: true,
+          sameGymReason: unmatchedSameGym.length > 1 ? "일반전 동일 관장 내전 불가 → AI 루키 매칭" : null,
+          prioritySnapshot: { red: solo.priority, blue: null }
+        });
       }
     }
 

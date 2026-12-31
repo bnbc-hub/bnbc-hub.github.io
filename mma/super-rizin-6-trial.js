@@ -1,0 +1,1034 @@
+/* ============================================================================
+ * BNBC v190 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
+ * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
+ * ============================================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.BNBC_SUPER_RIZIN_6_TRIAL = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var EVENT_ID = 'super-rizin-6-20261231';
+  var EVENT_TITLE = '초 RIZIN.6 (Super RIZIN 6 · 師走の尾張名古屋下剋上祭り)';
+  var EVENT_VENUE = '일본 나고야 반테린 돔';
+  var DEADLINE_ISO = '2026-12-31T04:00:00Z'; // 2026-12-31 13:00 KST
+  var DEADLINE_MS = Date.parse(DEADLINE_ISO);
+  var LOCAL_KEY = 'bnbc_sr6_trial_v190_state';
+
+  var MEMBERS = [
+    'Pado', '루피', '검은 수염', '은제츠쿠', '격잘알수스타',
+    '격읽녀', '냥냥펀치', 'IRON TURTLE', '눈떵이', '상훈'
+  ];
+
+  var METHODS = ['DEC', 'T/KO', 'SUB'];
+
+  // 공개 배당 검증 완료 (Stake.com, TonyBet, Oddschecker — 팬투표 배당 제외)
+  var BOUTS = [
+    {
+      id: 'sr6_1',
+      order: 1,
+      cardLabel: '메인이벤트 · 페더급 타이틀전',
+      fighterA: { name: '라자발리 샤이둘라예프', odds: 1.18 },
+      fighterB: { name: '아키모토 쿄마', odds: 4.40 },
+      oddsSource: 'Stake.com',
+      oddsUrl: 'https://stake.com/sports/mma/rizin-ff',
+      isMainEvent: true,
+      bottomExclude: false,
+      note: ''
+    },
+    {
+      id: 'sr6_2',
+      order: 2,
+      cardLabel: '코메인이벤트 · 밴텀급 타이틀전',
+      fighterA: { name: '대니 사바텔로', odds: 1.66 },
+      fighterB: { name: '이리스벡 틸레노프', odds: 2.14 },
+      oddsSource: 'TonyBet',
+      oddsUrl: 'https://tonybet.lv/en/prematch/mma',
+      isMainEvent: false,
+      bottomExclude: false,
+      note: ''
+    },
+    {
+      id: 'sr6_3',
+      order: 3,
+      cardLabel: '페더급',
+      fighterA: { name: '스즈키 치히로', odds: 1.34 },
+      fighterB: { name: 'YA-MAN (스기야마 렌)', odds: 3.00 },
+      oddsSource: 'Stake.com',
+      oddsUrl: 'https://stake.com/sports/mma/rizin-ff',
+      isMainEvent: false,
+      bottomExclude: false,
+      note: ''
+    },
+    {
+      id: 'sr6_4',
+      order: 4,
+      cardLabel: '아오키 은퇴전',
+      fighterA: { name: '아오키 신야', odds: 2.09 },
+      fighterB: { name: '사쿠라바 타이세이', odds: 1.66 },
+      oddsSource: 'Stake.com',
+      oddsUrl: 'https://stake.com/sports/mma/rizin-ff',
+      isMainEvent: false,
+      bottomExclude: false,
+      note: ''
+    },
+    {
+      id: 'sr6_5',
+      order: 5,
+      cardLabel: '헤비급 GP 결승',
+      fighterA: { name: '스다리오 츠요시', odds: 3.25 },
+      fighterB: { name: '킹 에도크폴로', odds: 1.32 },
+      oddsSource: 'Oddschecker (25+ 북메이커)',
+      oddsUrl: 'https://www.oddschecker.com/ufc-mma/rizin',
+      isMainEvent: false,
+      bottomExclude: false,
+      note: ''
+    },
+    {
+      id: 'sr6_6',
+      order: 6,
+      cardLabel: '여자 슈퍼아톰급 · 하단 3번 (올탑독 제외)',
+      fighterA: { name: '오시마 사오리', odds: 5.80 },
+      fighterB: { name: '나탈리아 쿠지우티나', odds: 1.10 },
+      oddsSource: 'Stake.com',
+      oddsUrl: 'https://stake.com/sports/mma/rizin-ff',
+      isMainEvent: false,
+      bottomExclude: true,
+      note: '올탑독 시 상세결과 보너스 제외'
+    },
+    {
+      id: 'sr6_7',
+      order: 7,
+      cardLabel: '페더급 · 하단 2번 (올탑독 제외)',
+      fighterA: { name: '클레베르 코이케', odds: 1.32 },
+      fighterB: { name: '야스이 휴마', odds: 3.10 },
+      oddsSource: 'Stake.com',
+      oddsUrl: 'https://stake.com/sports/mma/rizin-ff',
+      isMainEvent: false,
+      bottomExclude: true,
+      note: '올탑독 시 상세결과 보너스 제외'
+    },
+    {
+      id: 'sr6_8',
+      order: 8,
+      cardLabel: '페더급 · 하단 1번 (올탑독 제외)',
+      fighterA: { name: '부가르 카라모프', odds: 1.32 },
+      fighterB: { name: '미츠이 슌키', odds: 3.20 },
+      oddsSource: 'TonyBet',
+      oddsUrl: 'https://tonybet.lv/en/prematch/mma',
+      isMainEvent: false,
+      bottomExclude: true,
+      note: '카라모프 계체 실패 150.0lb · 올탑독 시 상세결과 보너스 제외'
+    }
+  ];
+
+  function normKey(v) {
+    return String(v || '').toLowerCase().replace(/[\s_]+/g, '').trim();
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getBoutOddsInfo(bout, oddsOverrides) {
+    var ov = (oddsOverrides && oddsOverrides[bout.id]) || null;
+    if (ov && ov.mode === 'neutral') {
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: null, oddsB: null, labelA: '중립', labelB: '중립', isOverride: true };
+    }
+    if (ov && (ov.fav === 'A' || ov.fav === 'B')) {
+      var isASuper = !!ov.superdog && ov.fav === 'B';
+      var isBSuper = !!ov.superdog && ov.fav === 'A';
+      return {
+        roleA: ov.fav === 'A' ? 'top' : (isASuper ? 'super' : 'dog'),
+        roleB: ov.fav === 'B' ? 'top' : (isBSuper ? 'super' : 'dog'),
+        ratio: ov.superdog ? 3.0 : 1.5,
+        oddsA: ov.oddsA != null ? Number(ov.oddsA) : bout.fighterA.odds,
+        oddsB: ov.oddsB != null ? Number(ov.oddsB) : bout.fighterB.odds,
+        labelA: ov.fav === 'A' ? '탑독' : (isASuper ? '슈퍼언더독' : '언더독'),
+        labelB: ov.fav === 'B' ? '탑독' : (isBSuper ? '슈퍼언더독' : '언더독'),
+        isOverride: true
+      };
+    }
+
+    var oA = bout.fighterA.odds;
+    var oB = bout.fighterB.odds;
+    if (oA == null || oB == null || oA <= 0 || oB <= 0) {
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '배당 미확인(중립)', labelB: '배당 미확인(중립)', isOverride: false };
+    }
+    if (Math.abs(oA - oB) < 1e-6) {
+      return { roleA: 'neutral', roleB: 'neutral', ratio: 1, oddsA: oA, oddsB: oB, labelA: '중립', labelB: '중립', isOverride: false };
+    }
+    var fav = oA < oB ? 'A' : 'B';
+    var ratio = fav === 'A' ? (oB / oA) : (oA / oB);
+    var isSuper = ratio >= 3.0;
+    return {
+      roleA: fav === 'A' ? 'top' : (isSuper ? 'super' : 'dog'),
+      roleB: fav === 'B' ? 'top' : (isSuper ? 'super' : 'dog'),
+      ratio: Number(ratio.toFixed(2)),
+      oddsA: oA,
+      oddsB: oB,
+      labelA: fav === 'A' ? '탑독' : (isSuper ? '슈퍼언더독' : '언더독'),
+      labelB: fav === 'B' ? '탑독' : (isSuper ? '슈퍼언더독' : '언더독'),
+      isOverride: false
+    };
+  }
+
+  function isLockedAt(nowMs) {
+    return (typeof nowMs === 'number' ? nowMs : Date.now()) >= DEADLINE_MS;
+  }
+
+  function formatCountdown(nowMs) {
+    var diff = DEADLINE_MS - (typeof nowMs === 'number' ? nowMs : Date.now());
+    if (diff <= 0) return '마감 완료 (13:00 KST 잠금)';
+    var totalSec = Math.floor(diff / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return pad(h) + ':' + pad(m) + ':' + pad(s) + ' 남음';
+  }
+
+  function computeEditDiff(initialPicks, candidatePicks) {
+    var winnerEdits = 0;
+    var methodEdits = 0;
+    var winnerChangedBouts = [];
+    var methodChangedBouts = [];
+    for (var i = 0; i < BOUTS.length; i++) {
+      var bid = BOUTS[i].id;
+      var init = (initialPicks && initialPicks[bid]) || {};
+      var cand = (candidatePicks && candidatePicks[bid]) || {};
+      if (init.winner !== cand.winner) {
+        winnerEdits++;
+        winnerChangedBouts.push(bid);
+      }
+      if (init.method !== cand.method) {
+        methodEdits++;
+        methodChangedBouts.push(bid);
+      }
+    }
+    return {
+      winnerEdits: winnerEdits,
+      methodEdits: methodEdits,
+      winnerChangedBouts: winnerChangedBouts,
+      methodChangedBouts: methodChangedBouts,
+      allowed: winnerEdits <= 1 && methodEdits <= 1
+    };
+  }
+
+  // 블라인드 마스킹 (마감 전 타 유저 픽 숨김, 본인 픽만 공개 / 마감 후 전체 공개)
+  function maskSubmissionsForViewer(submissions, viewerNickname, nowMs) {
+    var locked = isLockedAt(nowMs);
+    var vKey = normKey(viewerNickname);
+    return (Array.isArray(submissions) ? submissions : []).map(function (s) {
+      var sKey = normKey(s.member_id || s.nickname);
+      var isSelf = !!(vKey && sKey === vKey);
+      return {
+        member_id: s.member_id || sKey,
+        nickname: s.nickname || s.member_id,
+        submitted: !!s.submitted || !!s.picks,
+        submitted_at: s.submitted_at || s.updated_at || null,
+        updated_at: s.updated_at || null,
+        winner_edits: Number(s.winner_edits || 0),
+        method_edits: Number(s.method_edits || 0),
+        is_self: isSelf,
+        picks: (locked || isSelf) ? (s.picks || null) : null,
+        initial_picks: isSelf ? (s.initial_picks || s.picks || null) : null
+      };
+    });
+  }
+
+  function methodBonus(method) {
+    if (method === 'DEC') return 1;
+    if (method === 'T/KO') return 2;
+    if (method === 'SUB') return 3;
+    return 0;
+  }
+
+  function scoreMemberPick(picks, results, oddsOverrides) {
+    var resMap = results || {};
+    var settledCount = 0;
+    var hits = 0;
+    var methodHits = 0;
+    var excludedMethodHits = 0;
+    var underdogPicks = 0;
+    var underdogHits = 0;
+    var superUpsetHits = 0;
+    var mainHit = false;
+    var finishHits = 0;
+    var hitMethods = { DEC: 0, 'T/KO': 0, SUB: 0 };
+
+    // 1) 올탑독 판정: 8경기 모두 탑독(fav) 선택 시 하단 1·2·3경기(6·7·8번) 상세 보너스 제외
+    var anyDogPick = false;
+    var allKnownSides = true;
+    for (var i = 0; i < BOUTS.length; i++) {
+      var b = BOUTS[i];
+      var pk = picks && picks[b.id];
+      var oi = getBoutOddsInfo(b, oddsOverrides);
+      var role = pk && pk.winner === 'A' ? oi.roleA : (pk && pk.winner === 'B' ? oi.roleB : 'neutral');
+      if (role === 'dog' || role === 'super') {
+        anyDogPick = true;
+        underdogPicks++;
+      } else if (role === 'neutral') {
+        allKnownSides = false;
+      }
+    }
+    var isAllTopdog = allKnownSides && !anyDogPick;
+
+    var basePoints = 0;
+    var methodPoints = 0;
+    var boutDetails = {};
+
+    for (var j = 0; j < BOUTS.length; j++) {
+      var bout = BOUTS[j];
+      var pick = picks && picks[bout.id];
+      var res = resMap[bout.id];
+      var odds = getBoutOddsInfo(bout, oddsOverrides);
+      var detail = {
+        boutId: bout.id,
+        settled: false,
+        winnerHit: false,
+        methodHit: false,
+        methodExcludedByTopdog: false,
+        role: pick && pick.winner === 'A' ? odds.roleA : (pick && pick.winner === 'B' ? odds.roleB : 'neutral'),
+        points: 0,
+        superUpset: false
+      };
+
+      if (res && (res.winner === 'A' || res.winner === 'B') && pick && (pick.winner === 'A' || pick.winner === 'B')) {
+        settledCount++;
+        detail.settled = true;
+        if (pick.winner === res.winner) {
+          hits++;
+          detail.winnerHit = true;
+          basePoints += 3;
+          detail.points += 3;
+          if (bout.isMainEvent) mainHit = true;
+          if (detail.role === 'dog' || detail.role === 'super') {
+            underdogHits++;
+          }
+          if (detail.role === 'super') {
+            superUpsetHits++;
+            detail.superUpset = true;
+          }
+          if (res.method && METHODS.indexOf(res.method) >= 0 && pick.method === res.method) {
+            methodHits++;
+            detail.methodHit = true;
+            if (isAllTopdog && bout.bottomExclude) {
+              detail.methodExcludedByTopdog = true;
+              excludedMethodHits++;
+            } else {
+              var mb = methodBonus(res.method);
+              methodPoints += mb;
+              detail.points += mb;
+              hitMethods[res.method] = (hitMethods[res.method] || 0) + 1;
+              if (res.method === 'T/KO' || res.method === 'SUB') finishHits++;
+            }
+          }
+        }
+      }
+      boutDetails[bout.id] = detail;
+    }
+
+    // 2) 언더독 적중 보너스 (2개 2점, 3개 3점, ...)
+    var underdogBonus = underdogHits >= 2 ? underdogHits : 0;
+
+    // 3) 슈퍼업셋 보너스 (3배+ 차이 언더독 적중 시 경기당 +3점)
+    var superUpsetBonus = superUpsetHits * 3;
+
+    // 4) 올킬 / 하이퍼 올킬
+    var allKillBonus = (settledCount === BOUTS.length && hits === BOUTS.length) ? 3 : 0;
+    var hyperAllKillBonus = (allKillBonus > 0 && methodHits === BOUTS.length && finishHits >= 1) ? 5 : 0;
+
+    // 5) 상세 결과 콤보 보너스 (5·6 판정: 업적 X / 7 판정: 업적 O)
+    var comboBonus = 0;
+    var comboBadges = [];
+    var dCnt = hitMethods.DEC || 0;
+    var kCnt = hitMethods['T/KO'] || 0;
+    var sCnt = hitMethods.SUB || 0;
+    var totalValidMethod = dCnt + kCnt + sCnt;
+
+    if (kCnt === 0 && sCnt === 0) {
+      if (dCnt >= 7) { comboBonus = 4; comboBadges.push({ label: '클린 탭 (7 판정)', ach: true, pts: 4 }); }
+      else if (dCnt === 6) { comboBonus = 3; comboBadges.push({ label: '미드 탭 (6 판정 · 업적 X)', ach: false, pts: 3 }); }
+      else if (dCnt === 5) { comboBonus = 2; comboBadges.push({ label: '탭 (5 판정 · 업적 X)', ach: false, pts: 2 }); }
+    } else if (dCnt > 0 && kCnt > 0 && sCnt > 0) {
+      if (totalValidMethod >= 7) { comboBonus = 7; comboBadges.push({ label: '갓 뱅 (7 트리플)', ach: true, pts: 7 }); }
+      else if (totalValidMethod === 6) { comboBonus = 5; comboBadges.push({ label: '킬 뱅 (6 트리플)', ach: true, pts: 5 }); }
+      else if (totalValidMethod === 5) { comboBonus = 3; comboBadges.push({ label: '핫 뱅 (5 트리플)', ach: true, pts: 3 }); }
+    } else if (dCnt > 0 && kCnt > 0) {
+      if (totalValidMethod >= 7) { comboBonus = 4; comboBadges.push({ label: '엘리트 콜 (7 더블)', ach: true, pts: 4 }); }
+      else if (totalValidMethod === 6) { comboBonus = 3; comboBadges.push({ label: '베테랑 콜 (6 더블)', ach: true, pts: 3 }); }
+      else if (totalValidMethod === 5) { comboBonus = 2; comboBadges.push({ label: '에이스 콜 (5 더블)', ach: true, pts: 2 }); }
+    } else if (dCnt > 0 && sCnt > 0) {
+      if (totalValidMethod >= 7) { comboBonus = 4; comboBadges.push({ label: '오메가 붐 (7 더블)', ach: true, pts: 4 }); }
+      else if (totalValidMethod === 6) { comboBonus = 3; comboBadges.push({ label: '이모탈 붐 (6 더블)', ach: true, pts: 3 }); }
+      else if (totalValidMethod === 5) { comboBonus = 2; comboBadges.push({ label: '레귤러 붐 (5 더블)', ach: true, pts: 2 }); }
+    }
+
+    var totalPoints = basePoints + methodPoints + underdogBonus + superUpsetBonus + allKillBonus + hyperAllKillBonus + comboBonus;
+
+    return {
+      totalPoints: totalPoints,
+      basePoints: basePoints,
+      methodPoints: methodPoints,
+      underdogBonus: underdogBonus,
+      superUpsetBonus: superUpsetBonus,
+      allKillBonus: allKillBonus,
+      hyperAllKillBonus: hyperAllKillBonus,
+      comboBonus: comboBonus,
+      comboBadges: comboBadges,
+      settledCount: settledCount,
+      hits: hits,
+      methodHits: methodHits,
+      excludedMethodHits: excludedMethodHits,
+      underdogPicks: underdogPicks,
+      underdogHits: underdogHits,
+      superUpsetHits: superUpsetHits,
+      mainHit: mainHit,
+      isAllTopdog: isAllTopdog,
+      boutDetails: boutDetails
+    };
+  }
+
+  // 5단계 타이브레이커: 총점 → 적중 수 → 언더독 적중 수 → 상세 적중 수 → 메인 이벤트 적중 → 무승부
+  function compareScored(a, b) {
+    if (b.score.totalPoints !== a.score.totalPoints) return b.score.totalPoints - a.score.totalPoints;
+    if (b.score.hits !== a.score.hits) return b.score.hits - a.score.hits;
+    if (b.score.underdogHits !== a.score.underdogHits) return b.score.underdogHits - a.score.underdogHits;
+    if (b.score.methodHits !== a.score.methodHits) return b.score.methodHits - a.score.methodHits;
+    if ((b.score.mainHit ? 1 : 0) !== (a.score.mainHit ? 1 : 0)) return (b.score.mainHit ? 1 : 0) - (a.score.mainHit ? 1 : 0);
+    return 0;
+  }
+
+  function scoreAllMembers(submissions, results, oddsOverrides) {
+    var rows = (Array.isArray(submissions) ? submissions : [])
+      .filter(function (s) { return !!s.picks; })
+      .map(function (s) {
+        return {
+          member_id: s.member_id,
+          nickname: s.nickname,
+          picks: s.picks,
+          score: scoreMemberPick(s.picks, results, oddsOverrides)
+        };
+      });
+    rows.sort(compareScored);
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0 && compareScored(rows[i - 1], rows[i]) === 0) {
+        rows[i].rank = rows[i - 1].rank;
+        rows[i].isTie = true;
+        rows[i - 1].isTie = true;
+      } else {
+        rows[i].rank = i + 1;
+        rows[i].isTie = false;
+      }
+    }
+    return rows;
+  }
+
+  /* ========================================================================
+   * 브라우저 UI · Supabase RPC 연동 (미배포 시 localStorage 폴백)
+   * ======================================================================== */
+  var state = {
+    sourceMode: 'loading', // 'supabase' | 'local'
+    submissions: [],
+    results: {},
+    oddsOverrides: {},
+    draft: {},
+    adminOpen: false,
+    adminDraftResults: {},
+    adminDraftOdds: {},
+    timerId: null,
+    statusMsg: '',
+    statusType: 'info',
+    loaded: false
+  };
+
+  function getAuth() {
+    var live = (typeof window !== 'undefined') ? window.BNBC_SUPABASE_LIVE : null;
+    if (live && typeof live.getAuthenticatedMember === 'function') {
+      return live.getAuthenticatedMember();
+    }
+    return null;
+  }
+
+  function readLocalStore() {
+    try {
+      var raw = localStorage.getItem(LOCAL_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { submissions: [], results: {}, oddsOverrides: {} };
+  }
+
+  function writeLocalStore(obj) {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function getDraftForAuth(auth) {
+    var out = {};
+    var mine = auth ? state.submissions.find(function (s) { return normKey(s.nickname) === normKey(auth.name || auth.nickname); }) : null;
+    for (var i = 0; i < BOUTS.length; i++) {
+      var bid = BOUTS[i].id;
+      var saved = mine && mine.picks && mine.picks[bid];
+      var cur = state.draft[bid];
+      out[bid] = {
+        winner: (cur && cur.winner) || (saved && saved.winner) || '',
+        method: (cur && cur.method) || (saved && saved.method) || ''
+      };
+    }
+    return out;
+  }
+
+  function setStatus(msg, type) {
+    state.statusMsg = msg || '';
+    state.statusType = type || 'info';
+  }
+
+  function fetchStatusFromServer() {
+    var live = (typeof window !== 'undefined') ? window.BNBC_SUPABASE_LIVE : null;
+    var auth = getAuth();
+    if (!live || !live.url || typeof live.getHeaders !== 'function') {
+      var local = readLocalStore();
+      state.sourceMode = 'local';
+      state.results = local.results || {};
+      state.oddsOverrides = local.oddsOverrides || {};
+      state.submissions = maskSubmissionsForViewer(local.submissions || [], auth ? auth.name : '', Date.now());
+      state.loaded = true;
+      renderAll();
+      return Promise.resolve();
+    }
+
+    return fetch(live.url + '/rest/v1/rpc/list_bnbc_trial_status', {
+      method: 'POST',
+      headers: live.getHeaders(),
+      body: JSON.stringify({
+        p_event_id: EVENT_ID,
+        p_viewer_nickname: auth ? (auth.name || auth.nickname) : null,
+        p_viewer_pin: auth ? auth.pin : null
+      })
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error('RPC HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data || !data.ok) throw new Error((data && data.error) || 'RPC error');
+        state.sourceMode = 'supabase';
+        state.results = data.results || {};
+        state.oddsOverrides = data.odds_overrides || {};
+        state.submissions = Array.isArray(data.submissions) ? data.submissions : [];
+        state.loaded = true;
+        renderAll();
+      })
+      .catch(function () {
+        var local = readLocalStore();
+        state.sourceMode = 'local';
+        state.results = local.results || {};
+        state.oddsOverrides = local.oddsOverrides || {};
+        state.submissions = maskSubmissionsForViewer(local.submissions || [], auth ? auth.name : '', Date.now());
+        state.loaded = true;
+        renderAll();
+      });
+  }
+
+  function submitMyPicks() {
+    var auth = getAuth();
+    if (!auth) {
+      setStatus('먼저 상단 또는 픽 제출 탭에서 4자리 PIN으로 로그인해 주세요.', 'warn');
+      renderAll();
+      return;
+    }
+    if (isLockedAt(Date.now())) {
+      setStatus('제출 마감(2026-12-31 13:00 KST)이 지나 신규 제출 및 수정이 잠겼습니다.', 'err');
+      renderAll();
+      return;
+    }
+    var draft = getDraftForAuth(auth);
+    for (var i = 0; i < BOUTS.length; i++) {
+      var b = BOUTS[i];
+      var d = draft[b.id];
+      if (!d || (d.winner !== 'A' && d.winner !== 'B') || METHODS.indexOf(d.method) < 0) {
+        setStatus((i + 1) + '경기 승자와 상세 결과(DEC/T/KO/SUB)를 모두 선택해 주세요.', 'warn');
+        renderAll();
+        return;
+      }
+    }
+
+    var mine = state.submissions.find(function (s) { return normKey(s.nickname) === normKey(auth.name || auth.nickname); });
+    if (mine && mine.initial_picks) {
+      var diff = computeEditDiff(mine.initial_picks, draft);
+      if (!diff.allowed) {
+        setStatus('확정 후 수정은 승자 1개 · 상세결과 1개까지만 가능합니다. (현재 변경: 승자 ' + diff.winnerEdits + '개 / 상세 ' + diff.methodEdits + '개)', 'err');
+        renderAll();
+        return;
+      }
+    }
+
+    if (state.sourceMode === 'supabase') {
+      var live = window.BNBC_SUPABASE_LIVE;
+      fetch(live.url + '/rest/v1/rpc/upsert_bnbc_trial_pick', {
+        method: 'POST',
+        headers: live.getHeaders(),
+        body: JSON.stringify({
+          p_event_id: EVENT_ID,
+          p_nickname: auth.name || auth.nickname,
+          p_pin: auth.pin,
+          p_picks: draft
+        })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res || !res.ok) {
+            setStatus((res && res.error) || '제출 저장에 실패했습니다.', 'err');
+            renderAll();
+            return;
+          }
+          state.draft = {};
+          setStatus('서버 제출 완료! (승자 수정 ' + res.winner_edits + '/1 · 상세 수정 ' + res.method_edits + '/1)', 'ok');
+          fetchStatusFromServer();
+        })
+        .catch(function (e) {
+          setStatus('통신 오류로 저장하지 못했습니다: ' + e.message, 'err');
+          renderAll();
+        });
+      return;
+    }
+
+    // localStorage fallback
+    var local = readLocalStore();
+    var mKey = normKey(auth.name || auth.nickname);
+    var idx = -1;
+    for (var k = 0; k < (local.submissions || []).length; k++) {
+      if (normKey(local.submissions[k].member_id || local.submissions[k].nickname) === mKey) { idx = k; break; }
+    }
+    var nowIso = new Date().toISOString();
+    var wEd = 0, mEd = 0;
+    if (idx >= 0) {
+      var prev = local.submissions[idx];
+      var ed = computeEditDiff(prev.initial_picks || prev.picks, draft);
+      if (!ed.allowed) {
+        setStatus('확정 후 수정은 승자 1개 · 상세결과 1개까지만 가능합니다.', 'err');
+        renderAll();
+        return;
+      }
+      wEd = ed.winnerEdits;
+      mEd = ed.methodEdits;
+      prev.picks = draft;
+      prev.winner_edits = wEd;
+      prev.method_edits = mEd;
+      prev.updated_at = nowIso;
+    } else {
+      local.submissions.push({
+        member_id: mKey,
+        nickname: auth.name || auth.nickname,
+        submitted: true,
+        picks: draft,
+        initial_picks: JSON.parse(JSON.stringify(draft)),
+        winner_edits: 0,
+        method_edits: 0,
+        submitted_at: nowIso,
+        updated_at: nowIso
+      });
+    }
+    writeLocalStore(local);
+    state.draft = {};
+    state.submissions = maskSubmissionsForViewer(local.submissions, auth.name || auth.nickname, Date.now());
+    setStatus('로컬 임시 저장 완료 (SQL 실행 후 실시간 서버 동기화 활성화) · 승자 수정 ' + wEd + '/1 · 상세 수정 ' + mEd + '/1', 'ok');
+    renderAll();
+  }
+
+  function saveAdminResults() {
+    var auth = getAuth();
+    if (!auth) {
+      setStatus('결과 입력·정산은 PIN 인증 후 사용할 수 있습니다.', 'warn');
+      renderAll();
+      return;
+    }
+    var nextResults = JSON.parse(JSON.stringify(state.adminDraftResults || {}));
+    var nextOdds = JSON.parse(JSON.stringify(state.adminDraftOdds || {}));
+
+    if (state.sourceMode === 'supabase') {
+      var live = window.BNBC_SUPABASE_LIVE;
+      fetch(live.url + '/rest/v1/rpc/set_bnbc_trial_results', {
+        method: 'POST',
+        headers: live.getHeaders(),
+        body: JSON.stringify({
+          p_event_id: EVENT_ID,
+          p_nickname: auth.name || auth.nickname,
+          p_pin: auth.pin,
+          p_results: nextResults,
+          p_odds_overrides: nextOdds
+        })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res || !res.ok) {
+            setStatus((res && res.error) || '결과 저장 실패', 'err');
+            renderAll();
+            return;
+          }
+          state.adminOpen = false;
+          setStatus('공식 결과 · 배당 오버라이드 저장 완료! 전 유저 점수가 자동 정산되었습니다.', 'ok');
+          fetchStatusFromServer();
+        })
+        .catch(function (e) {
+          setStatus('결과 저장 오류: ' + e.message, 'err');
+          renderAll();
+        });
+      return;
+    }
+
+    var local = readLocalStore();
+    local.results = nextResults;
+    local.oddsOverrides = nextOdds;
+    writeLocalStore(local);
+    state.results = nextResults;
+    state.oddsOverrides = nextOdds;
+    state.adminOpen = false;
+    setStatus('로컬 결과 저장 및 자동 정산 완료! (SQL 배포 후 전 유저 실시간 반영)', 'ok');
+    renderAll();
+  }
+
+  function roleBadgeHtml(role, label, odds) {
+    var cls = role === 'top' ? 'oc-pill topdog' : (role === 'super' ? 'oc-pill superdog' : (role === 'dog' ? 'oc-pill underdog' : 'oc-pill'));
+    var extra = role === 'neutral' ? ' style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;"' : '';
+    var oTxt = odds != null ? ' ' + Number(odds).toFixed(2) : '';
+    return '<span class="' + cls + '"' + extra + '>' + escHtml(label + oTxt) + '</span>';
+  }
+
+  function renderBanner() {
+    var el = document.getElementById('bnbc-sr6-trial-banner');
+    if (!el) return;
+    var locked = isLockedAt(Date.now());
+    var count = state.submissions.length;
+    el.innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">' +
+        '<span style="font-size:0.74rem;font-weight:900;padding:3px 9px;border-radius:999px;background:' + (locked ? '#475569' : '#dc2626') + ';color:#fff;letter-spacing:0.02em;">' +
+          (locked ? '마감 · 공개' : '오늘 13:00 마감') +
+        '</span>' +
+        '<div style="display:flex;flex-direction:column;gap:2px;">' +
+          '<strong style="font-size:0.95rem;color:#fff;">🔥 일회성 시험 예측 · 초 RIZIN.6 (8경기)</strong>' +
+          '<span style="font-size:0.77rem;color:#e2e8f0;">나고야 반테린 돔 · ' + count + '/10명 제출 · <span id="sr6-banner-cd" style="color:#fde047;font-weight:800;">' + escHtml(formatCountdown(Date.now())) + '</span></span>' +
+        '</div>' +
+      '</div>' +
+      '<button type="button" id="sr6-banner-goto" style="padding:8px 14px;border-radius:10px;border:1px solid rgba(254,240,138,0.65);background:#f59e0b;color:#111827;font-size:0.81rem;font-weight:900;cursor:pointer;white-space:nowrap;">' +
+        (locked ? '결과 · 10인 픽보드 보기 →' : '8경기 픽 제출하기 →') +
+      '</button>';
+    var btn = document.getElementById('sr6-banner-goto');
+    if (btn) {
+      btn.onclick = function () {
+        var tab = document.querySelector('#main-tabs .tab-btn[data-tab="sr6trial"]');
+        if (tab) tab.click();
+        var panel = document.getElementById('panel-sr6trial');
+        if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    }
+  }
+
+  function renderPanel() {
+    var root = document.getElementById('panel-sr6trial');
+    if (!root) return;
+    var auth = getAuth();
+    var locked = isLockedAt(Date.now());
+    var draft = getDraftForAuth(auth);
+    var mine = auth ? state.submissions.find(function (s) { return normKey(s.nickname) === normKey(auth.name || auth.nickname); }) : null;
+    var diff = (mine && mine.initial_picks) ? computeEditDiff(mine.initial_picks, draft) : { winnerEdits: 0, methodEdits: 0, allowed: true };
+    var scored = scoreAllMembers(state.submissions, state.results, state.oddsOverrides);
+
+    var memberChips = MEMBERS.map(function (name) {
+      var s = state.submissions.find(function (x) { return normKey(x.nickname) === normKey(name); });
+      var submitted = !!s;
+      var isSelf = auth && normKey(auth.name || auth.nickname) === normKey(name);
+      return '<div style="padding:8px 10px;border-radius:10px;border:1px solid ' + (submitted ? '#86efac' : '#e2e8f0') + ';background:' + (submitted ? '#f0fdf4' : '#ffffff') + ';display:flex;flex-direction:column;gap:2px;">' +
+        '<span style="font-size:0.78rem;font-weight:800;color:#0f172a;">' + escHtml(name) + (isSelf ? ' (나)' : '') + '</span>' +
+        '<span style="font-size:0.71rem;font-weight:700;color:' + (submitted ? '#15803d' : '#64748b') + ';">' + (submitted ? '제출 완료 ✅' : '미제출') + '</span>' +
+      '</div>';
+    }).join('');
+
+    var boutRows = BOUTS.map(function (b) {
+      var oi = getBoutOddsInfo(b, state.oddsOverrides);
+      var d = draft[b.id] || { winner: '', method: '' };
+      var res = state.results[b.id] || null;
+      var resTxt = (res && res.winner)
+        ? '<div style="margin-top:4px;font-size:0.72rem;font-weight:800;color:#047857;">공식 결과: ' + escHtml(res.winner === 'A' ? b.fighterA.name : b.fighterB.name) + (res.method ? ' (' + escHtml(res.method) + ')' : '') + '</div>'
+        : '';
+
+      function pickBtn(side, fighter, role, label, odds) {
+        var sel = d.winner === side;
+        var cls = 'qp-btn' + (sel ? ' selected' : '') + (role === 'top' ? ' role-fav' : (role === 'super' ? ' role-super' : (role === 'dog' ? ' role-dog' : '')));
+        var ratioNote = (role === 'super') ? ' · ' + oi.ratio + 'x' : '';
+        return '<button type="button" class="' + cls + '" data-sr6-win="' + b.id + ':' + side + '"' + (locked ? ' disabled' : '') + ' style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+          '<strong>' + escHtml(fighter.name) + '</strong>' +
+          '<span style="font-size:0.68rem;font-weight:700;">' + escHtml(label + (odds != null ? ' ' + Number(odds).toFixed(2) : '') + ratioNote) + '</span>' +
+        '</button>';
+      }
+
+      var methodBtns = METHODS.map(function (m) {
+        var sel = d.method === m;
+        return '<button type="button" class="seg-btn' + (sel ? ' active' : '') + '" data-sr6-m="' + b.id + ':' + m + '"' + (locked ? ' disabled' : '') + '>' + escHtml(m) + '</button>';
+      }).join('');
+
+      return '<tr>' +
+        '<td class="center" style="font-weight:900;">' + b.order + '</td>' +
+        '<td>' +
+          '<div style="font-size:0.74rem;font-weight:800;color:#475569;">' + escHtml(b.cardLabel) + (b.isMainEvent ? ' <span class="tag-pill rose">MAIN</span>' : '') + (b.bottomExclude ? ' <span class="tag-pill amber">올탑독 제외</span>' : '') + '</div>' +
+          '<div style="font-weight:800;color:#0f172a;margin-top:2px;">' + escHtml(b.fighterA.name) + ' <span class="muted">vs</span> ' + escHtml(b.fighterB.name) + '</div>' +
+          (b.note ? '<div style="font-size:0.71rem;color:#b45309;font-weight:700;margin-top:2px;">※ ' + escHtml(b.note) + '</div>' : '') +
+          resTxt +
+        '</td>' +
+        '<td><div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          pickBtn('A', b.fighterA, oi.roleA, oi.labelA, oi.oddsA) +
+          pickBtn('B', b.fighterB, oi.roleB, oi.labelB, oi.oddsB) +
+        '</div></td>' +
+        '<td><div style="display:flex;flex-wrap:wrap;gap:4px;">' + methodBtns + '</div></td>' +
+        '<td style="font-size:0.72rem;color:#475569;">' +
+          '<div>' + roleBadgeHtml(oi.roleA, oi.labelA, oi.oddsA) + ' ' + roleBadgeHtml(oi.roleB, oi.labelB, oi.oddsB) + '</div>' +
+          '<div style="margin-top:3px;"><a href="' + escHtml(b.oddsUrl) + '" target="_blank" rel="noopener noreferrer">' + escHtml(b.oddsSource) + ' ↗</a>' + (oi.isOverride ? ' <span class="tag-pill">운영자 지정</span>' : '') + '</div>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    // 공개 매트릭스 (마감 후 자동 공개, 마감 전에는 본인 픽만 표시)
+    var matrixHtml = '';
+    if (locked || state.submissions.some(function (s) { return !!s.picks; })) {
+      var headCols = MEMBERS.map(function (m) { return '<th class="center">' + escHtml(m) + '</th>'; }).join('');
+      var bodyRows = BOUTS.map(function (b) {
+        var oi = getBoutOddsInfo(b, state.oddsOverrides);
+        var res = state.results[b.id];
+        var cells = MEMBERS.map(function (m) {
+          var s = state.submissions.find(function (x) { return normKey(x.nickname) === normKey(m); });
+          if (!s) return '<td class="center muted">—</td>';
+          if (!s.picks) return '<td class="center"><span class="tag-pill emerald">제출 ✅</span></td>';
+          var pk = s.picks[b.id];
+          if (!pk) return '<td class="center muted">—</td>';
+          var role = pk.winner === 'A' ? oi.roleA : oi.roleB;
+          var name = pk.winner === 'A' ? b.fighterA.name : b.fighterB.name;
+          var hitCls = '';
+          if (res && res.winner) {
+            hitCls = (pk.winner === res.winner) ? ' is-hit' : ' is-miss';
+          }
+          var roleCls = role === 'top' ? 'role-top' : (role === 'super' ? 'role-super' : (role === 'dog' ? 'role-dog' : 'role-neutral'));
+          return '<td><div class="pb-cell-chip ' + roleCls + hitCls + '"><span>' + escHtml(name.split(' ')[0]) + '</span><span style="font-size:0.62rem;">' + escHtml(pk.method) + '</span></div></td>';
+        }).join('');
+        return '<tr><td style="font-weight:800;white-space:nowrap;">#' + b.order + ' ' + escHtml(b.fighterA.name.split(' ')[0]) + ' vs ' + escHtml(b.fighterB.name.split(' ')[0]) + '</td>' + cells + '</tr>';
+      }).join('');
+      matrixHtml =
+        '<div class="card">' +
+          '<div class="card-head"><div><h2>' + (locked ? '10인 전체 픽보드 매트릭스 (자동 공개 완료)' : '내 픽 미리보기 · 블라인드 현황') + '</h2>' +
+          '<p>' + (locked ? '13:00 KST 마감 이후 10인 전체 픽이 공개되었습니다.' : '마감(13:00 KST) 전에는 본인 픽만 보이며, 타 멤버는 제출 완료 상태만 표시됩니다.') + '</p></div></div>' +
+          '<div class="table-scroll"><table style="min-width:900px;"><thead><tr><th>대진</th>' + headCols + '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>' +
+        '</div>';
+    }
+
+    // 실시간 정산 순위표 (결과 입력 시 자동 계산)
+    var leaderboardHtml = '';
+    if (Object.keys(state.results || {}).length > 0 && scored.length > 0) {
+      var lbRows = scored.map(function (row) {
+        var sc = row.score;
+        var badges = [];
+        if (sc.isAllTopdog) badges.push('<span class="tag-pill amber">올탑독(하단3 제외)</span>');
+        if (sc.superUpsetHits > 0) badges.push('<span class="super-upset-badge">슈퍼업셋 ×' + sc.superUpsetHits + '</span>');
+        if (sc.allKillBonus > 0) badges.push('<span class="tag-pill emerald">올킬 +3</span>');
+        if (sc.hyperAllKillBonus > 0) badges.push('<span class="tag-pill rose">하이퍼올킬 +5</span>');
+        sc.comboBadges.forEach(function (cb) { badges.push('<span class="tag-pill">' + escHtml(cb.label) + ' +' + cb.pts + '</span>'); });
+        return '<tr>' +
+          '<td class="center" style="font-weight:900;">' + row.rank + (row.isTie ? ' (동률)' : '') + '</td>' +
+          '<td style="font-weight:800;">' + escHtml(row.nickname) + '</td>' +
+          '<td class="num" style="font-weight:900;color:#1d4ed8;">' + sc.totalPoints + '점</td>' +
+          '<td class="num">' + sc.hits + '/' + sc.settledCount + '</td>' +
+          '<td class="num">' + sc.underdogHits + ' (+' + sc.underdogBonus + ')</td>' +
+          '<td class="num">' + sc.methodHits + (sc.excludedMethodHits ? ' (제외 ' + sc.excludedMethodHits + ')' : '') + '</td>' +
+          '<td>' + (badges.join(' ') || '<span class="muted">—</span>') + '</td>' +
+        '</tr>';
+      }).join('');
+      leaderboardHtml =
+        '<div class="card">' +
+          '<div class="card-head"><div><h2>실시간 정산 순위표 (공식 BNBC 채점)</h2><p>동점 타이브레이커: 적중 수 → 언더독 적중 수 → 상세 적중 수 → 메인 이벤트 적중 → 무승부</p></div></div>' +
+          '<div class="table-scroll"><table><thead><tr><th class="center">순위</th><th>멤버</th><th class="num">총점</th><th class="num">적중</th><th class="num">언더독</th><th class="num">상세</th><th>보너스 / 비고</th></tr></thead><tbody>' + lbRows + '</tbody></table></div>' +
+        '</div>';
+    }
+
+    // 운영자 결과 입력 / 배당 지정 모달 인라인 섹션
+    var adminHtml = '';
+    if (state.adminOpen) {
+      var adminRows = BOUTS.map(function (b) {
+        var r = state.adminDraftResults[b.id] || {};
+        var o = state.adminDraftOdds[b.id] || {};
+        return '<tr>' +
+          '<td style="font-weight:800;">#' + b.order + ' ' + escHtml(b.fighterA.name) + ' vs ' + escHtml(b.fighterB.name) + '</td>' +
+          '<td><select class="pick-select" data-sr6-res-w="' + b.id + '"><option value="">미확정</option><option value="A"' + (r.winner === 'A' ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + '</option><option value="B"' + (r.winner === 'B' ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + '</option></select></td>' +
+          '<td><select class="pick-select" data-sr6-res-m="' + b.id + '"><option value="">—</option><option value="DEC"' + (r.method === 'DEC' ? ' selected' : '') + '>DEC</option><option value="T/KO"' + (r.method === 'T/KO' ? ' selected' : '') + '>T/KO</option><option value="SUB"' + (r.method === 'SUB' ? ' selected' : '') + '>SUB</option></select></td>' +
+          '<td><select class="pick-select" data-sr6-ov="' + b.id + '"><option value="">기본 배당</option><option value="A"' + (o.fav === 'A' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독</option><option value="B"' + (o.fav === 'B' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독</option><option value="A_SUPER"' + (o.fav === 'A' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독(3x+)</option><option value="B_SUPER"' + (o.fav === 'B' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독(3x+)</option><option value="NEUTRAL"' + (o.mode === 'neutral' ? ' selected' : '') + '>중립</option></select></td>' +
+        '</tr>';
+      }).join('');
+      adminHtml =
+        '<div class="card" style="border:2px solid #f59e0b;background:#fffbeb;">' +
+          '<div class="card-head"><div><h2>운영자 결과 입력 · 정산 / 배당 지정</h2><p>공식 결과 저장 시 10인 전체 점수가 자동 계산됩니다. (PIN 인증 필요)</p></div><button type="button" class="seg-btn" id="sr6-admin-close">닫기</button></div>' +
+          '<div class="table-scroll"><table><thead><tr><th>경기</th><th>공식 승자</th><th>종료 방식</th><th>배당/탑독 오버라이드</th></tr></thead><tbody>' + adminRows + '</tbody></table></div>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" class="action-btn emerald" id="sr6-admin-save">결과 저장 · 자동 정산</button></div>' +
+        '</div>';
+    }
+
+    var statusBanner = state.statusMsg
+      ? '<div class="callout-note' + (state.statusType === 'err' ? ' warn' : '') + '" style="margin-bottom:10px;font-weight:700;">' + escHtml(state.statusMsg) + '</div>'
+      : '';
+
+    root.innerHTML =
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<div>' +
+            '<h2>🔥 일회성 시험 승부예측 · ' + escHtml(EVENT_TITLE) + '</h2>' +
+            '<p>' + escHtml(EVENT_VENUE) + ' · 마감 <strong>2026-12-31 13:00 KST</strong> · 일괄 제출 후 <strong>승자 1개 / 상세결과 1개 수정</strong> 가능 · 마감 전 블라인드</p>' +
+          '</div>' +
+          '<div class="ctrl-group">' +
+            '<span class="status-pill ' + (locked ? 'err' : 'warn') + '" id="sr6-panel-cd">' + escHtml(formatCountdown(Date.now())) + '</span>' +
+            '<span class="status-pill ' + (state.sourceMode === 'supabase' ? 'ok' : 'muted') + '">' + (state.sourceMode === 'supabase' ? '실시간 서버 연동' : '로컬 임시 모드') + '</span>' +
+            '<button type="button" class="seg-btn" id="sr6-refresh-btn">새로고침</button>' +
+            '<button type="button" class="seg-btn" id="sr6-admin-btn">결과 입력 / 정산</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="odds-color-legend" style="margin:6px 0 10px;">' +
+          '<span style="font-weight:800;">배당 색상:</span>' +
+          '<span class="oc-pill topdog">빨강 · 탑독(정배)</span>' +
+          '<span class="oc-pill underdog">파랑 · 언더독(역배)</span>' +
+          '<span class="oc-pill superdog">보라 · 슈퍼언더독(3배+ 차이)</span>' +
+          '<span class="oc-pill superupset">적중 시 슈퍼업셋 +3점</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px;margin-bottom:12px;">' + memberChips + '</div>' +
+        statusBanner +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">' +
+          '<div style="font-size:0.82rem;font-weight:700;color:#0f172a;">' +
+            (auth ? ('인증 멤버: <strong>' + escHtml(auth.name || auth.nickname) + '</strong>' + (mine ? (' · 수정 사용: 승자 ' + diff.winnerEdits + '/1 · 상세 ' + diff.methodEdits + '/1') : ' · 아직 미제출')) : '제출하려면 먼저 <strong>전체 요약 · 랭킹</strong> 또는 <strong>픽 제출</strong> 탭에서 4자리 PIN 인증을 완료해 주세요.') +
+          '</div>' +
+          '<button type="button" class="action-btn emerald" id="sr6-submit-btn"' + (locked || !auth ? ' disabled' : '') + '>' +
+            (locked ? '마감 완료 (잠금)' : (mine ? '수정 내용 저장 · 제출' : '8경기 일괄 제출')) +
+          '</button>' +
+        '</div>' +
+        '<div class="table-scroll"><table><thead><tr><th class="center">#</th><th>대진 · 특이사항</th><th>승자 선택 (배당 색상 자동)</th><th>상세 결과</th><th>공개 배당 / 출처</th></tr></thead><tbody>' + boutRows + '</tbody></table></div>' +
+        '<div class="note" style="margin-top:10px;"><strong>채점 규칙 요약:</strong> 적중 <code>3점</code> · <code>DEC +1</code> · <code>T/KO +2</code> · <code>SUB +3</code> · 언더독 적중 보너스(2개 2점, 3개 3점…) · 올킬 <code>+3</code> · 하이퍼 올킬 <code>+5</code> · 슈퍼업셋 <code>+3</code> · <strong>올탑독 시 하단 1·2·3번(6·7·8경기) 상세결과 보너스 제외</strong> · 5·6 판정(업적 X) / 7 판정(업적 O).</div>' +
+      '</div>' +
+      adminHtml +
+      leaderboardHtml +
+      matrixHtml;
+
+    // Bind events
+    root.querySelectorAll('[data-sr6-win]').forEach(function (btn) {
+      btn.onclick = function () {
+        var parts = btn.getAttribute('data-sr6-win').split(':');
+        if (!state.draft[parts[0]]) state.draft[parts[0]] = {};
+        state.draft[parts[0]].winner = parts[1];
+        renderPanel();
+      };
+    });
+    root.querySelectorAll('[data-sr6-m]').forEach(function (btn) {
+      btn.onclick = function () {
+        var parts = btn.getAttribute('data-sr6-m').split(':');
+        if (!state.draft[parts[0]]) state.draft[parts[0]] = {};
+        state.draft[parts[0]].method = parts[1];
+        renderPanel();
+      };
+    });
+
+    var submitBtn = document.getElementById('sr6-submit-btn');
+    if (submitBtn) submitBtn.onclick = submitMyPicks;
+    var refBtn = document.getElementById('sr6-refresh-btn');
+    if (refBtn) refBtn.onclick = fetchStatusFromServer;
+    var admBtn = document.getElementById('sr6-admin-btn');
+    if (admBtn) {
+      admBtn.onclick = function () {
+        state.adminOpen = !state.adminOpen;
+        state.adminDraftResults = JSON.parse(JSON.stringify(state.results || {}));
+        state.adminDraftOdds = JSON.parse(JSON.stringify(state.oddsOverrides || {}));
+        renderPanel();
+      };
+    }
+    var admClose = document.getElementById('sr6-admin-close');
+    if (admClose) admClose.onclick = function () { state.adminOpen = false; renderPanel(); };
+    var admSave = document.getElementById('sr6-admin-save');
+    if (admSave) admSave.onclick = saveAdminResults;
+
+    root.querySelectorAll('[data-sr6-res-w]').forEach(function (sel) {
+      sel.onchange = function () {
+        var id = sel.getAttribute('data-sr6-res-w');
+        if (!state.adminDraftResults[id]) state.adminDraftResults[id] = {};
+        state.adminDraftResults[id].winner = sel.value;
+      };
+    });
+    root.querySelectorAll('[data-sr6-res-m]').forEach(function (sel) {
+      sel.onchange = function () {
+        var id = sel.getAttribute('data-sr6-res-m');
+        if (!state.adminDraftResults[id]) state.adminDraftResults[id] = {};
+        state.adminDraftResults[id].method = sel.value;
+      };
+    });
+    root.querySelectorAll('[data-sr6-ov]').forEach(function (sel) {
+      sel.onchange = function () {
+        var id = sel.getAttribute('data-sr6-ov');
+        if (!sel.value) delete state.adminDraftOdds[id];
+        else if (sel.value === 'NEUTRAL') state.adminDraftOdds[id] = { mode: 'neutral' };
+        else if (sel.value === 'A_SUPER') state.adminDraftOdds[id] = { fav: 'A', superdog: true };
+        else if (sel.value === 'B_SUPER') state.adminDraftOdds[id] = { fav: 'B', superdog: true };
+        else state.adminDraftOdds[id] = { fav: sel.value, superdog: false };
+      };
+    });
+  }
+
+  function renderAll() {
+    renderBanner();
+    renderPanel();
+  }
+
+  function init() {
+    if (typeof document === 'undefined') return;
+    renderAll();
+    fetchStatusFromServer();
+    if (!state.timerId) {
+      state.timerId = setInterval(function () {
+        var cdTxt = formatCountdown(Date.now());
+        var bCd = document.getElementById('sr6-banner-cd');
+        var pCd = document.getElementById('sr6-panel-cd');
+        if (bCd) bCd.textContent = cdTxt;
+        if (pCd) pCd.textContent = cdTxt;
+      }, 1000);
+    }
+    var tabBtn = document.querySelector('#main-tabs .tab-btn[data-tab="sr6trial"]');
+    if (tabBtn) {
+      tabBtn.addEventListener('click', function () {
+        fetchStatusFromServer();
+      });
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  }
+
+  return {
+    EVENT_ID: EVENT_ID,
+    EVENT_TITLE: EVENT_TITLE,
+    DEADLINE_ISO: DEADLINE_ISO,
+    DEADLINE_MS: DEADLINE_MS,
+    MEMBERS: MEMBERS,
+    BOUTS: BOUTS,
+    getBoutOddsInfo: getBoutOddsInfo,
+    isLockedAt: isLockedAt,
+    formatCountdown: formatCountdown,
+    computeEditDiff: computeEditDiff,
+    maskSubmissionsForViewer: maskSubmissionsForViewer,
+    scoreMemberPick: scoreMemberPick,
+    scoreAllMembers: scoreAllMembers,
+    refresh: fetchStatusFromServer,
+    renderAll: renderAll
+  };
+});
