@@ -1,0 +1,48 @@
+name: Update BNBC Trial Results
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-bnbc-trial-results
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch verified official fight results
+        run: |
+          mkdir -p data
+          python3 scripts/fetch_trial_results.py --output data/trial_results.json
+
+      - name: Commit and push updated data/trial_results.json
+        run: |
+          if [ ! -f data/trial_results.json ]; then
+            echo "data/trial_results.json was not generated; skipping commit."
+            exit 0
+          fi
+          if git diff --quiet -- data/trial_results.json && [ -z "$(git ls-files --others --exclude-standard -- data/trial_results.json)" ]; then
+            echo "No changes in data/trial_results.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/trial_results.json
+          git commit -m "chore(data): update trial_results.json [skip ci]"
+          git push
