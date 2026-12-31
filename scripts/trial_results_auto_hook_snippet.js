@@ -20,7 +20,7 @@
       if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
         global.dispatchEvent(new global.CustomEvent('bnbc:trial-results-updated', { detail: payload }));
       }
-    } catch (e) {}
+    } catch (e) { if (global.console && global.console.warn) global.console.warn("[BNBC] auto-hook warning:", e); }
   }
 
 

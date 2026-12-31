@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v194 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v196 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -17,6 +17,9 @@
   var EVENT_VENUE = '일본 나고야 반테린 돔';
   var DEADLINE_ISO = '2026-12-31T04:00:00Z'; // 2026-12-31 13:00 KST
   var DEADLINE_MS = Date.parse(DEADLINE_ISO);
+  var PRELIM_COUNT = 10; // 총 18경기 중 오프닝·언더카드 10경기
+  var MAIN_CARD_START_ISO = '2026-12-31T16:30:00+09:00'; // 메인 8경기 시작 추정 시각
+  var CARD_ORDER = 'bottom_to_top'; // #8 → #7 → ... → #1 역순 상향 진행
   var LOCAL_KEY = 'bnbc_sr6_trial_v190_state';
 
   var MEMBERS = [
@@ -528,6 +531,9 @@
       results: state.results || {},
       autoBouts: (state.autoBouts && state.autoBouts.length) ? state.autoBouts : getAutoBoutsForEvent(),
       eventStartMs: DEADLINE_MS,
+      prelimCount: PRELIM_COUNT,
+      mainCardStartIso: MAIN_CARD_START_ISO,
+      cardOrder: CARD_ORDER,
       nowMs: nowMs != null ? nowMs : Date.now()
     });
   }
@@ -607,12 +613,12 @@
     try {
       var raw = localStorage.getItem(LOCAL_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (e) {}
+    } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[BNBC] sr6 localStorage read failed:', e); }
     return { submissions: [], results: {}, oddsOverrides: {} };
   }
 
   function writeLocalStore(obj) {
-    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(obj)); } catch (e) {}
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(obj)); } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[BNBC] sr6 localStorage write failed:', e); }
   }
 
   function getDraftForAuth(auth) {
@@ -796,6 +802,16 @@
       return;
     }
     var nextResults = JSON.parse(JSON.stringify(state.adminDraftResults || {}));
+    // v196 P1: Preserve latest __live metadata so saving bout results never overwrites another user's 1-click LIVE toggle
+    var latestLive = (state.results && typeof state.results.__live === 'object') ? state.results.__live : null;
+    if (latestLive) {
+      var draftLive = (nextResults.__live && typeof nextResults.__live === 'object') ? nextResults.__live : {};
+      var latestTs = Date.parse(latestLive.updatedAt || '') || 0;
+      var draftTs = Date.parse(draftLive.updatedAt || '') || 0;
+      if (!nextResults.__live || latestTs >= draftTs) {
+        nextResults.__live = JSON.parse(JSON.stringify(latestLive));
+      }
+    }
     var nextOdds = JSON.parse(JSON.stringify(state.adminDraftOdds || {}));
 
     if (state.sourceMode === 'supabase') {
@@ -856,7 +872,8 @@
     var lt = getLiveTracker();
     var bannerLiveBadge = (lt && snap.liveBoutId)
       ? lt.getBoutLiveBadgeHtml('live', snap.detailById[snap.liveBoutId])
-      : ((lt && snap.isEstimated) ? lt.getBoutLiveBadgeHtml('estimated', { order: snap.currentOrder }) : '');
+      : ((lt && snap.isPrelimInProgress) ? lt.getBoutLiveBadgeHtml('prelim')
+        : ((lt && snap.isEstimated) ? lt.getBoutLiveBadgeHtml('estimated', { order: snap.currentOrder }) : ''));
     el.innerHTML =
       '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">' +
         '<span style="font-size:0.74rem;font-weight:900;padding:3px 9px;border-radius:999px;background:' + (locked ? '#475569' : '#dc2626') + ';color:#fff;letter-spacing:0.02em;">' +
@@ -1160,21 +1177,45 @@
     if (typeof document === 'undefined') return;
     renderAll();
     fetchStatusFromServer();
+    function isSr6TabActive() {
+      var panel = document.getElementById('panel-sr6trial');
+      if (!panel) return false;
+      if (panel.classList && typeof panel.classList.contains === 'function') {
+        if (panel.classList.contains('active')) return true;
+      }
+      var btn = document.querySelector('#main-tabs .tab-btn[data-tab="sr6trial"]');
+      return Boolean(btn && btn.classList && btn.classList.contains('active'));
+    }
     if (!state.timerId) {
       state.timerId = setInterval(function () {
-        var cdTxt = formatCountdown(Date.now());
+        if (typeof document !== 'undefined' && document.hidden) return;
+        var nowMs = Date.now();
+        var cdTxt = formatCountdown(nowMs);
         var bCd = document.getElementById('sr6-banner-cd');
         var pCd = document.getElementById('sr6-panel-cd');
         if (bCd) bCd.textContent = cdTxt;
         if (pCd) pCd.textContent = cdTxt;
+        if (isLockedAt(nowMs) && state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
       }, 1000);
     }
     if (!state.livePollId) {
       state.livePollId = setInterval(function () {
+        if (typeof document !== 'undefined' && (document.hidden || (document.visibilityState && document.visibilityState !== 'visible'))) return;
+        if (!isSr6TabActive()) return;
         if (isLockedAt(Date.now()) && state.sourceMode === 'supabase') {
           fetchStatusFromServer();
         }
       }, 30000);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && isSr6TabActive() && isLockedAt(Date.now()) && state.sourceMode === 'supabase') {
+          fetchStatusFromServer();
+        }
+      });
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('bnbc:trial-results-updated', function () {
@@ -1203,6 +1244,9 @@
     EVENT_TITLE: EVENT_TITLE,
     DEADLINE_ISO: DEADLINE_ISO,
     DEADLINE_MS: DEADLINE_MS,
+    PRELIM_COUNT: PRELIM_COUNT,
+    MAIN_CARD_START_ISO: MAIN_CARD_START_ISO,
+    CARD_ORDER: CARD_ORDER,
     MEMBERS: MEMBERS,
     BOUTS: BOUTS,
     getEventSuperUpsetBoutId: getEventSuperUpsetBoutId,
@@ -1213,6 +1257,19 @@
     maskSubmissionsForViewer: maskSubmissionsForViewer,
     scoreMemberPick: scoreMemberPick,
     scoreAllMembers: scoreAllMembers,
+    mergeLatestLiveMeta: function (draftResults, latestResults) {
+      var out = JSON.parse(JSON.stringify(draftResults || {}));
+      var latestLive = (latestResults && typeof latestResults.__live === 'object') ? latestResults.__live : null;
+      if (latestLive) {
+        var draftLive = (out.__live && typeof out.__live === 'object') ? out.__live : {};
+        var latestTs = Date.parse(latestLive.updatedAt || '') || 0;
+        var draftTs = Date.parse(draftLive.updatedAt || '') || 0;
+        if (!out.__live || latestTs >= draftTs) {
+          out.__live = JSON.parse(JSON.stringify(latestLive));
+        }
+      }
+      return out;
+    },
     getLiveSnapshot: getLiveSnapshot,
     toggleLiveBout: toggleLiveBout,
     refresh: fetchStatusFromServer,

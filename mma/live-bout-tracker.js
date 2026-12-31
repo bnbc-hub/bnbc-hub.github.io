@@ -1,11 +1,13 @@
 /* ============================================================================
- * BNBC v194 · 공통 실시간 진행 경기 빨간 LIVE 게이지 모듈
+ * BNBC v196 · 공통 실시간 진행 경기 빨간 LIVE 게이지 모듈
  * 적용: 초 RIZIN.6 시험예측 + 향후 모든 승부예측 대회(픽 제출 / 2027 시즌)
  * - 3단계 연동:
  *   1) UFC: ESPN Scoreboard state(pre/in/post, period, displayClock) 자동 반영
  *   2) 비-UFC: data/trial_results.json (status, currentBoutId, source, updatedAt)
  *   3) 전 PIN 유저 1클릭 LIVE 지정 (Supabase bnbc_trial_results JSON 내 __live 저장, 스키마 변경 0건)
- * - 미확정 시: 대회 시작 시각 기준 시간 추정(약 #N) 점선/주황 표시 (확정 LIVE와 명확히 구분)
+ * - 시간 추정 기본값 (전 대회 공통):
+ *   - cardOrder: 'bottom_to_top' (#8 → #7 → ... → #1 역순 상향 진행)
+ *   - prelimCount / mainCardStartIso 지원 (오프닝·언더카드 진행 중에는 메인 예측 경기 전부 대기 표시)
  * ============================================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -18,7 +20,9 @@
 
   var LIVE_META_KEY = '__live';
   var DEFAULT_EST_MINUTES_PER_BOUT = 22;
-  var STYLE_ID = 'bnbc-live-bout-tracker-css-v194';
+  var DEFAULT_PRELIM_MINUTES_PER_BOUT = 20;
+  var DEFAULT_CARD_ORDER = 'bottom_to_top';
+  var STYLE_ID = 'bnbc-live-bout-tracker-css-v196';
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -34,6 +38,7 @@
     if (v === 'live' || v === 'in' || v === 'in_progress' || v === 'active') return 'live';
     if (v === 'final' || v === 'post' || v === 'completed' || v === 'finished' || v === 'done') return 'final';
     if (v === 'estimated' || v === 'est') return 'estimated';
+    if (v === 'prelim' || v === 'opening') return 'prelim';
     return 'upcoming';
   }
 
@@ -61,7 +66,7 @@
       '.bnbc-live-badge.is-live .bnbc-live-dot{width:6px;height:6px;border-radius:999px;background:#fff;animation:bnbcLivePulse 1.1s ease-in-out infinite;}',
       '.bnbc-live-badge.is-final{background:#dcfce7;color:#166534;border:1px solid #86efac;}',
       '.bnbc-live-badge.is-upcoming{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}',
-      '.bnbc-live-badge.is-estimated{background:#fffbeb;color:#b45309;border:1px dashed #f59e0b;}',
+      '.bnbc-live-badge.is-estimated,.bnbc-live-badge.is-prelim{background:#fffbeb;color:#b45309;border:1px dashed #f59e0b;}',
       'tr.bnbc-bout-is-live{background:rgba(254,226,226,.42) !important;box-shadow:inset 4px 0 0 #dc2626,inset 0 1px 0 rgba(220,38,38,.45),inset 0 -1px 0 rgba(220,38,38,.45);}',
       'tr.bnbc-bout-is-live>td:first-child{border-left:4px solid #dc2626 !important;}',
       'tr.bnbc-bout-is-estimated{background:rgba(254,243,199,.32) !important;box-shadow:inset 3px 0 0 #f59e0b;}',
@@ -104,6 +109,104 @@
     return map;
   }
 
+  function resolveMainCardStartMs(opts) {
+    var explicitMs = NaN;
+    if (opts.mainCardStartMs != null && isFinite(Number(opts.mainCardStartMs))) {
+      explicitMs = Number(opts.mainCardStartMs);
+    } else if (opts.mainCardStartIso) {
+      explicitMs = Date.parse(String(opts.mainCardStartIso));
+    }
+    if (isFinite(explicitMs)) return explicitMs;
+
+    var startMs = (opts.eventStartMs != null) ? Number(opts.eventStartMs) : NaN;
+    var prelimCount = Math.max(0, Number(opts.prelimCount) || 0);
+    var prelimMin = Number(opts.prelimMinutesPerBout) > 0 ? Number(opts.prelimMinutesPerBout) : DEFAULT_PRELIM_MINUTES_PER_BOUT;
+    if (isFinite(startMs)) {
+      return startMs + (prelimCount * prelimMin * 60000);
+    }
+    return NaN;
+  }
+
+  /*
+   * 전 대회 공통 시간 추정 엔진 (기본: bottom_to_top = #8 → #7 → ... → #1)
+   * prelimCount 또는 mainCardStartIso가 지정된 경우,
+   * 메인카드 시작 시각 전에는 예측 대상 경기를 모두 'upcoming'(대기)으로 유지하고
+   * isPrelimInProgress: true 반환.
+   */
+  function estimateBoutState(bouts, opts) {
+    opts = opts || {};
+    var list = Array.isArray(bouts) ? bouts : [];
+    var nowMs = (opts.nowMs != null) ? Number(opts.nowMs) : Date.now();
+    var startMs = (opts.eventStartMs != null) ? Number(opts.eventStartMs) : NaN;
+    var mainStartMs = resolveMainCardStartMs(opts);
+    var prelimCount = Math.max(0, Number(opts.prelimCount) || 0);
+    var prelimMin = Number(opts.prelimMinutesPerBout) > 0 ? Number(opts.prelimMinutesPerBout) : DEFAULT_PRELIM_MINUTES_PER_BOUT;
+    var estMin = Number(opts.estMinutesPerBout) > 0 ? Number(opts.estMinutesPerBout) : DEFAULT_EST_MINUTES_PER_BOUT;
+    var cardOrder = opts.cardOrder === 'top_to_bottom' ? 'top_to_bottom' : DEFAULT_CARD_ORDER;
+
+    if (!list.length) {
+      return { isPrelimInProgress: false, isEstimated: false, estimatedBoutId: '', estimatedOrder: null, estimatedPrelimOrder: null, cardOrder: cardOrder, mainCardStartMs: mainStartMs };
+    }
+
+    // Event hasn't started yet
+    if (isFinite(startMs) && nowMs < startMs) {
+      return { isPrelimInProgress: false, isEstimated: false, estimatedBoutId: '', estimatedOrder: null, estimatedPrelimOrder: null, cardOrder: cardOrder, mainCardStartMs: mainStartMs };
+    }
+
+    // Opening/prelim card is in progress (before main card starts)
+    if (isFinite(mainStartMs) && nowMs < mainStartMs) {
+      var prelimElapsedMin = isFinite(startMs) ? Math.max(0, (nowMs - startMs) / 60000) : 0;
+      var estPrelimOrder = prelimCount > 0 ? Math.min(prelimCount, Math.floor(prelimElapsedMin / prelimMin) + 1) : null;
+      return {
+        isPrelimInProgress: true,
+        isEstimated: false,
+        estimatedBoutId: '',
+        estimatedOrder: null,
+        estimatedPrelimOrder: estPrelimOrder,
+        cardOrder: cardOrder,
+        mainCardStartMs: mainStartMs
+      };
+    }
+
+    if (!isFinite(mainStartMs)) {
+      return { isPrelimInProgress: false, isEstimated: false, estimatedBoutId: '', estimatedOrder: null, estimatedPrelimOrder: null, cardOrder: cardOrder, mainCardStartMs: NaN };
+    }
+
+    // Main card elapsed: bottom_to_top (#8 -> #7 -> ... -> #1) by default
+    var elapsedMin = Math.max(0, (nowMs - mainStartMs) / 60000);
+    var step = Math.min(list.length - 1, Math.floor(elapsedMin / estMin));
+    var estIdx = (cardOrder === 'bottom_to_top') ? (list.length - 1 - step) : step;
+    var estBout = list[estIdx];
+    var estId = String(estBout.id || estBout.boutId || ('bout_' + (estIdx + 1)));
+    var estOrder = estBout.order != null ? estBout.order : (estIdx + 1);
+
+    return {
+      isPrelimInProgress: false,
+      isEstimated: true,
+      estimatedBoutId: estId,
+      estimatedOrder: estOrder,
+      estimatedPrelimOrder: null,
+      cardOrder: cardOrder,
+      mainCardStartMs: mainStartMs
+    };
+  }
+
+  function getNextBoutId(bouts, currentBoutId, opts) {
+    opts = opts || {};
+    var list = Array.isArray(bouts) ? bouts : [];
+    if (!list.length) return '';
+    var cardOrder = opts.cardOrder === 'top_to_bottom' ? 'top_to_bottom' : DEFAULT_CARD_ORDER;
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      var bid = String(list[i].id || list[i].boutId || ('bout_' + (i + 1)));
+      if (bid === String(currentBoutId)) { idx = i; break; }
+    }
+    if (idx < 0) return '';
+    var nextIdx = (cardOrder === 'bottom_to_top') ? (idx - 1) : (idx + 1);
+    if (nextIdx < 0 || nextIdx >= list.length) return '';
+    return String(list[nextIdx].id || list[nextIdx].boutId || ('bout_' + (nextIdx + 1)));
+  }
+
   function resolveBoutStatuses(bouts, opts) {
     opts = opts || {};
     var list = Array.isArray(bouts) ? bouts : [];
@@ -117,6 +220,7 @@
     var liveCount = 0;
     var confirmedAny = false;
     var activeSource = '';
+    var cardOrder = opts.cardOrder === 'top_to_bottom' ? 'top_to_bottom' : DEFAULT_CARD_ORDER;
 
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
@@ -172,29 +276,33 @@
     // 4) Time-based estimation fallback ONLY when zero bouts are confirmed live/final
     var estimatedBoutId = '';
     var isEstimated = false;
-    var nowMs = (opts.nowMs != null) ? Number(opts.nowMs) : Date.now();
-    var startMs = (opts.eventStartMs != null) ? Number(opts.eventStartMs) : NaN;
-    var estMin = Number(opts.estMinutesPerBout) > 0 ? Number(opts.estMinutesPerBout) : DEFAULT_EST_MINUTES_PER_BOUT;
+    var isPrelimInProgress = false;
+    var estimatedPrelimOrder = null;
+    var mainCardStartMs = resolveMainCardStartMs(opts);
 
-    if (!confirmedAny && list.length > 0 && isFinite(startMs) && nowMs >= startMs) {
-      var elapsedMin = Math.max(0, (nowMs - startMs) / 60000);
-      var estIdx = Math.min(list.length - 1, Math.floor(elapsedMin / estMin));
-      var estBout = list[estIdx];
-      estimatedBoutId = String(estBout.id || estBout.boutId || ('bout_' + (estIdx + 1)));
-      isEstimated = true;
-      statuses[estimatedBoutId] = 'estimated';
-      detailById[estimatedBoutId] = {
-        status: 'estimated',
-        source: 'time_estimate',
-        period: null,
-        clock: '',
-        order: estBout.order != null ? estBout.order : (estIdx + 1)
-      };
+    if (!confirmedAny && list.length > 0) {
+      var est = estimateBoutState(list, opts);
+      isPrelimInProgress = est.isPrelimInProgress;
+      estimatedPrelimOrder = est.estimatedPrelimOrder;
+      isEstimated = est.isEstimated;
+      estimatedBoutId = est.estimatedBoutId;
+      if (isEstimated && estimatedBoutId) {
+        statuses[estimatedBoutId] = 'estimated';
+        detailById[estimatedBoutId] = {
+          status: 'estimated',
+          source: 'time_estimate',
+          period: null,
+          clock: '',
+          order: est.estimatedOrder
+        };
+      }
     }
 
     var currentId = liveBoutId || estimatedBoutId || '';
     var currentOrder = currentId && detailById[currentId] ? detailById[currentId].order : null;
-    var mode = confirmedAny ? (activeSource || meta.source || 'confirmed') : (isEstimated ? 'estimated' : 'upcoming');
+    var mode = confirmedAny
+      ? (activeSource || meta.source || 'confirmed')
+      : (isPrelimInProgress ? 'prelim' : (isEstimated ? 'estimated' : 'upcoming'));
 
     return {
       statuses: statuses,
@@ -202,6 +310,11 @@
       liveBoutId: liveBoutId,
       estimatedBoutId: estimatedBoutId,
       isEstimated: isEstimated,
+      isPrelimInProgress: isPrelimInProgress,
+      estimatedPrelimOrder: estimatedPrelimOrder,
+      prelimCount: Math.max(0, Number(opts.prelimCount) || 0),
+      cardOrder: cardOrder,
+      mainCardStartMs: mainCardStartMs,
       confirmedAny: confirmedAny,
       finalCount: finalCount,
       liveCount: liveCount,
@@ -224,7 +337,6 @@
     var markPrevFinal = opts.markPreviousFinal !== false;
 
     if (prevLiveId && prevLiveId === targetId) {
-      // Toggle off current LIVE bout
       delete nextStatuses[targetId];
       next[LIVE_META_KEY] = {
         liveBoutId: '',
@@ -264,6 +376,9 @@
     if (st === 'final') {
       return '<span class="bnbc-live-badge is-final">종료</span>';
     }
+    if (st === 'prelim') {
+      return '<span class="bnbc-live-badge is-prelim">오프닝·언더카드 진행 중</span>';
+    }
     if (st === 'estimated') {
       return '<span class="bnbc-live-badge is-estimated">진행 추정' + (detail.order ? ' 약 #' + escHtml(detail.order) : '') + '</span>';
     }
@@ -290,8 +405,9 @@
     var livePct = (total > 0 && snap.liveBoutId) ? Math.max(8, Math.round((1 / total) * 100)) : 0;
     if (finalPct + livePct > 100) livePct = Math.max(0, 100 - finalPct);
     var estPct = (total > 0 && !snap.confirmedAny && snap.isEstimated) ? Math.max(8, Math.round((1 / total) * 100)) : 0;
+    var prelimPct = (!snap.confirmedAny && snap.isPrelimInProgress) ? 12 : 0;
 
-    var wrapCls = 'bnbc-live-summary' + (snap.liveBoutId ? ' has-live' : (snap.isEstimated ? ' has-est' : ''));
+    var wrapCls = 'bnbc-live-summary' + (snap.liveBoutId ? ' has-live' : ((snap.isEstimated || snap.isPrelimInProgress) ? ' has-est' : ''));
     var statusLabel = '';
     if (snap.liveBoutId) {
       statusLabel = getBoutLiveBadgeHtml('live', snap.detailById[snap.liveBoutId]) +
@@ -300,9 +416,12 @@
       statusLabel = getBoutLiveBadgeHtml('final') + ' <span>전체 ' + total + ' / ' + total + '경기 종료</span>';
     } else if (snap.finalCount > 0) {
       statusLabel = getBoutLiveBadgeHtml('final') + ' <span>' + snap.finalCount + ' / ' + total + '경기 종료 · 다음 경기 대기 중</span>';
+    } else if (snap.isPrelimInProgress) {
+      var prelimTxt = '오프닝·언더카드 진행 중 (메인 ' + total + '경기 시작 전)';
+      statusLabel = getBoutLiveBadgeHtml('prelim') + ' <span>' + prelimTxt + '</span>';
     } else if (snap.isEstimated) {
       statusLabel = getBoutLiveBadgeHtml('estimated', { order: snap.currentOrder }) +
-        ' <span>대회 진행 추정 (약 <strong>#' + escHtml(snap.currentOrder || 1) + '</strong> · 확정 LIVE 미지정)</span>';
+        ' <span>메인카드 진행 추정 (약 <strong>#' + escHtml(snap.currentOrder || total) + '</strong> · 확정 LIVE 미지정)</span>';
     } else {
       statusLabel = getBoutLiveBadgeHtml('upcoming') + ' <span>0 / ' + total + '경기 종료 · 대회 시작 대기</span>';
     }
@@ -310,7 +429,7 @@
     var metaTxt = '';
     if (snap.updatedBy) {
       metaTxt = '전 PIN 동기화 · ' + escHtml(snap.updatedBy);
-    } else if (snap.mode === 'estimated') {
+    } else if (snap.mode === 'prelim' || snap.mode === 'estimated') {
       metaTxt = '결과 입력 패널에서 1클릭 LIVE 지정 가능';
     } else if (snap.source && snap.source.indexOf('espn') >= 0) {
       metaTxt = 'ESPN 자동 연동';
@@ -321,7 +440,7 @@
     }
 
     return (
-      '<div class="' + wrapCls + '" data-bnbc-live-bar="v194">' +
+      '<div class="' + wrapCls + '" data-bnbc-live-bar="v196">' +
         '<div class="bnbc-live-summary-top">' +
           '<div class="bnbc-live-summary-text">' + statusLabel + '</div>' +
           (metaTxt ? '<span class="bnbc-live-summary-meta">' + metaTxt + '</span>' : '') +
@@ -330,6 +449,7 @@
           '<div class="bnbc-live-seg-final" style="width:' + finalPct + '%"></div>' +
           (livePct > 0 ? '<div class="bnbc-live-seg-live" style="width:' + livePct + '%"></div>' : '') +
           (estPct > 0 ? '<div class="bnbc-live-seg-est" style="width:' + estPct + '%"></div>' : '') +
+          (prelimPct > 0 ? '<div class="bnbc-live-seg-est" style="width:' + prelimPct + '%"></div>' : '') +
         '</div>' +
       '</div>'
     );
@@ -338,12 +458,17 @@
   injectStyles();
 
   return {
-    VERSION: '194',
+    VERSION: '196',
     LIVE_META_KEY: LIVE_META_KEY,
+    DEFAULT_CARD_ORDER: DEFAULT_CARD_ORDER,
     DEFAULT_EST_MINUTES_PER_BOUT: DEFAULT_EST_MINUTES_PER_BOUT,
+    DEFAULT_PRELIM_MINUTES_PER_BOUT: DEFAULT_PRELIM_MINUTES_PER_BOUT,
     normStatus: normStatus,
     injectStyles: injectStyles,
     extractLiveMeta: extractLiveMeta,
+    resolveMainCardStartMs: resolveMainCardStartMs,
+    estimateBoutState: estimateBoutState,
+    getNextBoutId: getNextBoutId,
     resolveBoutStatuses: resolveBoutStatuses,
     applyLiveToggle: applyLiveToggle,
     getBoutLiveBadgeHtml: getBoutLiveBadgeHtml,
