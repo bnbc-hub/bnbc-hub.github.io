@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v205 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v207 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -559,7 +559,7 @@
       ? ('#' + (BOUTS.findIndex(function (x) { return x.id === nextMeta.liveBoutId; }) + 1) + ' LIVE 지정 완료! (전 PIN 유저 실시간 동기화)')
       : 'LIVE 지정 해제 완료';
 
-    // v205: sanitize non-score outcomes (NC/DRAW/OFF) & ensure manualOverride/locked flags
+    // v207: sanitize non-score outcomes (NC/DRAW/OFF) & ensure manualOverride/locked flags
     for (var bi = 0; bi < BOUTS.length; bi++) {
       var bidKey = BOUTS[bi].id;
       var entry = nextResults[bidKey];
@@ -645,9 +645,9 @@
 
   function ensureMatrixStyle() {
     if (typeof document === 'undefined' || !document.head) return;
-    if (document.getElementById('sr6-matrix-css-v205')) return;
+    if (document.getElementById('sr6-matrix-css-v207')) return;
     var st = document.createElement('style');
-    st.id = 'sr6-matrix-css-v205';
+    st.id = 'sr6-matrix-css-v207';
     st.textContent =
       '.sr6-matrix-table{min-width:940px;border-collapse:separate;border-spacing:0;}' +
       '.sr6-matrix-table td.sr6-bout-col{font-weight:800;white-space:nowrap;vertical-align:top;min-width:210px;}' +
@@ -1182,7 +1182,7 @@
       '</tr>';
     }).join('');
 
-    // 공개 매트릭스 (마감 후 자동 공개, 마감 전에는 본인 픽만 표시) · v205 가독성 업그레이드
+    // 공개 매트릭스 (마감 후 자동 공개, 마감 전에는 본인 픽만 표시) · v207 가독성 업그레이드
     var matrixHtml = '';
     if (locked || state.submissions.some(function (s) { return !!s.picks; })) {
       ensureMatrixStyle();

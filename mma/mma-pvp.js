@@ -1031,38 +1031,45 @@
   }
 
   function computeTitlePriorityMetrics(fighter) {
+    // v206: 타이틀전 우선권은 100% BB LIVE 전용 기록만 집계 (BB 스파링 및 평소 AI 스파링 완전 제외)
     const f = ensureFighterPvpFields(Object.assign({}, fighter || {}));
-    const wins = Number(f.wins) || 0;
-    const losses = Number(f.losses) || 0;
-    const total = wins + losses;
-    const winStreak = Number(f.winStreak) || 0;
-    const finishes = Number(f.finishes) || 0;
+    const lr = (f.bbLiveRecord && typeof f.bbLiveRecord === "object") ? f.bbLiveRecord : null;
+    const wins = lr ? (Number(lr.w ?? lr.wins ?? 0) || 0) : 0;
+    const losses = lr ? (Number(lr.l ?? lr.losses ?? 0) || 0) : 0;
+    const draws = lr ? (Number(lr.d ?? lr.draws ?? 0) || 0) : 0;
+    const total = wins + losses + draws;
+    const winStreak = lr ? (Number(lr.streak ?? lr.winStreak ?? 0) || 0) : 0;
+    const finishes = lr ? (Number(lr.fin ?? lr.finishes ?? ((Number(lr.ko) || 0) + (Number(lr.sub) || 0))) || 0) : 0;
     const finishRate = wins > 0 ? round2((finishes / wins) * 100) : 0;
-    const hist = Array.isArray(f.finishHistory) ? f.finishHistory : [];
+    const rawHist = Array.isArray(f.finishHistory) ? f.finishHistory : [];
+    const hist = rawHist.filter(h => h && !h.isAiRookie && !h.isAiSparring && !h.vsAi && h.source !== "BB_SPARRING" && h.source !== "CASUAL_AI");
     const recentFinishes = hist.slice(0, 3).filter(x => x && classifyFinishMethodV157(x.method) !== "DEC").length;
     const methodCounts = { KO: 0, SUB: 0, TKO: 0, DEC: 0 };
     let weightedWinScore = 0;
-    let aiRookieWins = 0;
-    if (hist.length > 0) {
+    if (hist.length > 0 && wins > 0) {
+      let counted = 0;
       for (const h of hist) {
         if (!h || h.isWin === false) continue;
+        if (counted >= wins) break;
         const mKey = classifyFinishMethodV157(h.method);
         methodCounts[mKey] = (methodCounts[mKey] || 0) + 1;
-        const isAi = Boolean(h.isAiRookie || h.isAiSparring || h.vsAi);
-        if (isAi) aiRookieWins += 1;
-        weightedWinScore += (METHOD_WEIGHTS_V157[mKey] || 1.0) * (isAi ? AI_ROOKIE_MATCH_WEIGHT_V157 : 1.0);
+        weightedWinScore += (METHOD_WEIGHTS_V157[mKey] || 1.0);
+        counted++;
       }
       weightedWinScore = round2(weightedWinScore);
     } else if (wins > 0) {
-      // finishHistory 미기록 계정은 피니시/판정 비율 기반 근사 가중치
-      const estFin = Math.min(wins, finishes);
-      const estDec = Math.max(0, wins - estFin);
-      weightedWinScore = round2(estFin * 3.0 + estDec * 1.0);
+      const lko = lr ? (Number(lr.ko) || 0) : 0;
+      const lsub = lr ? (Number(lr.sub) || 0) : 0;
+      const ldec = lr ? (Number(lr.dec) || Math.max(0, wins - lko - lsub)) : wins;
+      methodCounts.KO = lko;
+      methodCounts.SUB = lsub;
+      methodCounts.DEC = ldec;
+      weightedWinScore = round2(lko * 4.0 + lsub * 3.0 + ldec * 1.0);
     }
-    const elo = Number(f.elo) || PVP_CONFIG.INITIAL_ELO;
+    const liveEloDelta = Number(f.bbLiveEloDelta) || 0;
+    const elo = lr ? Math.max(100, PVP_CONFIG.INITIAL_ELO + liveEloDelta) : (Number(f.elo) || PVP_CONFIG.INITIAL_ELO);
     const streakBonus = computeStreakBonusV170(winStreak);
     const streakBonusScore = Math.round(streakBonus * 1000);
-    // v170 정렬 점수: 연승 + 3연승+ 보너스 + KO(4) > SUB(3) > TKO(2) > DEC(1) (AI 루키전 ×0.35) + 피니쉬 수 + 피니쉬율 + 최근 피니쉬 + ELO
     const score = winStreak * 10000 + Math.round((weightedWinScore + streakBonus) * 1000) + finishes * 200 + Math.round(finishRate * 3) + recentFinishes * 50 + Math.round(elo * 0.1);
     return {
       fighterId: f.id,
@@ -1074,9 +1081,10 @@
       recentFinishes,
       weightedWinScore,
       methodCounts,
-      aiRookieWins,
+      aiRookieWins: 0,
       wins,
       losses,
+      draws,
       totalFights: total,
       elo,
       score
