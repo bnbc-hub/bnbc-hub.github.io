@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v196 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v201 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -559,9 +559,24 @@
       ? ('#' + (BOUTS.findIndex(function (x) { return x.id === nextMeta.liveBoutId; }) + 1) + ' LIVE 지정 완료! (전 PIN 유저 실시간 동기화)')
       : 'LIVE 지정 해제 완료';
 
+    // v201: sanitize non-score outcomes (NC/DRAW/OFF) & ensure manualOverride/locked flags
+    for (var bi = 0; bi < BOUTS.length; bi++) {
+      var bidKey = BOUTS[bi].id;
+      var entry = nextResults[bidKey];
+      if (!entry || !entry.winner) continue;
+      if (isNonScoreWinner(entry.winner)) {
+        entry.method = '';
+      }
+      if (entry.manualOverride === true || entry.locked === true) {
+        entry.manualOverride = true;
+        entry.locked = true;
+        entry.sourceType = 'manual';
+      }
+    }
+
     if (state.sourceMode === 'supabase') {
       var live = window.BNBC_SUPABASE_LIVE;
-      fetch(live.url + '/rest/v1/rpc/set_bnbc_trial_results', {
+      fetch(live.url + '/rest/v1/rpc/set_bnbc_manual_results_v201', {
         method: 'POST',
         headers: live.getHeaders(),
         body: JSON.stringify({
@@ -607,6 +622,25 @@
       return live.getAuthenticatedMember();
     }
     return null;
+  }
+
+  function isPadoAuth(auth) {
+    if (!auth) return false;
+    var nick = String(auth.name || auth.nickname || '').trim().toLowerCase().replace(/[\s_]+/g, '');
+    return nick === 'pado';
+  }
+
+  function isNonScoreWinner(w) {
+    return w === 'NC' || w === 'DRAW' || w === 'OFF';
+  }
+
+  function formatResultBadgeText(res, bout) {
+    if (!res || !res.winner) return '';
+    if (res.winner === 'NC') return 'NC (무효 · 채점 제외)';
+    if (res.winner === 'DRAW') return '무승부 (채점 제외)';
+    if (res.winner === 'OFF') return '취소/OFF (채점 제외)';
+    var wName = res.winner === 'A' ? bout.fighterA.name : bout.fighterB.name;
+    return wName + (res.method ? ' (' + res.method + ')' : '');
   }
 
   function readLocalStore() {
@@ -796,13 +830,13 @@
 
   function saveAdminResults() {
     var auth = getAuth();
-    if (!auth) {
-      setStatus('결과 입력·정산은 PIN 인증 후 사용할 수 있습니다.', 'warn');
+    if (!isPadoAuth(auth)) {
+      setStatus('Pado 전용 기능입니다. 다른 계정은 수동 결과를 저장할 수 없습니다.', 'err');
       renderAll();
       return;
     }
     var nextResults = JSON.parse(JSON.stringify(state.adminDraftResults || {}));
-    // v196 P1: Preserve latest __live metadata so saving bout results never overwrites another user's 1-click LIVE toggle
+    // v199 P1: Preserve latest __live metadata so saving bout results never overwrites another user's 1-click LIVE toggle
     var latestLive = (state.results && typeof state.results.__live === 'object') ? state.results.__live : null;
     if (latestLive) {
       var draftLive = (nextResults.__live && typeof nextResults.__live === 'object') ? nextResults.__live : {};
@@ -926,7 +960,10 @@
       var d = draft[b.id] || { winner: '', method: '' };
       var res = state.results[b.id] || null;
       var resTxt = (res && res.winner)
-        ? '<div style="margin-top:4px;font-size:0.72rem;font-weight:800;color:#047857;">공식 결과: ' + escHtml(res.winner === 'A' ? b.fighterA.name : b.fighterB.name) + (res.method ? ' (' + escHtml(res.method) + ')' : '') + '</div>'
+        ? '<div style="margin-top:4px;font-size:0.72rem;font-weight:800;color:' + (isNonScoreWinner(res.winner) ? '#b45309' : '#047857') + ';">' +
+            (res.manualOverride ? '🔒 수동 확정: ' : '공식 결과: ') + escHtml(formatResultBadgeText(res, b)) +
+            (res.note ? ' · ' + escHtml(res.note) : '') +
+          '</div>'
         : '';
 
       function pickBtn(side, fighter, role, label, odds) {
@@ -1037,24 +1074,40 @@
 
     // 운영자 결과 입력 / 배당 지정 모달 인라인 섹션
     var adminHtml = '';
-    if (state.adminOpen) {
+    if (state.adminOpen && isPadoAuth(auth)) {
       var adminRows = BOUTS.map(function (b) {
         var r = state.adminDraftResults[b.id] || {};
         var o = state.adminDraftOdds[b.id] || {};
         var isCurLive = (liveSnap.liveBoutId === b.id);
+        var hasWinnerSide = (r.winner === 'A' || r.winner === 'B');
+        var isLockedManual = (r.manualOverride === true || r.locked === true);
         return '<tr>' +
           '<td style="font-weight:800;">#' + b.order + ' ' + escHtml(b.fighterA.name) + ' vs ' + escHtml(b.fighterB.name) + '</td>' +
           '<td class="center"><button type="button" class="bnbc-live-toggle-btn' + (isCurLive ? ' is-active' : '') + '" data-sr6-live-toggle="' + b.id + '">' + (isCurLive ? '● LIVE 해제' : 'LIVE 지정') + '</button></td>' +
-          '<td><select class="pick-select" data-sr6-res-w="' + b.id + '"><option value="">미확정</option><option value="A"' + (r.winner === 'A' ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + '</option><option value="B"' + (r.winner === 'B' ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + '</option></select></td>' +
-          '<td><select class="pick-select" data-sr6-res-m="' + b.id + '"><option value="">—</option><option value="DEC"' + (r.method === 'DEC' ? ' selected' : '') + '>DEC</option><option value="T/KO"' + (r.method === 'T/KO' ? ' selected' : '') + '>T/KO</option><option value="SUB"' + (r.method === 'SUB' ? ' selected' : '') + '>SUB</option></select></td>' +
+          '<td><select class="pick-select" data-sr6-res-w="' + b.id + '">' +
+            '<option value=""' + (!r.winner ? ' selected' : '') + '>대기</option>' +
+            '<option value="A"' + (r.winner === 'A' ? ' selected' : '') + '>A승 (' + escHtml(b.fighterA.name) + ')</option>' +
+            '<option value="B"' + (r.winner === 'B' ? ' selected' : '') + '>B승 (' + escHtml(b.fighterB.name) + ')</option>' +
+            '<option value="NC"' + (r.winner === 'NC' ? ' selected' : '') + '>NC (무효)</option>' +
+            '<option value="DRAW"' + (r.winner === 'DRAW' ? ' selected' : '') + '>무승부</option>' +
+            '<option value="OFF"' + (r.winner === 'OFF' ? ' selected' : '') + '>취소 (OFF)</option>' +
+          '</select></td>' +
+          '<td><select class="pick-select" data-sr6-res-m="' + b.id + '"' + (hasWinnerSide ? '' : ' disabled') + '>' +
+            '<option value=""' + (!r.method ? ' selected' : '') + '>해당없음</option>' +
+            '<option value="DEC"' + (r.method === 'DEC' ? ' selected' : '') + '>DEC</option>' +
+            '<option value="T/KO"' + (r.method === 'T/KO' ? ' selected' : '') + '>T/KO</option>' +
+            '<option value="SUB"' + (r.method === 'SUB' ? ' selected' : '') + '>SUB</option>' +
+          '</select></td>' +
+          '<td><input type="text" class="pick-select" style="width:120px;" data-sr6-res-note="' + b.id + '" value="' + escHtml(r.note || '') + '" placeholder="예: 1R 2:14" /></td>' +
+          '<td class="center"><label style="font-size:0.72rem;font-weight:800;white-space:nowrap;"><input type="checkbox" data-sr6-res-lock="' + b.id + '"' + (isLockedManual ? ' checked' : '') + ' /> 잠금</label></td>' +
           '<td><select class="pick-select" data-sr6-ov="' + b.id + '"><option value="">기본 배당</option><option value="A"' + (o.fav === 'A' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독</option><option value="B"' + (o.fav === 'B' && !o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독</option><option value="A_SUPER"' + (o.fav === 'A' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterA.name) + ' 탑독(3x+)</option><option value="B_SUPER"' + (o.fav === 'B' && o.superdog ? ' selected' : '') + '>' + escHtml(b.fighterB.name) + ' 탑독(3x+)</option><option value="NEUTRAL"' + (o.mode === 'neutral' ? ' selected' : '') + '>중립</option></select></td>' +
         '</tr>';
       }).join('');
       adminHtml =
         '<div class="card" style="border:2px solid #f59e0b;background:#fffbeb;">' +
-          '<div class="card-head"><div><h2>운영자 결과 입력 · 정산 / 배당 지정</h2><p>공식 결과 저장 시 10인 전체 점수가 자동 계산됩니다. (PIN 인증 필요)</p></div><button type="button" class="seg-btn" id="sr6-admin-close">닫기</button></div>' +
-          '<div class="table-scroll"><table><thead><tr><th>경기</th><th class="center">진행 상태</th><th>공식 승자</th><th>종료 방식</th><th>배당/탑독 오버라이드</th></tr></thead><tbody>' + adminRows + '</tbody></table></div>' +
-          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" class="action-btn emerald" id="sr6-admin-save">결과 저장 · 자동 정산</button></div>' +
+          '<div class="card-head"><div><h2>🔒 Pado 전용 수동 결과 입력 · 정산 / 자동 덮어쓰기 잠금</h2><p><strong>NC(무효) · 무승부 · 취소(OFF)</strong>는 채점에서 자동 제외됩니다. <strong>잠금</strong> 체크 시 <code>manualOverride: true</code> / <code>locked: true</code>가 저장되어 자동 크롤러가 덮어쓰지 않습니다. (기존 <code>__live</code> 게이지 상태 자동 보존)</p></div><button type="button" class="seg-btn" id="sr6-admin-close">닫기</button></div>' +
+          '<div class="table-scroll"><table><thead><tr><th>경기</th><th class="center">LIVE</th><th>결과</th><th>상세 방식</th><th>메모(선택)</th><th class="center">수동 확정</th><th>배당 오버라이드</th></tr></thead><tbody>' + adminRows + '</tbody></table></div>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" class="action-btn emerald" id="sr6-admin-save">결과 저장 &amp; 순위 재계산</button></div>' +
         '</div>';
     }
 
@@ -1073,7 +1126,7 @@
             '<span class="status-pill ' + (locked ? 'err' : 'warn') + '" id="sr6-panel-cd">' + escHtml(formatCountdown(Date.now())) + '</span>' +
             '<span class="status-pill ' + (state.sourceMode === 'supabase' ? 'ok' : 'muted') + '">' + (state.sourceMode === 'supabase' ? '실시간 서버 연동' : '로컬 임시 모드') + '</span>' +
             '<button type="button" class="seg-btn" id="sr6-refresh-btn">새로고침</button>' +
-            '<button type="button" class="seg-btn" id="sr6-admin-btn">결과 입력 / 정산</button>' +
+            (isPadoAuth(auth) ? '<button type="button" class="seg-btn" id="sr6-admin-btn" style="border-color:#f59e0b;color:#92400e;font-weight:900;">🔒 Pado 수동 결과 입력</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="odds-color-legend" style="margin:6px 0 10px;">' +
@@ -1142,6 +1195,25 @@
         var id = sel.getAttribute('data-sr6-res-w');
         if (!state.adminDraftResults[id]) state.adminDraftResults[id] = {};
         state.adminDraftResults[id].winner = sel.value;
+        if (sel.value !== 'A' && sel.value !== 'B') {
+          state.adminDraftResults[id].method = '';
+        }
+        renderPanel();
+      };
+    });
+    root.querySelectorAll('[data-sr6-res-note]').forEach(function (inp) {
+      inp.onchange = function () {
+        var id = inp.getAttribute('data-sr6-res-note');
+        if (!state.adminDraftResults[id]) state.adminDraftResults[id] = {};
+        state.adminDraftResults[id].note = inp.value.trim();
+      };
+    });
+    root.querySelectorAll('[data-sr6-res-lock]').forEach(function (cb) {
+      cb.onchange = function () {
+        var id = cb.getAttribute('data-sr6-res-lock');
+        if (!state.adminDraftResults[id]) state.adminDraftResults[id] = {};
+        state.adminDraftResults[id].manualOverride = Boolean(cb.checked);
+        state.adminDraftResults[id].locked = Boolean(cb.checked);
       };
     });
     root.querySelectorAll('[data-sr6-res-m]').forEach(function (sel) {
@@ -1270,6 +1342,8 @@
       }
       return out;
     },
+    isPadoAuth: isPadoAuth,
+    formatResultBadgeText: formatResultBadgeText,
     getLiveSnapshot: getLiveSnapshot,
     toggleLiveBout: toggleLiveBout,
     refresh: fetchStatusFromServer,

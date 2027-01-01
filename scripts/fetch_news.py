@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """
-BNBC MMA v120: 뉴스/유튜브 10슬라이드 히어로 배너 수집 & 한국어 격투기 헤드라인 의역 파이프라인
-- 무료 번역 엔드포인트(MyMemory / Google Translate gtx) 안전 폴백 포함
-- 네트워크 실패 또는 한도 초과 시 UFC/MMA 전문 용어 사전 기반 로컬 의역으로 자동 폴백
-- 파이터명 한글 표기 보정 및 박력 있는 한국어 격투기 헤드라인 후처리
+BNBC MMA v197: 뉴스/유튜브 10슬라이드 히어로 배너 수집 & 한국어 격투기 헤드라인 의역 파이프라인
+- RSS (<item>) 및 Atom/YouTube (<entry>) 모두 파싱 지원
+- pubDate / published / updated 타임스탬프 UTC 정규화 후 최신순 정렬 & 중복 제거
+- 피드별 독립 예외 격리(403/404/타임아웃 시 해당 피드만 건너뛰고 stderr 로그)
+- 무료 번역 엔드포인트(Google Translate gtx / MyMemory) 안전 폴백 + 로컬 격투기 용어 사전
+- --output 지정 시 원자적 파일 저장 (기존 정상 파일 훼손 방지)
 """
 from __future__ import annotations
 
+import argparse
+import email.utils
 import json
+import os
 import re
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-from typing import Dict, List, Tuple
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
 RSS_FEEDS: List[Tuple[str, str, str]] = [
     ("MMA Fighting", "https://www.mmafighting.com/rss/current", "global"),
@@ -106,6 +113,34 @@ MMA_PHRASE_MAP: List[Tuple[str, str]] = [
 ]
 
 
+def parse_published_ts(raw_date: str) -> float:
+    s = str(raw_date or "").strip()
+    if not s:
+        return 0.0
+    try:
+        dt = email.utils.parsedate_to_datetime(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        pass
+    try:
+        iso = s.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return 0.0
+
+
+def format_utc_iso(raw_date: str) -> str:
+    ts = parse_published_ts(raw_date)
+    if ts > 0:
+        return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+    return str(raw_date or "").strip()
+
+
 def is_english_dominant(text: str) -> bool:
     s = str(text or "").strip()
     if not s:
@@ -129,7 +164,7 @@ def apply_mma_postprocess(text: str) -> str:
 def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
     q = urllib.parse.quote(text)
     url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q={q}"
-    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.97"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         if isinstance(data, list) and data and isinstance(data[0], list):
@@ -141,7 +176,7 @@ def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
 def _translate_mymemory(text: str, timeout: float = 4.0) -> str:
     q = urllib.parse.quote(text)
     url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ko"
-    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.20"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.97"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         tr = (data.get("responseData") or {}).get("translatedText") or ""
@@ -170,60 +205,164 @@ def translate_mma_headline(title: str, allow_network: bool = True) -> Dict[str, 
         polished = apply_mma_postprocess(translated)
         return {"ko": polished, "orig": orig}
 
-    # 네트워크 불가 시 로컬 용어 사전 의역 폴백
     local = apply_mma_postprocess(orig)
     return {"ko": local if local != orig else f"[해외 격투기] {orig}", "orig": orig}
 
 
-def parse_rss_items(xml_bytes: bytes, source: str, category: str = "global", limit: int = 10) -> List[Dict[str, str]]:
+def _strip_ns(tag: str) -> str:
+    return tag.split("}", 1)[-1] if "}" in tag else tag
+
+
+def parse_rss_items(
+    xml_bytes: bytes,
+    source: str,
+    category: str = "global",
+    limit: int = 10,
+    allow_network: bool = True,
+) -> List[Dict[str, str]]:
     items: List[Dict[str, str]] = []
     root = ET.fromstring(xml_bytes)
-    for node in root.findall(".//item")[:limit]:
-        raw_title = (node.findtext("title") or "").strip()
-        link = (node.findtext("link") or "").strip()
-        pub = (node.findtext("pubDate") or "").strip()
-        tr = translate_mma_headline(raw_title, allow_network=True)
+
+    # RSS 2.0 <item>
+    rss_nodes = root.findall(".//item")
+    if rss_nodes:
+        for node in rss_nodes[:limit]:
+            raw_title = (node.findtext("title") or "").strip()
+            link = (node.findtext("link") or "").strip()
+            pub = (node.findtext("pubDate") or node.findtext("date") or "").strip()
+            if not raw_title:
+                continue
+            tr = translate_mma_headline(raw_title, allow_network=allow_network)
+            items.append({
+                "source": source,
+                "category": category,
+                "title": tr["ko"],
+                "orig_title": tr["orig"],
+                "url": link,
+                "published_at": format_utc_iso(pub),
+            })
+        return items
+
+    # Atom / YouTube <entry>
+    for elem in root.iter():
+        if _strip_ns(elem.tag) != "entry":
+            continue
+        raw_title = ""
+        link = ""
+        pub = ""
+        for ch in elem:
+            ctag = _strip_ns(ch.tag)
+            if ctag == "title" and ch.text:
+                raw_title = ch.text.strip()
+            elif ctag == "link":
+                href = ch.attrib.get("href") or ""
+                if href:
+                    link = href.strip()
+                elif ch.text:
+                    link = ch.text.strip()
+            elif ctag in ("published", "updated") and ch.text and not pub:
+                pub = ch.text.strip()
+        if not raw_title:
+            continue
+        tr = translate_mma_headline(raw_title, allow_network=allow_network)
         items.append({
             "source": source,
             "category": category,
             "title": tr["ko"],
             "orig_title": tr["orig"],
             "url": link,
-            "published_at": pub,
+            "published_at": format_utc_iso(pub),
         })
+        if len(items) >= limit:
+            break
     return items
 
 
-def build_news_payload(limit_total: int = 10) -> Dict[str, object]:
+def sort_and_dedupe_items(items: List[Dict[str, str]], limit_total: int = 10) -> List[Dict[str, str]]:
+    seen = set()
+    deduped: List[Dict[str, str]] = []
+    for it in sorted(items, key=lambda x: parse_published_ts(x.get("published_at", "")), reverse=True):
+        key = (it.get("url") or "").strip().lower() or re.sub(r"\s+", " ", (it.get("title") or "").strip().lower())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        deduped.append(it)
+        if len(deduped) >= limit_total:
+            break
+    return deduped
+
+
+def build_news_payload(limit_total: int = 10, feeds: Optional[List[Tuple[str, str, str]]] = None) -> Dict[str, object]:
+    active_feeds = feeds if feeds is not None else RSS_FEEDS
     all_items: List[Dict[str, str]] = []
-    for source, url, cat in RSS_FEEDS:
+    feed_status: Dict[str, str] = {}
+
+    for source, url, cat in active_feeds:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.81"})
-            with urllib.request.urlopen(req, timeout=6.0) as resp:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; BNBC-MMA-Hub/1.97)"},
+            )
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
                 status = getattr(resp, "status", resp.getcode())
                 body = resp.read()
-                parsed = parse_rss_items(body, source, cat, limit=6)
+                parsed = parse_rss_items(body, source, cat, limit=8)
+                feed_status[source] = f"ok:{status}:{len(parsed)}"
                 print(
                     f"[fetch_news] {source}: HTTP {status}, parsed {len(parsed)} items",
                     file=sys.stderr,
                 )
                 all_items.extend(parsed)
         except Exception as exc:
+            feed_status[source] = f"error:{type(exc).__name__}"
             print(
                 f"[fetch_news] {source}: FAILED ({type(exc).__name__}: {exc})",
                 file=sys.stderr,
             )
             continue
+
+    top_items = sort_and_dedupe_items(all_items, limit_total=limit_total)
     return {
-        "version": "v181",
+        "version": "v197",
         "updated_at": datetime.now(timezone.utc).isoformat(),
-        "items": all_items[:limit_total],
+        "feed_status": feed_status,
+        "items": top_items,
     }
 
 
-if __name__ == "__main__":
-    payload = build_news_payload(10)
+def atomic_write_json(path: Path, payload: Dict[str, object]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".news_", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Fetch latest BNBC MMA news JSON")
+    parser.add_argument("--output", type=str, default="", help="Optional output path (e.g. data/news.json)")
+    parser.add_argument("--limit", type=int, default=10, help="Max total items")
+    args = parser.parse_args(argv)
+
+    payload = build_news_payload(limit_total=max(1, args.limit))
     if not payload["items"]:
-        print("[fetch_news] ERROR: 0 news items collected across all RSS feeds.", file=sys.stderr)
-        sys.exit(1)
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+        print("[fetch_news] ERROR: 0 news items collected across all feeds.", file=sys.stderr)
+        return 1
+
+    if args.output:
+        atomic_write_json(Path(args.output), payload)
+        print(f"[fetch_news] Wrote {len(payload['items'])} sorted items to {args.output}", file=sys.stderr)
+    else:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
