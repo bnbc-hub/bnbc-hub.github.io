@@ -1433,9 +1433,11 @@
     const combat = { state: "STANDING", pocket: "P3_MID_SHORT", ground: null, cagePress: 0 };
 
     const applyDamage = (target, part, rawDmg, isHeadKOEligible) => {
-      const dmg = Math.max(0, rawDmg * activeDmgScale);
+      const _atkRage211 = (typeof actor !== "undefined" && actor && actor.rageActive) ? 1.18 : 1.0;
+      const dmg = Math.max(0, rawDmg * activeDmgScale * _atkRage211);
       target.damage[part] = (target.damage[part] || 0) + dmg;
       const hpLoss = (dmg / target.maxHp) * 100;
+      try { evaluateRageTriggerV211(target, (typeof actor !== "undefined" ? actor : null), (typeof logs !== "undefined" ? logs : null)); } catch (e) {}
       target.hp = clamp(target.hp - hpLoss, 0, 100);
       if (part === "HEAD") target.headHits += 1;
       if (part === "BODY") target.bodyHits += 1;
@@ -2467,8 +2469,56 @@
     };
   }
 
+
+  // ===== v211: 철권식 레이지 모드 (RAGE MODE) — 공정·결정론적 (BB LIVE 10인 동일 결과) =====
+  const GRADE_RANK_V211 = {
+    LOCAL: 1, ROOKIE: 1,
+    UNDERCARD: 2,
+    MAINCARD: 3, MAIN: 3,
+    TITLE: 4, CONTENDER: 4, CHAMPION: 4,
+    LEGEND: 5,
+  };
+  function normalizeGradeKeyV211(f) {
+    const raw = String((f && (f.effectiveGrade || f.grade)) || "LOCAL").trim().toUpperCase();
+    if (raw === "로컬" || raw === "루키") return "LOCAL";
+    if (raw === "언더카드") return "UNDERCARD";
+    if (raw === "메인카드" || raw === "메인") return "MAINCARD";
+    if (raw === "타이틀" || raw === "챔피언") return "TITLE";
+    if (raw === "레전드") return "LEGEND";
+    return raw;
+  }
+  function getRageThresholdPctV211(fighter, opponent) {
+    const rSelf = GRADE_RANK_V211[normalizeGradeKeyV211(fighter)] || 1;
+    const rOpp = GRADE_RANK_V211[normalizeGradeKeyV211(opponent)] || 1;
+    return (rOpp - rSelf >= 1) ? 20 : 10;
+  }
+  function getRageModifiersV211(fighterState, opponentState) {
+    const thresholdPct = (fighterState && Number(fighterState.rageThreshold)) || getRageThresholdPctV211(fighterState, opponentState);
+    if (fighterState && fighterState.rageActive) {
+      return { active: true, dmgMult: 1.18, finishMult: 1.12, tdEscMult: 1.10, thresholdPct };
+    }
+    return { active: false, dmgMult: 1.0, finishMult: 1.0, tdEscMult: 1.0, thresholdPct };
+  }
+  function evaluateRageTriggerV211(fighterState, opponentState, logs) {
+    if (!fighterState || fighterState.rageTriggered) return false;
+    const maxHp = Number(fighterState.maxHp) || 100;
+    const hpPct = (fighterState.hp != null) ? ((Number(fighterState.hp) / maxHp) * 100) : 100;
+    const thresholdPct = getRageThresholdPctV211(fighterState, opponentState);
+    if (hpPct <= thresholdPct) {
+      fighterState.rageTriggered = true;
+      fighterState.rageActive = true;
+      fighterState.rageThreshold = thresholdPct;
+      if (Array.isArray(logs)) {
+        logs.push(`🔥 [RAGE] ${fighterState.name || "선수"} 레이지 모드 발동! (HP ${Math.max(0, Math.round(hpPct))}% · 기준 ${thresholdPct}%)`);
+      }
+      return true;
+    }
+    return false;
+  }
+
   return {
     POCKETS, POCKET_LABEL, POSITION_LABEL, WEIGHT_RULES, TACTIC_FOCUS, TACTIC_PACE, UFC_FOULS_V117,
-    simulateMatchV2, computeUpsetSubBonusV174, computeComebackKoBonusV174, resimulateFromCoachCommandV175
+    simulateMatchV2, computeUpsetSubBonusV174, computeComebackKoBonusV174, resimulateFromCoachCommandV175,
+    GRADE_RANK_V211, getRageThresholdPctV211, getRageModifiersV211, evaluateRageTriggerV211
   };
 });

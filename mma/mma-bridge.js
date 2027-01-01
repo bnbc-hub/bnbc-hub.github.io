@@ -848,13 +848,13 @@
 
   // v165: 직전 주 LV.1~LV.5 퀴즈 1등 유지 보상 서버 DB 검증 캐시 (최소 기준 점수 상수화)
   const QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 = {
-    1: 20000,
-    2: 25000,
-    3: 36000,
-    4: 42000,
-    5: 60000
+    1: 18000,
+    2: 23000,
+    3: 26000,
+    4: 38000,
+    5: 55000
   };
-  const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 20000;
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE_V162 = 18000;
   let cachedQuizLevelRewardsV162 = {
     ok: false,
     state: "idle",
@@ -972,13 +972,13 @@
                 const isFirst = userBest > 0 && userBest === topScore;
                 return {
                   level: lv,
-                  min_score: QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 20000,
+                  min_score: QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 18000,
                   top_score: topScore,
                   top_nickname: topRows.length ? topRows.map(function (r) { return String(r.nickname || r.nick || "익명"); }).join(", ") : null,
                   is_tied: topRows.length > 1,
                   user_best_score: userBest,
                   user_is_first: isFirst,
-                  user_qualified: isFirst && userBest >= (QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 20000),
+                  user_qualified: isFirst && userBest >= (QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[lv] || 18000),
                   reward_tickets: 1,
                   reward_cash_man: cashMap[lv]
                 };

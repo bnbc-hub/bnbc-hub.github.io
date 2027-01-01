@@ -1154,6 +1154,24 @@
     };
   }
 
+  function ensureHudStyleV211() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("mma-hud-v211-css")) return;
+    const st = document.createElement("style");
+    st.id = "mma-hud-v211-css";
+    st.textContent = `
+      #tab-mma-gym .mma-oct-bar{position:relative;cursor:help;}
+      #tab-mma-gym .mma-bar-tip-v211{display:none;position:absolute;z-index:80;bottom:calc(100% + 6px);left:0;min-width:210px;max-width:265px;padding:7px 9px;border-radius:8px;background:rgba(15,23,42,0.97);border:1px solid rgba(148,163,184,0.45);color:#f8fafc;font-size:0.68rem;line-height:1.4;font-weight:500;box-shadow:0 8px 20px rgba(0,0,0,0.45);pointer-events:none;white-space:normal;text-align:left;}
+      #tab-mma-gym .mma-oct-side.right .mma-bar-tip-v211{left:auto;right:0;}
+      #tab-mma-gym .mma-oct-bar:hover .mma-bar-tip-v211,#tab-mma-gym .mma-oct-bar:focus-within .mma-bar-tip-v211{display:block;}
+      #tab-mma-gym .mma-bar-tip-v211 strong{color:#fde68a;font-weight:800;}
+      @keyframes mmaRagePulseV211{0%,100%{box-shadow:0 0 8px rgba(239,68,68,0.65),0 0 14px rgba(245,158,11,0.45);}50%{box-shadow:0 0 15px rgba(239,68,68,0.95),0 0 24px rgba(251,191,36,0.85);}}
+      #tab-mma-gym .mma-rage-portrait-v211{border-color:#f59e0b !important;animation:mmaRagePulseV211 1.1s ease-in-out infinite;}
+      #tab-mma-gym .mma-rage-hp-v211{animation:mmaRagePulseV211 1.1s ease-in-out infinite;}
+      #tab-mma-gym .mma-rage-badge-v211{display:inline-block;padding:1px 6px;border-radius:999px;font-size:0.62rem;font-weight:900;background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fff;margin-left:4px;margin-right:4px;letter-spacing:0.03em;box-shadow:0 0 8px rgba(239,68,68,0.7);vertical-align:middle;}
+    `;
+    document.head.appendChild(st);
+  }
   function ensureRankStyleV205() {
     if (typeof document === "undefined" || !document.head) return;
     if (document.getElementById("mma-rank-v205-css")) return;
@@ -1171,6 +1189,29 @@
       .mma-det-grid-v205{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;}
       .mma-det-box-v205{border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:8px 10px;background:rgba(30,41,59,0.5);font-size:0.74rem;line-height:1.45;}
       .mma-det-note-v205{margin-top:6px;font-size:0.68rem;color:#94a3b8;}
+      /* v209: 고대비 다크 테마 가독성 고정 */
+      #tab-mma-gym .mma-unified-rank-v105 .mma-rank-fcell strong,
+      #tab-mma-gym .mma-elo-table-v205 .mma-ftip-trg strong,
+      #tab-mma-gym .mma-champ-slot-body strong,
+      #tab-mma-gym .mma-unified-rank-v105 .mma-table td > strong,
+      #tab-mma-gym .mma-elo-table-v205 td > strong{color:#f8fafc !important;font-weight:700 !important;}
+      #tab-mma-gym .mma-unified-rank-v105 .mma-table td.num strong,
+      #tab-mma-gym .mma-elo-table-v205 td.num strong{color:#e2e8f0 !important;font-weight:700 !important;}
+      #tab-mma-gym .mma-unified-rank-v105 .mma-table td.num.c-mint strong,
+      #tab-mma-gym .mma-elo-table-v205 td.num.c-mint strong{color:#34d399 !important;}
+      #tab-mma-gym .mma-rec-sub-v205,
+      #tab-mma-gym .mma-det-note-v205,
+      #tab-mma-gym .mma-unified-rank-v105 td.c-muted,
+      #tab-mma-gym .mma-elo-table-v205 td .c-muted{color:#94a3b8 !important;}
+      #tab-mma-gym .mma-det-box-v205{color:#e2e8f0 !important;}
+      #tab-mma-gym .mma-det-box-v205 strong{color:#f8fafc !important;}
+      #tab-mma-gym .bnbc-src-badge-v209{display:inline-block;padding:1px 6px;border-radius:999px;font-size:0.62rem;font-weight:800;line-height:1.35;margin-right:4px;vertical-align:middle;}
+      #tab-mma-gym .bnbc-src-badge-v209.live{background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.55);}
+      #tab-mma-gym .bnbc-src-badge-v209.spar{background:rgba(16,185,129,.2);color:#6ee7b7;border:1px solid rgba(16,185,129,.5);}
+      #tab-mma-gym .bnbc-hist-row-v209{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 0;border-bottom:1px dashed rgba(148,163,184,0.16);font-size:0.72rem;}
+      #tab-mma-gym .bnbc-hist-row-v209:last-child{border-bottom:none;}
+      #tab-mma-gym .bnbc-hist-res-v209.win{color:#6ee7b7 !important;font-weight:700;}
+      #tab-mma-gym .bnbc-hist-res-v209.loss{color:#fda4af !important;font-weight:700;}
       @media (max-width:720px){
         .mma-elo-table-v205 th,.mma-elo-table-v205 td{padding:7px 6px;font-size:0.76rem;}
         .mma-rec-sub-v205{font-size:0.6rem;}
@@ -1344,6 +1385,23 @@
     const fl = (typeof window !== "undefined") ? window.BNBC_MMA_FLAIR : null;
     if (fl && typeof fl.sanitizeTauntText === "function") return fl.sanitizeTauntText(raw || "");
     return String(raw || "").replace(/<[^>]*>/g, "").replace(/[\r\n]+/g, " ").trim().slice(0, 30);
+  }
+  function normalizeWeightClassV209(wc) {
+    const s = String(wc || "").trim().toUpperCase();
+    if (s === "HEAVY" || s === "HW" || s === "중량급" || s === "HEAVYWEIGHT") return "HEAVY";
+    if (s === "LIGHT" || s === "LW" || s === "경량급" || s === "LIGHTWEIGHT") return "LIGHT";
+    return s;
+  }
+  function isSameWeightClassV209(fA, fB) {
+    const a = normalizeWeightClassV209((fA && (fA.weightClass || fA.wc)) || fA);
+    const b = normalizeWeightClassV209((fB && (fB.weightClass || fB.wc)) || fB);
+    return Boolean(a && b && a === b);
+  }
+  if (typeof window !== "undefined") {
+    function canStartBbSparringFightV211(status) { const s = String(status || '').trim().toLowerCase(); return s === 'accepted' || s === 'active' || s === 'live'; }
+  window.canStartBbSparringFightV211 = canStartBbSparringFightV211;
+  window.normalizeWeightClassV209 = normalizeWeightClassV209;
+    window.isSameWeightClassV209 = isSameWeightClassV209;
   }
   function collectOfficialMatchesForRivalryV208() {
     const out = [];
@@ -5756,6 +5814,31 @@
     const hpBEl = containerEl.querySelector("#mma-hp-b");
     const stAEl = containerEl.querySelector("#mma-st-a");
     const stBEl = containerEl.querySelector("#mma-st-b");
+    try {
+      ensureHudStyleV211();
+      const _readPct = (el) => { const m = el && el.style && el.style.width ? parseFloat(el.style.width) : 100; return Number.isFinite(m) ? Math.max(0, Math.min(100, Math.round(m))) : 100; };
+      const _fa211 = viewerState.match && viewerState.match.sideA ? viewerState.match.sideA.fighter : null;
+      const _fb211 = viewerState.match && viewerState.match.sideB ? viewerState.match.sideB.fighter : null;
+      const _cb211 = (typeof window !== "undefined") ? (window.MMACombat || window.MMACombatEngine) : null;
+      const _thA = (_cb211 && typeof _cb211.getRageThresholdPctV211 === "function") ? _cb211.getRageThresholdPctV211(_fa211, _fb211) : 10;
+      const _thB = (_cb211 && typeof _cb211.getRageThresholdPctV211 === "function") ? _cb211.getRageThresholdPctV211(_fb211, _fa211) : 10;
+      const _hpAp = _readPct(hpAEl), _hpBp = _readPct(hpBEl), _stAp = _readPct(stAEl), _stBp = _readPct(stBEl);
+      const _tHpA = containerEl.querySelector("#mma-tip-hp-a"), _tHpB = containerEl.querySelector("#mma-tip-hp-b");
+      const _tStA = containerEl.querySelector("#mma-tip-st-a"), _tStB = containerEl.querySelector("#mma-tip-st-b");
+      if (_tHpA) _tHpA.innerHTML = `<strong>HP / 체력 (${_hpAp}%)</strong><br>유효타·강타·그라운드 파운딩·서브미션 압박 시 감소합니다. 기준 <strong>${_thA}% 이하</strong> 도달 시 <strong>레이지 모드</strong>가 발동합니다.`;
+      if (_tHpB) _tHpB.innerHTML = `<strong>HP / 체력 (${_hpBp}%)</strong><br>유효타·강타·그라운드 파운딩·서브미션 압박 시 감소합니다. 기준 <strong>${_thB}% 이하</strong> 도달 시 <strong>레이지 모드</strong>가 발동합니다.`;
+      if (_tStA) _tStA.innerHTML = `<strong>스태미너 / 기력 (${_stAp}%)</strong><br>타격 시도·테이크다운·그래플링 공방·탈출 시 소모되며, 클린치·휴식·라운드 전환 시 회복됩니다. 낮아지면 위력·방어력이 저하됩니다.`;
+      if (_tStB) _tStB.innerHTML = `<strong>스태미너 / 기력 (${_stBp}%)</strong><br>타격 시도·테이크다운·그래플링 공방·탈출 시 소모되며, 클린치·휴식·라운드 전환 시 회복됩니다. 낮아지면 위력·방어력이 저하됩니다.`;
+      const _rA = _hpAp > 0 && _hpAp <= _thA, _rB = _hpBp > 0 && _hpBp <= _thB;
+      const _rbA = containerEl.querySelector("#mma-rage-a"), _rbB = containerEl.querySelector("#mma-rage-b");
+      if (_rbA) { _rbA.style.display = _rA ? "inline-block" : "none"; _rbA.title = `레이지 모드 발동 중 · 기준 ${_thA}% 이하 (데미지 +18% · 피니쉬 +12% · TD/탈출 +10%)`; }
+      if (_rbB) { _rbB.style.display = _rB ? "inline-block" : "none"; _rbB.title = `레이지 모드 발동 중 · 기준 ${_thB}% 이하 (데미지 +18% · 피니쉬 +12% · TD/탈출 +10%)`; }
+      if (hpAEl && hpAEl.parentNode && hpAEl.parentNode.classList) hpAEl.parentNode.classList.toggle("mma-rage-hp-v211", _rA);
+      if (hpBEl && hpBEl.parentNode && hpBEl.parentNode.classList) hpBEl.parentNode.classList.toggle("mma-rage-hp-v211", _rB);
+      const _pA = containerEl.querySelector("#mma-kof-face-a"), _pB = containerEl.querySelector("#mma-kof-face-b");
+      if (_pA && _pA.parentNode && _pA.parentNode.classList) _pA.parentNode.classList.toggle("mma-rage-portrait-v211", _rA);
+      if (_pB && _pB.parentNode && _pB.parentNode.classList) _pB.parentNode.classList.toggle("mma-rage-portrait-v211", _rB);
+    } catch (_e211) {}
     const wedEl = containerEl.querySelector("#mma-wed-countdown");
 
     const wed = getWedLiveClockState();
@@ -6903,7 +6986,54 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           persist();
         }
       } else {
-        // v180: 일반 도전 시 일일 3회 한도 실제 차감 + 실시간 초대 RPC 시도 (미실행 시 로컬 폴백)
+        // v211: 엄격한 실시간 수락 게이트 — 수락(accepted/active/live) 전에는 절대 전투 시작·결과 생성·전적/ELO 변동 금지!
+        if (!isSameWeightClassV209(myF, opp && opp.fighter ? opp.fighter : opp)) {
+          showToast("BB 스파링은 같은 체급끼리만 대결할 수 있습니다.");
+          return { ok: false, reason: "WEIGHT_CLASS_MISMATCH" };
+        }
+        const _bn211 = (typeof window !== "undefined") ? window.BNBC_BB_SPARRING_BANNER : null;
+        const _acceptedStatus211 = opts && opts.roomStatus ? String(opts.roomStatus).toLowerCase() : "";
+        const _isAccepted211 = _acceptedStatus211 === "accepted" || _acceptedStatus211 === "active" || _acceptedStatus211 === "live";
+        if (!_isAccepted211) {
+          const sparRoomId211 = `SPAR_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+          const br = (typeof window !== "undefined") ? window.BNBC_MMA_BRIDGE : null;
+          const curUser211 = (br && typeof br.getCurrentUser === "function") ? br.getCurrentUser() : null;
+          const _wcNorm211 = normalizeWeightClassV209(myF.weightClass || myF.wc);
+          const _taunt211 = getSanitizedTauntV208(selectedSparTauntV208);
+          if (br && typeof br.createSparringInviteV174 === "function") {
+            br.createSparringInviteV174({
+              roomId: sparRoomId211,
+              weekKey: wk180,
+              status: "pending",
+              hostId: String(store.currentUserId || ""),
+              challengerNick: (curUser211 && curUser211.nickname) || String(store.currentUserId || ""),
+              challengerPin: (curUser211 && curUser211.pin) || "",
+              guestId: String(opp.userId || ""),
+              opponentNick: opp.ownerNick || opp.gymName || String(opp.userId || ""),
+              weightClass: _wcNorm211 || "LIGHT",
+              taunt: _taunt211,
+              challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000, weightClass: _wcNorm211, taunt: _taunt211 },
+              opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, grade: opp.fighter.effectiveGrade || opp.fighter.grade, elo: opp.fighter.elo || 1000, weightClass: normalizeWeightClassV209(opp.fighter.weightClass || opp.fighter.wc) } : {},
+              matchSeed: `${wk180}::SPAR::${store.currentUserId || "H"}::${opp.userId || "G"}::${Date.now()}`
+            }).then(() => {
+              if (_bn211 && typeof _bn211.pollOnce === "function") _bn211.pollOnce();
+            }).catch(() => {});
+          }
+          store.pendingSparringRoomsV211 = Array.isArray(store.pendingSparringRoomsV211) ? store.pendingSparringRoomsV211 : [];
+          store.pendingSparringRoomsV211.push({
+            roomId: sparRoomId211,
+            status: "pending",
+            opponentNick: opp.ownerNick || opp.gymName || String(opp.userId || ""),
+            opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, weightClass: normalizeWeightClassV209(opp.fighter.weightClass || opp.fighter.wc) } : {},
+            taunt: _taunt211,
+            createdAt: Date.now()
+          });
+          persist();
+          render();
+          showToast(`${opp.ownerNick || opp.gymName || "상대"}님에게 BB 스파링 신청을 보냈습니다. 상대가 수락하면 시작됩니다.`);
+          return { ok: true, pending: true, status: "pending", roomId: sparRoomId211 };
+        }
+        // 수락 확정(accepted/active/live)된 경우에만 일일 3회 한도 차감 후 전투 시작
         if (pvp && typeof pvp.checkAndConsumeDailySparLimitV177 === "function") {
           const lim = pvp.checkAndConsumeDailySparLimitV177(meAcc, Date.now());
           if (!lim || !lim.ok) {
@@ -6912,27 +7042,6 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           }
           persist();
         }
-        try {
-          const br = (typeof window !== "undefined") ? window.BNBC_MMA_BRIDGE : null;
-          if (br && typeof br.createSparringInviteV174 === "function") {
-            const curUser189 = (typeof br.getCurrentUser === "function") ? br.getCurrentUser() : null;
-            const sparRoomId189 = `SPAR_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-            br.createSparringInviteV174({
-              roomId: sparRoomId189,
-              weekKey: wk180,
-              hostId: String(store.currentUserId || ""),
-              challengerNick: (curUser189 && curUser189.nickname) || String(store.currentUserId || ""),
-              challengerPin: (curUser189 && curUser189.pin) || "",
-              guestId: String(opp.userId || ""),
-              opponentNick: opp.ownerNick || opp.gymName || String(opp.userId || ""),
-              weightClass: myF.weightClass || "LIGHT",
-              taunt: getSanitizedTauntV208(selectedSparTauntV208),
-              challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000, taunt: getSanitizedTauntV208(selectedSparTauntV208) },
-              opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, grade: opp.fighter.effectiveGrade || opp.fighter.grade, elo: opp.fighter.elo || 1000 } : {},
-              matchSeed: `${wk180}::SPAR::${store.currentUserId || "H"}::${opp.userId || "G"}::${Date.now()}`
-            }).catch(() => {});
-          }
-        } catch (e) {}
       }
 
       const roundSec = 300;
@@ -8595,7 +8704,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           const sp = getBbSparringStatusUiV103();
           const cs = getCasualSparringStatusUiV105();
           const selF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
-          const oppPool = selF ? listRealSparringOpponentsV103(selF.weightClass) : [];
+          const oppPool = selF ? listRealSparringOpponentsV103(normalizeWeightClassV209(selF.weightClass || selF.wc)).filter(o => o && o.fighter && isSameWeightClassV209(selF, o.fighter)) : [];
           const showBbCard = activeSubTab !== "casualsparring";
           const showCasualCard = activeSubTab !== "bbsparring";
           const growthHtml = lastSparringGrowthV103 ? (!isPlaybackFinishedV118
@@ -8789,15 +8898,15 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             taunt: _taunt
           });
         })()}
-        <div class="mma-oct-hud kof-hud-v113 kof-hud-v114" style="margin-top:8px;">
+        ${(ensureHudStyleV211(), "")}<div class="mma-oct-hud kof-hud-v113 kof-hud-v114" style="margin-top:8px;">
           <div class="mma-hud-corner red-corner">
             <div class="mma-kof-portrait-wrap mma-tier-frame tier-${esc((getTierMetaV110((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter) ? ((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).effectiveGrade || (viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).grade) : "LOCAL").cssKey || "local").toLowerCase())}">
               <img id="mma-kof-face-a" class="mma-kof-portrait" alt="RED" src="${(viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter) ? getFighterAvatarDataUrlV111((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter), { mode: "bust", corner: "A", w: 56, h: 56, expression: "FIERCE" }) : ""}" />
             </div>
             <div class="mma-oct-side red">
-              <div class="mma-oct-name red"><span class="mma-corner-chip red">RED</span><span class="mma-name-txt">${esc(sideAName)}</span>${sideATierBadge}</div>
-              <div class="mma-oct-bar hp red-hp"><i id="mma-hp-a" style="width:100%;"></i></div>
-              <div class="mma-oct-bar st"><i id="mma-st-a" style="width:100%;"></i></div>
+              <div class="mma-oct-name red"><span class="mma-corner-chip red">RED</span><span class="mma-name-txt">${esc(sideAName)}</span>${sideATierBadge}<span id="mma-rage-a" class="mma-rage-badge-v211" style="display:none;" title="레이지 모드 발동 중">🔥 RAGE</span></div>
+              <div class="mma-oct-bar hp red-hp" tabindex="0" title="HP / 체력: 유효타·강타·그라운드 파운딩·서브미션 압박 시 감소 (기본 10% 이하 / 티어 열세 시 20% 이하 레이지 모드 발동)"><i id="mma-hp-a" style="width:100%;"></i><span class="mma-bar-tip-v211" id="mma-tip-hp-a"><strong>HP / 체력 (100%)</strong><br>유효타·강타·그라운드 파운딩·서브미션 압박 시 감소합니다. 기본 10% 이하(상대보다 티어 1단계+ 열세 시 20% 이하) 도달 시 <strong>레이지 모드</strong>가 발동합니다.</span></div>
+              <div class="mma-oct-bar st" tabindex="0" title="스태미너 / 기력: 타격·테이크다운·그래플링·탈출 시 소모, 클린치·휴식·라운드 전환 시 회복"><i id="mma-st-a" style="width:100%;"></i><span class="mma-bar-tip-v211" id="mma-tip-st-a"><strong>스태미너 / 기력 (100%)</strong><br>타격 시도·테이크다운·그래플링 공방·탈출 시 소모되며, 클린치·휴식·라운드 전환 시 회복됩니다. 낮아지면 위력·방어력이 저하됩니다.</span></div>
             </div>
           </div>
           <div class="mma-oct-clock">
@@ -8808,9 +8917,9 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           </div>
           <div class="mma-hud-corner blue-corner">
             <div class="mma-oct-side right blue">
-              <div class="mma-oct-name blue">${sideBTierBadge}<span class="mma-name-txt">${esc(sideBName)}</span><span class="mma-corner-chip blue">BLUE</span></div>
-              <div class="mma-oct-bar hp blue-hp"><i id="mma-hp-b" style="width:100%; margin-left:auto;"></i></div>
-              <div class="mma-oct-bar st"><i id="mma-st-b" style="width:100%; margin-left:auto;"></i></div>
+              <div class="mma-oct-name blue"><span id="mma-rage-b" class="mma-rage-badge-v211" style="display:none;" title="레이지 모드 발동 중">🔥 RAGE</span>${sideBTierBadge}<span class="mma-name-txt">${esc(sideBName)}</span><span class="mma-corner-chip blue">BLUE</span></div>
+              <div class="mma-oct-bar hp blue-hp" tabindex="0" title="HP / 체력: 유효타·강타·그라운드 파운딩·서브미션 압박 시 감소 (기본 10% 이하 / 티어 열세 시 20% 이하 레이지 모드 발동)"><i id="mma-hp-b" style="width:100%; margin-left:auto;"></i><span class="mma-bar-tip-v211" id="mma-tip-hp-b"><strong>HP / 체력 (100%)</strong><br>유효타·강타·그라운드 파운딩·서브미션 압박 시 감소합니다. 기본 10% 이하(상대보다 티어 1단계+ 열세 시 20% 이하) 도달 시 <strong>레이지 모드</strong>가 발동합니다.</span></div>
+              <div class="mma-oct-bar st" tabindex="0" title="스태미너 / 기력: 타격·테이크다운·그래플링·탈출 시 소모, 클린치·휴식·라운드 전환 시 회복"><i id="mma-st-b" style="width:100%; margin-left:auto;"></i><span class="mma-bar-tip-v211" id="mma-tip-st-b"><strong>스태미너 / 기력 (100%)</strong><br>타격 시도·테이크다운·그래플링 공방·탈출 시 소모되며, 클린치·휴식·라운드 전환 시 회복됩니다. 낮아지면 위력·방어력이 저하됩니다.</span></div>
             </div>
             <div class="mma-kof-portrait-wrap mma-tier-frame tier-${esc((getTierMetaV110((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter) ? ((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter).effectiveGrade || (viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter).grade) : "LOCAL").cssKey || "local").toLowerCase())}">
               <img id="mma-kof-face-b" class="mma-kof-portrait" alt="BLUE" src="${(viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter) ? getFighterAvatarDataUrlV111((viewerState.match && viewerState.match.sideB && viewerState.match.sideB.fighter), { mode: "bust", corner: "B", w: 56, h: 56, expression: "FIERCE" }) : ""}" />
@@ -9006,7 +9115,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
               if ((!lr || lr.state === "idle") && bridge && typeof bridge.refreshQuizLevelRewards === "function") {
                 setTimeout(() => { try { bridge.refreshQuizLevelRewards(false); } catch (e) {} }, 0);
               }
-              const minScoresMap = content.QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 || { 1: 20000, 2: 25000, 3: 36000, 4: 42000, 5: 60000 };
+              const minScoresMap = content.QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 || { 1: 18000, 2: 23000, 3: 26000, 4: 38000, 5: 55000 };
               const wkLabel = (lr && lr.prevWeekKey) ? lr.prevWeekKey : "직전 완료 주";
               const headNote = `<div class="c-muted" style="font-size:0.78rem; margin-bottom:6px;">정산 기준: ${esc(wkLabel)} (KST) · 레벨별 최고점 1등 + 레벨별 최소 점수 이상 (LV.1 20,000 / LV.2 25,000 / LV.3 36,000 / LV.4 42,000 / LV.5 60,000)</div>`;
               const rewards = content.QUIZ_LEVEL_CHAMP_REWARDS || {
@@ -9019,7 +9128,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
               const rowsHtml = [1, 2, 3, 4, 5].map(lv => {
                 const rw = rewards[lv];
                 const row = (lr && Array.isArray(lr.levels)) ? lr.levels.find(x => Number(x && x.level) === lv) : null;
-                const lvMinSc = Number((row && row.min_score) || minScoresMap[lv] || 20000);
+                const lvMinSc = Number((row && row.min_score) || minScoresMap[lv] || 18000);
                 const cKey = (lr && lr.prevWeekKey) ? `QUIZ_LV1ST_${lr.prevWeekKey}_LV${lv}` : "";
                 const claimed = Boolean(cKey && me.claimedRewards && me.claimedRewards[cKey]);
                 let ctrl = "";
@@ -9327,6 +9436,91 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     return rows.map((r, i) => Object.assign(r, { rank: i + 1 }));
   }
 
+  function fmtKstDateV209(ts, fallback) {
+    if (!ts) return fallback || "미상";
+    const ms = typeof ts === "number" ? ts : Date.parse(ts);
+    if (!Number.isFinite(ms) || ms <= 0) return fallback || "미상";
+    const d = new Date(ms + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+  function collectOfficialHistoryForFighterV209(fObj, fighterId, fighterName) {
+    const out = [];
+    const seen = new Set();
+    const fid = String(fighterId || (fObj && fObj.id) || "");
+    const fname = String(fighterName || (fObj && fObj.name) || "").trim();
+    const rawHist = Array.isArray(fObj && fObj.finishHistory) ? fObj.finishHistory : [];
+    for (const h of rawHist) {
+      if (!h || h.isAiRookie || h.isAiSparring || h.source === "CASUAL_AI" || h.mode === "casual_sparring" || h.sparType === "casual_ai") continue;
+      const srcStr = String(h.source || h.mode || h.matchMode || "").toUpperCase();
+      const isSpar = srcStr.includes("SPAR") || srcStr === "BB_SPARRING";
+      const dateTxt = h.dateKst || (h.playedAt || h.timestamp || h.createdAt ? fmtKstDateV209(h.playedAt || h.timestamp || h.createdAt, h.weekKey || "미상") : (h.weekKey || "미상"));
+      const oppName = String(h.opponentName || h.opponent || h.oppName || "상대 선수").trim();
+      const oppGym = String(h.opponentGym || h.oppGym || "").trim();
+      const method = String(h.method || "DEC").toUpperCase();
+      const round = h.round ? `${h.round}R` : "";
+      const key = `${isSpar ? "S" : "L"}::${dateTxt}::${oppName}::${h.isWin ? "W" : "L"}::${method}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ isSpar, dateTxt, oppName, oppGym, isWin: Boolean(h.isWin), method, round, ts: Number(h.playedAt || h.timestamp || 0) || 0 });
+    }
+    const allOff = (typeof collectOfficialMatchesForRivalryV208 === "function") ? collectOfficialMatchesForRivalryV208() : [];
+    for (const m of allOff) {
+      if (!m || !m.result || !m.result.winner) continue;
+      if (m.isAiSparring || m.isAiRookieMatch || m.mode === "casual_sparring" || m.sparType === "casual_ai") continue;
+      const sA = m.sideA || {}, sB = m.sideB || {};
+      const fA = sA.fighter || {}, fB = sB.fighter || {};
+      const idA = String(fA.id || sA.fighterId || "");
+      const idB = String(fB.id || sB.fighterId || "");
+      const nA = String(fA.name || sA.fighterName || "").trim();
+      const nB = String(fB.name || sB.fighterName || "").trim();
+      const isA = (fid && idA === fid) || (!fid && fname && nA === fname);
+      const isB = (fid && idB === fid) || (!fid && fname && nB === fname);
+      if (!isA && !isB) continue;
+      const srcStr = String(m.mode || m.matchMode || m.source || "").toUpperCase();
+      const isSpar = srcStr.includes("SPAR") || srcStr === "BB_SPARRING";
+      const oppName = isA ? (nB || "상대 선수") : (nA || "상대 선수");
+      const oppGym = String(isA ? (sB.gymName || sB.ownerNick || "") : (sA.gymName || sA.ownerNick || "")).trim();
+      const isWin = (isA && m.result.winner === "A") || (isB && m.result.winner === "B");
+      const method = String(m.result.method || "DEC").toUpperCase();
+      const round = m.result.round ? `${m.result.round}R` : "";
+      const dateTxt = m.dateKst || (m.playedAt || m.finishedAt || m.timestamp || m.createdAt ? fmtKstDateV209(m.playedAt || m.finishedAt || m.timestamp || m.createdAt, m.weekKey || "미상") : (m.weekKey || "미상"));
+      const key = `${isSpar ? "S" : "L"}::${dateTxt}::${oppName}::${isWin ? "W" : "L"}::${method}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ isSpar, dateTxt, oppName, oppGym, isWin, method, round, ts: Number(m.playedAt || m.finishedAt || m.timestamp || 0) || 0 });
+    }
+    out.sort((a, b) => (b.ts - a.ts) || String(b.dateTxt).localeCompare(String(a.dateTxt)));
+    return out;
+  }
+  function getUnifiedRowBreakdownV209(row) {
+    const fObj = (row && (row.fighterRef || row.fighter)) || row || {};
+    const base = getFighterOfficialBreakdownV205(fObj);
+    const pct = (w, l, d) => { const t = w + l + d; return t > 0 ? Math.round((w / t) * 100) : 0; };
+    const lw = Number(row.liveW != null ? row.liveW : base.live.w) || 0;
+    const ll = Number(row.liveL != null ? row.liveL : base.live.l) || 0;
+    const ld = Number(row.liveD != null ? row.liveD : base.live.d) || 0;
+    const lfin = Number(row.liveF != null ? row.liveF : base.live.fin) || 0;
+    const lko = Number(base.live.ko) || 0;
+    const lsub = Number(base.live.sub) || 0;
+    const ldec = Math.max(0, lw - lfin);
+    const sw = Number(row.sparW != null ? row.sparW : base.spar.w) || 0;
+    const sl = Number(row.sparL != null ? row.sparL : base.spar.l) || 0;
+    const sd = Number(row.sparD != null ? row.sparD : base.spar.d) || 0;
+    const sfin = Number(row.sparF != null ? row.sparF : base.spar.fin) || 0;
+    const sko = Number(base.spar.ko) || 0;
+    const ssub = Number(base.spar.sub) || 0;
+    const sdec = Math.max(0, sw - sfin);
+    const ow = lw + sw, ol = ll + sl, od = ld + sd, ofin = lfin + sfin;
+    const elo = Number(row.elo != null ? row.elo : base.elo) || 1000;
+    const recentOfficial = collectOfficialHistoryForFighterV209(fObj, row.fighterId || fObj.id, row.name || fObj.name);
+    return {
+      live: { w: lw, l: ll, d: ld, ko: lko, sub: lsub, dec: ldec, fin: lfin, streak: base.live.streak, eloDelta: base.live.eloDelta, winRate: pct(lw, ll, ld) },
+      spar: { w: sw, l: sl, d: sd, ko: sko, sub: ssub, dec: sdec, fin: sfin, streak: base.spar.streak, eloDelta: base.spar.eloDelta, winRate: pct(sw, sl, sd) },
+      official: { w: ow, l: ol, d: od, ko: lko + sko, sub: lsub + ssub, dec: ldec + sdec, fin: ofin, streak: base.official.streak, winRate: pct(ow, ol, od) },
+      elo,
+      recentOfficial
+    };
+  }
   function renderLeagueTab() {
     const { pvp } = getEngines();
     const unifiedEverything = computeUnifiedPinFighterRankingsV105("ALL");
@@ -9359,19 +9553,49 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       : (unifiedRankFilterV105 === "HEAVY"
         ? `<div class="mma-champ-grid-v114 single">${renderChampSlotV114("중량급", champHeavyRow)}</div>`
         : `<div class="mma-champ-grid-v114 both">${renderChampSlotV114("경량급", champLightRow)}${renderChampSlotV114("중량급", champHeavyRow)}</div>`);
-    const renderRankRowV114 = (r) => `<tr class="${r.isChampion ? "is-champ-row" : ""}">
+    const renderDetailAccordionV205 = (detKey, bd, colSpan) => {
+      if (!_expandedRankDetailKeysV205.has(detKey)) return "";
+      const recFmt = (x) => `${x.w}승 ${x.l}패${x.d ? ` ${x.d}무` : ""} (KO ${x.ko} · SUB ${x.sub} · 판정 ${x.dec})`;
+      const histItems = Array.isArray(bd.recentOfficial) ? bd.recentOfficial : [];
+      const histHtml = histItems.length
+        ? histItems.map(h => {
+            const isSpar = Boolean(h.isSpar);
+            const srcBadge = `<span class="bnbc-src-badge-v209 ${isSpar ? "spar" : "live"}">${isSpar ? "BB 스파링" : "BB LIVE"}</span>`;
+            const datePart = `<span style="color:#94a3b8;">${esc(h.dateTxt || h.weekKey || "미상")}</span>`;
+            const oppTxt = h.oppName ? `vs <strong>${esc(h.oppName)}</strong>${h.oppGym ? ` <span style="color:#94a3b8;">(${esc(h.oppGym)})</span>` : ""}` : "";
+            const resTxt = `<span class="bnbc-hist-res-v209 ${h.isWin ? "win" : "loss"}">${h.isWin ? "승" : "패"} · ${esc(h.method || "DEC")}${h.round ? ` ${esc(h.round)}` : ""}</span>`;
+            return `<div class="bnbc-hist-row-v209">${srcBadge}${datePart}${oppTxt}${resTxt}</div>`;
+          }).join("")
+        : `<div class="c-muted">최근 공식 경기 기록 없음</div>`;
+      return `<tr class="mma-rank-detail-row-v205"><td colspan="${colSpan}">
+        <div class="mma-det-grid-v205">
+          <div class="mma-det-box-v205"><strong style="color:#fca5a5 !important;">BB LIVE</strong><div>${recFmt(bd.live)}</div><div>피니쉬 ${bd.live.fin} · 승률 ${bd.live.winRate}% · 연승 ${bd.live.streak}</div></div>
+          <div class="mma-det-box-v205"><strong style="color:#6ee7b7 !important;">BB 스파링 (PvP)</strong><div>${recFmt(bd.spar)}</div><div>피니쉬 ${bd.spar.fin} · 승률 ${bd.spar.winRate}% · 연승 ${bd.spar.streak}</div></div>
+          <div class="mma-det-box-v205"><strong>ELO 기여분</strong><div>기본 1000 · 라이브 ${bd.live.eloDelta >= 0 ? "+" : ""}${bd.live.eloDelta} · 스파링 ${bd.spar.eloDelta >= 0 ? "+" : ""}${bd.spar.eloDelta}</div><div>합산 ELO: <strong class="c-mint">${bd.elo}</strong></div></div>
+          <div class="mma-det-box-v205" style="grid-column:1 / -1;"><strong>상세 공식 상대전적 (BB LIVE · BB 스파링)</strong><div style="margin-top:4px;">${histHtml}</div></div>
+        </div>
+        <div class="mma-det-note-v205">※ 평소 AI 스파링 전적은 공식 승패·피니쉬·ELO·상대전적에서 100% 제외됩니다.</div>
+      </td></tr>`;
+    };
+    const renderRankRowV114 = (r) => {
+      const detKey = `p4p::${r.userId || ""}::${r.fighterId || r.name}`;
+      const isExp = _expandedRankDetailKeysV205.has(detKey);
+      const bd = getUnifiedRowBreakdownV209(r);
+      return `<tr class="${r.isChampion ? "is-champ-row" : ""}">
       <td>${r.rank <= 3 ? `<span class="mma-badge ${r.rank === 1 ? "gold" : "mint"}">#${r.rank}</span>` : `<strong>#${r.rank}</strong>`}</td>
       <td>
         <span class="mma-rank-fcell mma-ftip-trg" ${fighterTipAttrsV139(r.fighterRef || { name: r.name, grade: r.grade, elo: r.elo, flag: r.flag }, r.ownerNick, r.wcLabel, r.sponsor)}>${r.fighterRef ? renderFighterAvatarHtmlV111(r.fighterRef, { mode: "bust", w: 30, h: 30, className: "mma-avatar-bust xs" }) : ""}<strong>${r.flag ? esc(r.flag) + " " : ""}${esc(r.name)}</strong></span>${(typeof window !== "undefined" && window.BNBC_MMA_FLAIR) ? (window.BNBC_MMA_FLAIR.ensureStyle(), window.BNBC_MMA_FLAIR.renderTierAndTitlesHtml(r.fighterRef || r, r.elo, Boolean(r.isChampion))) : ""}
         <span class="mma-badge" style="margin-left:4px;">${esc(r.wcLabel)}</span>
         ${renderTierBadgeV110(r.grade, { hasBlackPot: r.hasBlackPot, sm: true })} ${renderStageBadgeV110(r.stageTier)}
         ${r.suspensionWeeks > 0 ? `<span class="mma-badge red" style="margin-left:2px;">결장 ${r.suspensionWeeks}주</span>` : ""}
+        <button type="button" class="mma-det-btn-v205" data-act="toggleRankDetailV205" data-dkey="${esc(detKey)}">${isExp ? "접기 ▲" : "세부 ▼"}</button>
       </td>
       <td class="c-muted"><div>${esc(r.ownerNick)}</div><div style="margin-top:2px;">${renderSponsorBadgeV142(r.sponsor, false)}</div></td>
       <td class="num"><span class="mma-rec-badge live">${r.liveW}승 ${r.liveL}패${r.liveD ? ` ${r.liveD}무` : ""} · 피니쉬 ${r.liveF}</span></td>
       <td class="num"><span class="mma-rec-badge spar">${r.sparW}승 ${r.sparL}패${r.sparD ? ` ${r.sparD}무` : ""} · 피니쉬 ${r.sparF}</span></td>
       <td class="num c-mint"><strong>${r.elo}</strong></td>
-    </tr>`;
+    </tr>${renderDetailAccordionV205(detKey, bd, 6)}`;
+    };
     ensureRankStyleV205();
     const rankAccountsV128 = (() => {
       try {
@@ -9415,8 +9639,13 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         return getMergedPinAccountsV128();
       }
     })();
-  const lightRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "LIGHT").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
-  const heavyRanks = pvp.computeWeightClassRankings(rankAccountsV128, store.league, "HEAVY").map(r => Object.assign({}, r, { name: (typeof normalizeFighterNameV122 === "function" ? normalizeFighterNameV122(r.name) : r.name) }));
+  // v209: Single Source of Truth — 상단 P4P(unifiedEverything) 오버레이 완료본을 그대로 체급별 필터링 + ELO 정렬
+  const _sortByEloV209 = (arr) => arr
+    .slice()
+    .sort((a, b) => (b.isChampion ? 1 : 0) - (a.isChampion ? 1 : 0) || (b.elo - a.elo) || (b.wins - a.wins) || (b.finishes - a.finishes) || (a.losses - b.losses))
+    .map((r, i) => Object.assign({}, r, { rank: i + 1 }));
+  const lightRanks = _sortByEloV209(unifiedEverything.filter(r => (r.wc || r.weightClass) === "LIGHT"));
+  const heavyRanks = _sortByEloV209(unifiedEverything.filter(r => (r.wc || r.weightClass) === "HEAVY"));
   const gymRanks = pvp.computeGymRankings(rankAccountsV128, store.league).map(g => {
     const srcAcc = Object.values(rankAccountsV128).find(a => a && (a.userId === g.userId || a.memberId === g.userId || a.id === g.userId || a.gymName === g.gymName));
     return Object.assign({}, g, { isPendingJoin: !!(srcAcc && srcAcc.isPendingJoin), sponsor: (srcAcc && srcAcc.sponsor) ? srcAcc.sponsor : null });
@@ -9498,25 +9727,9 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         </div>` : ""}
       </div>`;
 
-    const renderDetailAccordionV205 = (detKey, bd, colSpan) => {
-      if (!_expandedRankDetailKeysV205.has(detKey)) return "";
-      const recFmt = (x) => `${x.w}승 ${x.l}패${x.d ? ` ${x.d}무` : ""} (KO ${x.ko} · SUB ${x.sub} · 판정 ${x.dec})`;
-      const histHtml = bd.recentOfficial.length
-        ? bd.recentOfficial.map(h => `<div>· ${esc(h.weekKey || "-")} ${h.isWin ? "승" : "패"} (${esc(h.method || "DEC")}${h.round ? ` ${h.round}R` : ""})</div>`).join("")
-        : `<div class="c-muted">최근 공식 경기 기록 없음</div>`;
-      return `<tr class="mma-rank-detail-row-v205"><td colspan="${colSpan}">
-        <div class="mma-det-grid-v205">
-          <div class="mma-det-box-v205"><strong class="c-mint">BB LIVE</strong><div>${recFmt(bd.live)}</div><div>피니쉬 ${bd.live.fin} · 승률 ${bd.live.winRate}% · 연승 ${bd.live.streak}</div></div>
-          <div class="mma-det-box-v205"><strong style="color:#60a5fa;">BB 스파링 (PvP)</strong><div>${recFmt(bd.spar)}</div><div>피니쉬 ${bd.spar.fin} · 승률 ${bd.spar.winRate}% · 연승 ${bd.spar.streak}</div></div>
-          <div class="mma-det-box-v205"><strong>ELO 기여분</strong><div>기본 1000 · 라이브 ${bd.live.eloDelta >= 0 ? "+" : ""}${bd.live.eloDelta} · 스파링 ${bd.spar.eloDelta >= 0 ? "+" : ""}${bd.spar.eloDelta}</div><div>합산 ELO: <strong class="c-mint">${bd.elo}</strong></div></div>
-          <div class="mma-det-box-v205"><strong>최근 공식 경기 (최대 3건)</strong>${histHtml}</div>
-        </div>
-        <div class="mma-det-note-v205">※ 평소 AI 스파링 전적은 공식 승패·피니쉬·ELO에서 100% 제외됩니다.</div>
-      </td></tr>`;
-    };
     const rankTable = (title, rows) => `<div class="mma-card mma-elo-card-v205"><div class="mma-card-head"><h3>${title}</h3><span class="c-muted" style="font-size:0.72rem;">공식 BB LIVE + BB 스파링(PvP)만 집계 · 평소 AI 제외</span></div><div style="overflow-x:auto;"><table class="mma-table mma-elo-table-v205"><thead><tr><th style="width:46px;">순위</th><th>파이터 · 체육관</th><th class="num">종합 공식</th><th class="num">BB LIVE</th><th class="num">BB 스파링</th><th class="num" style="width:68px;">ELO</th></tr></thead><tbody>${rows.length ? rows.map(r => {
       const fObj = r.fighter || r.fighterRef || r;
-      const bd = getFighterOfficialBreakdownV205(fObj);
+      const bd = getUnifiedRowBreakdownV209(r);
       const detKey = `elo::${title.includes("중량급") ? "H" : "L"}::${r.userId || ""}::${r.fighterId || r.name}`;
       const isExp = _expandedRankDetailKeysV205.has(detKey);
       const _myF = findMyFighter(store.uiWeekly.selectedFighterId) || getMyFighters()[0];
@@ -9976,7 +10189,15 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
     const _svgTrophyV113 = `<svg class="mma-tab-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 3h10v4a5 5 0 0 1-10 0V3z" fill="#fbbf24" stroke="#78350f" stroke-width="1.1"/><path d="M5 4H3a2 2 0 0 0 2 3M15 4h2a2 2 0 0 1-2 3" fill="none" stroke="#f59e0b" stroke-width="1.3"/><rect x="8.5" y="12" width="3" height="3" fill="#d97706"/><rect x="6" y="15" width="8" height="2" rx="0.8" fill="#fbbf24" stroke="#78350f" stroke-width="0.9"/></svg>`;
     const _liveTabClsV113 = `tab-bblive-v113${_isWedV113 ? " is-live-day" : ""}`;
     const _sparTabClsV113 = `tab-bbspar-v113${_isFriSunV113 ? " is-open-day" : ""}`;
-    containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/6)</button><button class="mma-nav-btn tab-scout-v113 ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">${_svgCardsV113}<span>2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</span></button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${_liveTabClsV113} ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight"><span>4. BB LIVE</span>${_isWedV113 ? `<span class="mma-tab-pill live">LIVE DAY</span>` : ""}</button><button class="mma-nav-btn ${_sparTabClsV113} ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring"><span>5. BB 스파링</span>${_isFriSunV113 ? `<span class="mma-tab-pill open">OPEN</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">6. 스파링</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn tab-hof-v113 ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">${_svgTrophyV113}<span>9. 명예의 전당 (${(me.hallOfFame || []).length})</span></button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
+    containerEl.innerHTML = `<div class="mma-wrap">${renderHud()}${(() => {
+      const pr = (typeof window !== "undefined") ? window.BNBC_MMA_PRESENCE : null;
+      if (!pr || typeof pr.renderHtml !== "function") return "";
+      const hubAcc = (bridge && typeof bridge.getHubAccounts === "function" ? bridge.getHubAccounts() : null) || {};
+      const curU = (bridge && typeof bridge.getCurrentUser === "function") ? bridge.getCurrentUser() : null;
+      const curNick = (curU && (curU.nickname || curU.name)) || (store && store.currentUserId && !/^rival_|guest|anon/i.test(String(store.currentUserId)) ? String(store.currentUserId) : "");
+      const syncSt = (bridge && typeof bridge.getSyncStatus === "function") ? bridge.getSyncStatus() : { ok: false };
+      return pr.renderHtml({ hubAccounts: hubAcc, currentNick: curNick, syncStatus: syncSt, nowMs: Date.now() });
+    })()}<div class="mma-nav mma-nav-9-v105"><button class="mma-nav-btn ${activeSubTab === "roster" ? "active" : ""}" data-act="tab" data-tab="roster">1. 로스터 (${getMyFighters().length}/6)</button><button class="mma-nav-btn tab-scout-v113 ${activeSubTab === "gacha" ? "active" : ""}" data-act="tab" data-tab="gacha">${_svgCardsV113}<span>2. 스카우트 ${me.pendingTray.length ? "(" + me.pendingTray.length + ")" : ""}</span></button><button class="mma-nav-btn ${activeSubTab === "skills" ? "active" : ""}" data-act="tab" data-tab="skills">3. 기술 연구소</button><button class="mma-nav-btn ${_liveTabClsV113} ${activeSubTab === "fight" ? "active" : ""}" data-act="tab" data-tab="fight"><span>4. BB LIVE</span>${_isWedV113 ? `<span class="mma-tab-pill live">LIVE DAY</span>` : ""}</button><button class="mma-nav-btn ${_sparTabClsV113} ${activeSubTab === "bbsparring" ? "active" : ""}" data-act="tab" data-tab="bbsparring"><span>5. BB 스파링</span>${_isFriSunV113 ? `<span class="mma-tab-pill open">OPEN</span>` : ""}</button><button class="mma-nav-btn ${activeSubTab === "casualsparring" ? "active" : ""}" data-act="tab" data-tab="casualsparring">6. 스파링</button><button class="mma-nav-btn ${activeSubTab === "league" ? "active" : ""}" data-act="tab" data-tab="league">7. 통합 랭킹</button><button class="mma-nav-btn ${activeSubTab === "finance" ? "active" : ""}" data-act="tab" data-tab="finance">8. 시설 & 장부</button><button class="mma-nav-btn tab-hof-v113 ${activeSubTab === "hof" ? "active" : ""}" data-act="tab" data-tab="hof">${_svgTrophyV113}<span>9. 명예의 전당 (${(me.hallOfFame || []).length})</span></button></div>${bodyHtml}${renderCareerStatsModalV102()}<div class="mma-toast"></div></div>`;
 
     if (isViewerTabV105(activeSubTab)) updateViewerDom();
     checkAutoSundaySettlementV175();
@@ -9992,6 +10213,12 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       if (!btn || btn.disabled) return;
       const act = btn.dataset.act;
       if (act === "tab") actions.switchTab(btn.dataset.tab);
+      else if (act === "togglePresenceV210" && typeof window !== "undefined" && window.BNBC_MMA_PRESENCE) { window.BNBC_MMA_PRESENCE.toggleExpanded(); render(); }
+      else if (act === "openPinLoginV210") {
+        const loginBtn = (typeof document !== "undefined") ? document.querySelector("#v73-auth-btn, [data-act='openLogin'], .bnbc-login-btn") : null;
+        if (loginBtn && typeof loginBtn.click === "function") loginBtn.click();
+        else showToast("상단 로그인 버튼에서 닉네임과 PIN으로 로그인해 주세요.");
+      }
       else if (act === "goGacha") { gachaBannerWeight = btn.dataset.wc; actions.switchTab("gacha"); }
       else if (act === "bannerWc") actions.setGachaBanner(btn.dataset.wc);
       else if (act === "openLegendOddsModal") openLegendOddsModalV140();
@@ -10126,6 +10353,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v212";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;

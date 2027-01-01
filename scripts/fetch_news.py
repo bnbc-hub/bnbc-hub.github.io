@@ -18,6 +18,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+from urllib.parse import urljoin
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -241,9 +242,15 @@ def _extract_thumb_from_node(node: ET.Element, link: str = "") -> str:
     if yt_id:
         return f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"
     for blob in html_blobs:
-        m = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', blob, flags=re.IGNORECASE)
+        m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', blob, flags=re.IGNORECASE)
         if m:
-            return m.group(1).strip()
+            cand = m.group(1).strip()
+            if cand.startswith("//"):
+                cand = "https:" + cand
+            elif link and not cand.startswith(("http://", "https://", "data:")):
+                cand = urljoin(link, cand)
+            if cand.startswith(("http://", "https://")):
+                return cand
     return ""
 
 

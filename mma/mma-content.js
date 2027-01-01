@@ -34,13 +34,13 @@
     WM_QUIZ_PART2: 10
   };
   const QUIZ_LEVEL_CHAMP_MIN_SCORES_V167 = {
-    1: 20000,
-    2: 25000,
-    3: 36000,
-    4: 42000,
-    5: 60000
+    1: 18000,
+    2: 23000,
+    3: 26000,
+    4: 38000,
+    5: 55000
   };
-  const QUIZ_LEVEL_CHAMP_MIN_SCORE = 20000;
+  const QUIZ_LEVEL_CHAMP_MIN_SCORE = 18000;
   function getQuizLevelChampMinScoreV167(level) {
     return Number(QUIZ_LEVEL_CHAMP_MIN_SCORES_V167[Number(level)] || QUIZ_LEVEL_CHAMP_MIN_SCORE);
   }
