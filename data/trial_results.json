@@ -1,6 +1,6 @@
 {
   "version": "v207",
-  "updatedAt": "2027-01-01T06:50:26Z",
+  "updatedAt": "2027-01-01T12:37:21Z",
   "events": {
     "ufc-fight-night-rodriguez-vs-garcia-20270116": {
       "eventId": "ufc-fight-night-rodriguez-vs-garcia-20270116",
@@ -10,7 +10,7 @@
       "sourceUrl": "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard",
       "status": "ok",
       "currentBoutId": null,
-      "updatedAt": "2027-01-01T06:50:25Z",
+      "updatedAt": "2027-01-01T12:37:20Z",
       "bouts": [
         {
           "boutId": "401954298",
