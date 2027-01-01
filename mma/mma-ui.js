@@ -923,7 +923,8 @@
 
   if (typeof window !== "undefined") {
     window.shouldRevealAndSaveLiveResultV174 = shouldRevealAndSaveLiveResultV174;
-    function applyBbSparringResultToAccountsV189(match, weekKey, accountsPool, opts) {
+  }
+  function applyBbSparringResultToAccountsV189(match, weekKey, accountsPool, opts) {
     opts = opts || {};
     if (!match || !match.result || match.isAiSparring || match.mode === "casual_sparring" || match.sparType === "casual_ai") {
       return { applied: false, reason: "NOT_BB_SPARRING" };
@@ -1204,9 +1205,10 @@
     }
     return out;
   }
-  window.recomputeBbLiveFromMatchesV203 = recomputeBbLiveFromMatchesV203;
-  window.getFighterOfficialBreakdownV205 = getFighterOfficialBreakdownV205;
-  window.applyBbLiveResultToAccountV175 = applyBbLiveResultToAccountV175;
+  if (typeof window !== "undefined") {
+    window.recomputeBbLiveFromMatchesV203 = recomputeBbLiveFromMatchesV203;
+    window.getFighterOfficialBreakdownV205 = getFighterOfficialBreakdownV205;
+    window.applyBbLiveResultToAccountV175 = applyBbLiveResultToAccountV175;
     window.shouldRunAutoSundaySettlementV175 = shouldRunAutoSundaySettlementV175;
     window.runAutoSundaySettlementOnceV175 = runAutoSundaySettlementOnceV175;
   }
@@ -1337,6 +1339,34 @@
   let bellBannerUntilMs = 0;
   let bbLiveWeightFilter = "ALL"; // ALL | LIGHT | HEAVY
   let bbLiveSelectedMatchId = null;
+  let selectedSparTauntV208 = "";
+  function getSanitizedTauntV208(raw) {
+    const fl = (typeof window !== "undefined") ? window.BNBC_MMA_FLAIR : null;
+    if (fl && typeof fl.sanitizeTauntText === "function") return fl.sanitizeTauntText(raw || "");
+    return String(raw || "").replace(/<[^>]*>/g, "").replace(/[\r\n]+/g, " ").trim().slice(0, 30);
+  }
+  function collectOfficialMatchesForRivalryV208() {
+    const out = [];
+    const seen = new Set();
+    const pushIf = (m) => {
+      if (!m || m.isAiSparring || m.mode === "casual_sparring" || m.sparType === "casual_ai") return;
+      const k = String(m.matchId || m.id || "") || (Math.random().toString(36));
+      if (m.matchId && seen.has(k)) return;
+      if (m.matchId) seen.add(k);
+      out.push(m);
+    };
+    if (store && Array.isArray(store.weeklyMatchups)) store.weeklyMatchups.forEach(pushIf);
+    if (store && Array.isArray(store.matchHistory)) store.matchHistory.forEach(pushIf);
+    if (store && Array.isArray(store.bbSparHistory)) store.bbSparHistory.forEach(pushIf);
+    if (store && store.accounts && typeof store.accounts === "object") {
+      Object.values(store.accounts).forEach(acc => {
+        if (!acc) return;
+        if (Array.isArray(acc.matchHistory)) acc.matchHistory.forEach(pushIf);
+        if (Array.isArray(acc.bbSparHistory)) acc.bbSparHistory.forEach(pushIf);
+      });
+    }
+    return out;
+  }
   let bbLiveCachedBracket = null;
   let _bbLivePollTimerV173 = null;
   function ensureBbLivePollingV173() {
@@ -6896,7 +6926,8 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
               guestId: String(opp.userId || ""),
               opponentNick: opp.ownerNick || opp.gymName || String(opp.userId || ""),
               weightClass: myF.weightClass || "LIGHT",
-              challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000 },
+              taunt: getSanitizedTauntV208(selectedSparTauntV208),
+              challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000, taunt: getSanitizedTauntV208(selectedSparTauntV208) },
               opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, grade: opp.fighter.effectiveGrade || opp.fighter.grade, elo: opp.fighter.elo || 1000 } : {},
               matchSeed: `${wk180}::SPAR::${store.currentUserId || "H"}::${opp.userId || "G"}::${Date.now()}`
             }).catch(() => {});
@@ -8421,6 +8452,13 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
               <span class="mma-badge ${m.weightClass === "HEAVY" ? "heavy" : "light"}">${wcLbl}</span>
               <span class="mma-row" style="gap:4px;">
                 <span class="mma-h2h-btn-v165" data-act="openH2hV157" data-a="${esc(fAName)}" data-b="${esc(fBName)}">상대전적</span>
+                ${(() => {
+                  const _fl208 = (typeof window !== "undefined") ? window.BNBC_MMA_FLAIR : null;
+                  if (!_fl208 || typeof _fl208.isRivalryPair !== "function") return "";
+                  const _idA = (m.sideA && (m.sideA.fighterId || (m.sideA.fighter && m.sideA.fighter.id))) || "";
+                  const _idB = (m.sideB && (m.sideB.fighterId || (m.sideB.fighter && m.sideB.fighter.id))) || "";
+                  return _fl208.isRivalryPair(collectOfficialMatchesForRivalryV208(), _idA, _idB) ? `<span class="bnbc-rival-v207">라이벌전</span>` : "";
+                })()}
                 ${m.isTitle ? `<span class="mma-badge gold">TITLE</span>` : ""}
                 ${m.isSameGymMatch ? `<span class="mma-badge purple" title="타이틀전 한정 동일 관장 맞대결 허용">내전 타이틀전</span>` : ""}
                 ${m.isAiRookieMatch ? `<span class="mma-badge">vs AI 루키</span>` : ""}
@@ -8617,6 +8655,19 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             </div>
             <div class="sub">실제 PIN 유저 보유 로스터끼리만 매칭 (AI 혼합 차단) · 오늘 잔여 <strong>${sp.remaining}/${sp.dailyLimit}회</strong> (${esc(sp.dateKey)} KST)</div>
             ${renderSparFighterPickerV120("bb")}
+            ${(() => {
+              const _fl208 = (typeof window !== "undefined") ? window.BNBC_MMA_FLAIR : null;
+              const _presets = (_fl208 && Array.isArray(_fl208.TAUNT_PRESETS)) ? _fl208.TAUNT_PRESETS : [];
+              const _maxLen = (_fl208 && _fl208.TAUNT_MAX_LEN) || 30;
+              return `<div class="act-row bnbc-taunt-row-v208" style="margin-top:6px;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="c-muted" style="font-size:0.74rem;font-weight:700;">도발 멘트</span>
+                <select class="mma-spar-sel" data-act="selectTauntPresetV208" style="max-width:210px;">
+                  <option value="">프리셋 선택 (선택)</option>
+                  ${_presets.map(p => `<option value="${esc(p)}" ${selectedSparTauntV208 === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
+                </select>
+                <input type="text" class="mma-spar-sel" data-act="inputTauntV208" maxlength="${_maxLen}" placeholder="직접 입력 (최대 ${_maxLen}자)" value="${esc(selectedSparTauntV208)}" style="min-width:170px;flex:1;" />
+              </div>`;
+            })()}
             <div class="act-row">
               ${oppPool.length ? `<select data-act="selectSparOpp" class="mma-spar-sel">
                 <option value="AUTO" ${sparringSelectedOppKeyV103 === "AUTO" ? "selected" : ""}>자동 매칭 (PIN 유저 ${oppPool.length}명)</option>
@@ -8703,6 +8754,41 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           ${showCasualCard ? casualCardHtml : ""}
         </div>
         ${growthHtml}
+        ${(() => {
+          if (activeSubTab !== "fight" && activeSubTab !== "bbsparring") return "";
+          const _fl208 = (typeof window !== "undefined") ? window.BNBC_MMA_FLAIR : null;
+          if (!_fl208 || typeof _fl208.renderVsFaceoffHtml !== "function" || !viewerState || !viewerState.match) return "";
+          const _m = viewerState.match;
+          const _sA = _m.sideA || {};
+          const _sB = _m.sideB || {};
+          const _fA = _sA.fighter || {};
+          const _fB = _sB.fighter || {};
+          const _offM = collectOfficialMatchesForRivalryV208();
+          const _isRival = (typeof _fl208.isRivalryPair === "function") ? _fl208.isRivalryPair(_offM, _fA.id || _sA.fighterId, _fB.id || _sB.fighterId) : false;
+          const _h2h = _offM.filter(x => {
+            const a = (x.sideA && ((x.sideA.fighter && x.sideA.fighter.id) || x.sideA.fighterId)) || "";
+            const b = (x.sideB && ((x.sideB.fighter && x.sideB.fighter.id) || x.sideB.fighterId)) || "";
+            return (a === (_fA.id || "") && b === (_fB.id || "")) || (a === (_fB.id || "") && b === (_fA.id || ""));
+          });
+          let _wA = 0, _wB = 0;
+          _h2h.forEach(x => {
+            if (!x.result || !x.result.winner) return;
+            const xA = (x.sideA && ((x.sideA.fighter && x.sideA.fighter.id) || x.sideA.fighterId)) || "";
+            const winA = x.result.winner === "A";
+            if ((xA === (_fA.id || "") && winA) || (xA === (_fB.id || "") && !winA)) _wA++;
+            else _wB++;
+          });
+          const _champs = (store.league && store.league.divisions && store.league.divisions[_m.weightClass || "LIGHT"] && store.league.divisions[_m.weightClass || "LIGHT"].championId) || "";
+          const _taunt = getSanitizedTauntV208(_m.taunt || (_sA.fighter && _sA.fighter.taunt) || (activeSubTab === "bbsparring" ? selectedSparTauntV208 : ""));
+          try { if (typeof _fl208.ensureStyle === "function") _fl208.ensureStyle(); } catch (e) {}
+          return _fl208.renderVsFaceoffHtml(_sA, _sB, {
+            isRivalry: _isRival,
+            h2hText: `H2H ${_wA}-${_wB}`,
+            champA: Boolean(_champs && _fA.id && String(_champs) === String(_fA.id)),
+            champB: Boolean(_champs && _fB.id && String(_champs) === String(_fB.id)),
+            taunt: _taunt
+          });
+        })()}
         <div class="mma-oct-hud kof-hud-v113 kof-hud-v114" style="margin-top:8px;">
           <div class="mma-hud-corner red-corner">
             <div class="mma-kof-portrait-wrap mma-tier-frame tier-${esc((getTierMetaV110((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter) ? ((viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).effectiveGrade || (viewerState.match && viewerState.match.sideA && viewerState.match.sideA.fighter).grade) : "LOCAL").cssKey || "local").toLowerCase())}">
@@ -9801,7 +9887,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       activeSubTab === "gacha" ? renderGachaTab() :
       activeSubTab === "skills" ? renderSkillsTab() :
       isViewerTabV105(activeSubTab) ? renderFightTab() :
-      activeSubTab === "league" ? renderLeagueTab() :
+      activeSubTab === "league" ? (() => { try { return renderLeagueTab(); } catch (err) { console.error("[MMAGymUI v208] renderLeagueTab 오류:", err); return `<div class="mma-card" style="padding:18px;border:1px solid #ef4444;color:#fca5a5;"><strong>통합 랭킹 렌더링 오류</strong><div style="margin-top:6px;font-size:0.82rem;">${esc((err && err.message) || String(err))}</div></div>`; } })() :
       activeSubTab === "hof" ? renderHofTab() :
       renderFinanceTab();
 
@@ -10184,7 +10270,19 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "resetSandbox") actions.resetLocalSandbox();
     });
 
+    containerEl.addEventListener("input", e => {
+      const inp = e.target && e.target.closest ? e.target.closest("[data-act='inputTauntV208']") : null;
+      if (inp) {
+        selectedSparTauntV208 = getSanitizedTauntV208(inp.value);
+      }
+    });
     containerEl.addEventListener("change", e => {
+      const tSel = e.target && e.target.closest ? e.target.closest("[data-act='selectTauntPresetV208']") : null;
+      if (tSel) {
+        selectedSparTauntV208 = getSanitizedTauntV208(tSel.value);
+        render();
+        return;
+      }
       const el = e.target;
       if (el.dataset.planId) actions.updateFighterPlan(el.dataset.planId, el.dataset.planField, el.value);
       else if (el.dataset.retireTarget) { retiringTargetFighterId = el.value; render(); }
