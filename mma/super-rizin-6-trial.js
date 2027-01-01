@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v201 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
+ * BNBC v204 · 일회성 시험 승부예측: 초 RIZIN.6 (Super RIZIN 6)
  * 대회: 2026-12-31 (목) 13:00 KST · 나고야 반테린 돔
  * 마감: 2026-12-31T04:00:00Z (13:00 KST) 자동 잠금
  * ============================================================================ */
@@ -559,7 +559,7 @@
       ? ('#' + (BOUTS.findIndex(function (x) { return x.id === nextMeta.liveBoutId; }) + 1) + ' LIVE 지정 완료! (전 PIN 유저 실시간 동기화)')
       : 'LIVE 지정 해제 완료';
 
-    // v201: sanitize non-score outcomes (NC/DRAW/OFF) & ensure manualOverride/locked flags
+    // v204: sanitize non-score outcomes (NC/DRAW/OFF) & ensure manualOverride/locked flags
     for (var bi = 0; bi < BOUTS.length; bi++) {
       var bidKey = BOUTS[bi].id;
       var entry = nextResults[bidKey];
@@ -576,7 +576,7 @@
 
     if (state.sourceMode === 'supabase') {
       var live = window.BNBC_SUPABASE_LIVE;
-      fetch(live.url + '/rest/v1/rpc/set_bnbc_manual_results_v201', {
+      fetch(live.url + '/rest/v1/rpc/set_bnbc_manual_results_v200', {
         method: 'POST',
         headers: live.getHeaders(),
         body: JSON.stringify({
@@ -641,6 +641,181 @@
     if (res.winner === 'OFF') return '취소/OFF (채점 제외)';
     var wName = res.winner === 'A' ? bout.fighterA.name : bout.fighterB.name;
     return wName + (res.method ? ' (' + res.method + ')' : '');
+  }
+
+  function ensureMatrixStyle() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('sr6-matrix-css-v204')) return;
+    var st = document.createElement('style');
+    st.id = 'sr6-matrix-css-v204';
+    st.textContent =
+      '.sr6-matrix-table{min-width:940px;border-collapse:separate;border-spacing:0;}' +
+      '.sr6-matrix-table td.sr6-bout-col{font-weight:800;white-space:nowrap;vertical-align:top;min-width:210px;}' +
+      '.sr6-res-sub{margin-top:4px;font-size:0.68rem;font-weight:700;line-height:1.3;color:#334155;white-space:normal;max-width:255px;}' +
+      '.sr6-res-sub.is-void{color:#64748b;}' +
+      '.sr6-res-sub .sr6-lock-ico{margin-left:3px;font-size:0.66rem;vertical-align:middle;}' +
+      '.sr6-dog-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:0.61rem;font-weight:800;vertical-align:middle;}' +
+      '.sr6-dog-tag.is-super{background:#f3e8ff;color:#7e22ce;}' +
+      '.pb-cell-chip.is-void{background:#f1f5f9 !important;border:1px dashed #cbd5e1 !important;color:#64748b !important;box-shadow:none !important;}' +
+      '.pb-cell-chip.is-void span{color:#64748b !important;}' +
+      '.pb-cell-chip.is-miss{opacity:0.78;}' +
+      '.sr6-cell-pts{margin-top:3px;font-size:0.67rem;font-weight:900;line-height:1.15;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;}' +
+      '.sr6-cell-pts.is-hit{background:#dcfce7;color:#15803d;}' +
+      '.sr6-cell-pts.is-zero{background:#f1f5f9;color:#94a3b8;}' +
+      '.sr6-cell-pts.is-void{background:#e2e8f0;color:#475569;}' +
+      '.sr6-cell-pts-sub{font-size:0.57rem;font-weight:700;color:#475569;line-height:1.1;margin-top:1px;letter-spacing:-0.01em;}' +
+      '.sr6-matrix-foot td{background:#f8fafc;border-top:2px solid #cbd5e1;padding:8px 6px;font-size:0.76rem;font-weight:800;vertical-align:middle;}' +
+      '.sr6-matrix-foot .sr6-tot-pts{font-size:0.86rem;font-weight:900;color:#1d4ed8;line-height:1.15;}' +
+      '.sr6-matrix-foot .sr6-tot-sub{font-size:0.61rem;font-weight:700;color:#64748b;margin-top:2px;line-height:1.15;white-space:nowrap;}' +
+      '@media (max-width:640px){' +
+        '.sr6-matrix-table{min-width:860px;}' +
+        '.sr6-matrix-table td.sr6-bout-col{min-width:185px;}' +
+        '.sr6-res-sub{font-size:0.64rem;max-width:200px;}' +
+      '}';
+    document.head.appendChild(st);
+  }
+
+  function cleanNoteForDisplay(note, winner) {
+    var s = String(note || '').trim();
+    if (!s) return '';
+    if (winner === 'NC') {
+      s = s.replace(/^NC\s*(?:\(무효\)|무효)\s*/i, '');
+      s = s.replace(/^\((.*)\)$/, '$1').trim();
+    }
+    return s;
+  }
+
+  function formatMatrixResultMeta(res, bout, oddsOverrides) {
+    if (!res || !res.winner) {
+      return { hasResult: false, isVoid: false, isLocked: false, isUnderdogWin: false, isSuperWin: false, text: '', note: '', winnerShort: '', method: '' };
+    }
+    var isLocked = (res.manualOverride === true || res.locked === true);
+    var w = res.winner;
+    if (isNonScoreWinner(w)) {
+      var n = cleanNoteForDisplay(res.note, w);
+      var txt = '';
+      if (w === 'NC') txt = '결과: NC · 무효' + (n ? ' (' + n + ')' : '');
+      else if (w === 'DRAW') txt = '결과: 무승부' + (n ? ' · ' + n : '');
+      else txt = '결과: 취소(OFF)' + (n ? ' · ' + n : '');
+      return { hasResult: true, isVoid: true, isLocked: isLocked, isUnderdogWin: false, isSuperWin: false, text: txt, note: n, winnerShort: w, method: '' };
+    }
+    var oi = getBoutOddsInfo(bout, oddsOverrides);
+    var wRole = w === 'A' ? oi.roleA : (w === 'B' ? oi.roleB : 'neutral');
+    var isUnderdogWin = (wRole === 'dog' || wRole === 'super');
+    var isSuperWin = (wRole === 'super');
+    var wFull = w === 'A' ? bout.fighterA.name : bout.fighterB.name;
+    var wShort = wFull.split(' ')[0];
+    var method = res.method ? String(res.method).trim() : '';
+    var noteClean = String(res.note || '').trim();
+    if (isUnderdogWin && noteClean) {
+      noteClean = noteClean.replace(/\s*[·•]\s*언더독/g, '').replace(/\s*\(언더독\)/g, '').trim();
+    }
+    var parts = ['결과: ' + wShort + (method ? ' ' + method : '')];
+    if (noteClean) parts.push(noteClean);
+    return {
+      hasResult: true,
+      isVoid: false,
+      isLocked: isLocked,
+      isUnderdogWin: isUnderdogWin,
+      isSuperWin: isSuperWin,
+      text: parts.join(' · '),
+      note: noteClean,
+      winnerShort: wShort,
+      method: method
+    };
+  }
+
+  function getMatrixCellScoreInfo(pick, res, detail) {
+    if (!res || !res.winner) {
+      return { stateCls: '', badgeCls: '', badgeText: '', subText: '', points: 0 };
+    }
+    if (isNonScoreWinner(res.winner)) {
+      return { stateCls: ' is-void', badgeCls: 'is-void', badgeText: '제외', subText: '', points: 0 };
+    }
+    if (detail && detail.winnerHit) {
+      if (detail.methodHit && !detail.methodExcludedByTopdog) {
+        var mb = methodBonus(res.method);
+        var pts = 3 + mb;
+        return {
+          stateCls: ' is-hit',
+          badgeCls: 'is-hit',
+          badgeText: '+' + pts,
+          subText: '승3+' + res.method + mb,
+          points: pts
+        };
+      }
+      if (detail.methodHit && detail.methodExcludedByTopdog) {
+        return {
+          stateCls: ' is-hit',
+          badgeCls: 'is-hit',
+          badgeText: '+3',
+          subText: '승3·상세제외',
+          points: 3
+        };
+      }
+      return {
+        stateCls: ' is-hit',
+        badgeCls: 'is-hit',
+        badgeText: '+3',
+        subText: '승3',
+        points: 3
+      };
+    }
+    return { stateCls: ' is-miss', badgeCls: 'is-zero', badgeText: '0', subText: '', points: 0 };
+  }
+
+  function buildMatrixViewModel(submissions, results, oddsOverrides) {
+    var scored = scoreAllMembers(submissions, results, oddsOverrides);
+    var scoreByNick = {};
+    scored.forEach(function (row) {
+      scoreByNick[normKey(row.nickname)] = row;
+    });
+    var rows = BOUTS.map(function (b) {
+      var oi = getBoutOddsInfo(b, oddsOverrides);
+      var res = (results && results[b.id]) || null;
+      var resMeta = formatMatrixResultMeta(res, b, oddsOverrides);
+      var cells = MEMBERS.map(function (m) {
+        var s = (Array.isArray(submissions) ? submissions : []).find(function (x) { return normKey(x.nickname) === normKey(m); });
+        if (!s) return { nickname: m, kind: 'empty' };
+        if (!s.picks) return { nickname: m, kind: 'blind' };
+        var pk = s.picks[b.id];
+        if (!pk) return { nickname: m, kind: 'empty' };
+        var scRow = scoreByNick[normKey(m)];
+        var det = scRow && scRow.score && scRow.score.boutDetails ? scRow.score.boutDetails[b.id] : null;
+        var scoreInfo = getMatrixCellScoreInfo(pk, res, det);
+        var role = pk.winner === 'A' ? oi.roleA : oi.roleB;
+        var name = pk.winner === 'A' ? b.fighterA.name : b.fighterB.name;
+        return {
+          nickname: m,
+          kind: 'pick',
+          role: role,
+          fighterShort: name.split(' ')[0],
+          method: pk.method,
+          scoreInfo: scoreInfo
+        };
+      });
+      return { bout: b, resMeta: resMeta, cells: cells };
+    });
+    var hasAnyResult = BOUTS.some(function (b) { return !!(results && results[b.id] && results[b.id].winner); });
+    var totals = MEMBERS.map(function (m) {
+      var scRow = scoreByNick[normKey(m)];
+      if (!scRow || !scRow.score) return { nickname: m, hasScore: false };
+      var sc = scRow.score;
+      var boutSum = sc.basePoints + sc.methodPoints;
+      var bonusSum = sc.underdogBonus + sc.superUpsetBonus + sc.allKillBonus + sc.hyperAllKillBonus + sc.comboBonus;
+      return {
+        nickname: m,
+        hasScore: true,
+        rank: scRow.rank,
+        totalPoints: sc.totalPoints,
+        boutSum: boutSum,
+        bonusSum: bonusSum,
+        hits: sc.hits,
+        settledCount: sc.settledCount,
+        isAllTopdog: sc.isAllTopdog
+      };
+    });
+    return { rows: rows, totals: totals, hasAnyResult: hasAnyResult };
   }
 
   function readLocalStore() {
@@ -1007,40 +1182,58 @@
       '</tr>';
     }).join('');
 
-    // 공개 매트릭스 (마감 후 자동 공개, 마감 전에는 본인 픽만 표시)
+    // 공개 매트릭스 (마감 후 자동 공개, 마감 전에는 본인 픽만 표시) · v204 가독성 업그레이드
     var matrixHtml = '';
     if (locked || state.submissions.some(function (s) { return !!s.picks; })) {
+      ensureMatrixStyle();
+      var vm = buildMatrixViewModel(state.submissions, state.results, state.oddsOverrides);
       var headCols = MEMBERS.map(function (m) { return '<th class="center">' + escHtml(m) + '</th>'; }).join('');
-      var bodyRows = BOUTS.map(function (b) {
-        var oi = getBoutOddsInfo(b, state.oddsOverrides);
-        var res = state.results[b.id];
-        var cells = MEMBERS.map(function (m) {
-          var s = state.submissions.find(function (x) { return normKey(x.nickname) === normKey(m); });
-          if (!s) return '<td class="center muted">—</td>';
-          if (!s.picks) return '<td class="center"><span class="tag-pill emerald">제출 ✅</span></td>';
-          var pk = s.picks[b.id];
-          if (!pk) return '<td class="center muted">—</td>';
-          var role = pk.winner === 'A' ? oi.roleA : oi.roleB;
-          var name = pk.winner === 'A' ? b.fighterA.name : b.fighterB.name;
-          var hitCls = '';
-          if (res && res.winner) {
-            hitCls = (pk.winner === res.winner) ? ' is-hit' : ' is-miss';
+      var bodyRows = vm.rows.map(function (mr) {
+        var b = mr.bout;
+        var rm = mr.resMeta;
+        var cells = mr.cells.map(function (c) {
+          if (c.kind === 'empty') return '<td class="center muted">—</td>';
+          if (c.kind === 'blind') return '<td class="center"><span class="tag-pill emerald">제출 ✅</span></td>';
+          var roleCls = c.role === 'top' ? 'role-top' : (c.role === 'super' ? 'role-super' : (c.role === 'dog' ? 'role-dog' : 'role-neutral'));
+          var si = c.scoreInfo;
+          var scoreHtml = '';
+          if (si && si.badgeText) {
+            scoreHtml = '<span class="sr6-cell-pts ' + si.badgeCls + '">' + escHtml(si.badgeText) + '</span>' +
+              (si.subText ? '<span class="sr6-cell-pts-sub">' + escHtml(si.subText) + '</span>' : '');
           }
-          var roleCls = role === 'top' ? 'role-top' : (role === 'super' ? 'role-super' : (role === 'dog' ? 'role-dog' : 'role-neutral'));
-          return '<td><div class="pb-cell-chip ' + roleCls + hitCls + '"><span>' + escHtml(name.split(' ')[0]) + '</span><span style="font-size:0.62rem;">' + escHtml(pk.method) + '</span></div></td>';
+          return '<td><div class="pb-cell-chip ' + roleCls + (si ? si.stateCls : '') + '">' +
+            '<span>' + escHtml(c.fighterShort) + '</span>' +
+            '<span style="font-size:0.62rem;">' + escHtml(c.method) + '</span>' +
+            scoreHtml +
+          '</div></td>';
         }).join('');
         var mSt = (liveSnap.statuses && liveSnap.statuses[b.id]) || 'upcoming';
         var mDet = (liveSnap.detailById && liveSnap.detailById[b.id]) || { order: b.order };
         var mRowCls = mSt === 'live' ? 'bnbc-bout-is-live' : (mSt === 'estimated' ? 'bnbc-bout-is-estimated' : (mSt === 'final' ? 'bnbc-bout-is-final' : ''));
         var mBadge = lt ? (' ' + lt.getBoutLiveBadgeHtml(mSt, mDet)) : '';
         var mGauge = (lt && (mSt === 'live' || mSt === 'estimated')) ? lt.renderBoutGaugeHtml(mSt) : '';
-        return '<tr class="' + mRowCls + '"><td style="font-weight:800;white-space:nowrap;">#' + b.order + ' ' + escHtml(b.fighterA.name.split(' ')[0]) + ' vs ' + escHtml(b.fighterB.name.split(' ')[0]) + mBadge + mGauge + '</td>' + cells + '</tr>';
+        var resSubHtml = '';
+        if (rm.hasResult) {
+          var dogBadge = rm.isUnderdogWin ? '<span class="sr6-dog-tag' + (rm.isSuperWin ? ' is-super' : '') + '">' + (rm.isSuperWin ? '슈퍼업셋' : '언더독') + '</span>' : '';
+          var lockIco = rm.isLocked ? '<span class="sr6-lock-ico" title="수동 확정 잠금">🔒</span>' : '';
+          resSubHtml = '<div class="sr6-res-sub' + (rm.isVoid ? ' is-void' : '') + '">' + escHtml(rm.text) + dogBadge + lockIco + '</div>';
+        }
+        return '<tr class="' + mRowCls + '"><td class="sr6-bout-col"><div>#' + b.order + ' ' + escHtml(b.fighterA.name.split(' ')[0]) + ' vs ' + escHtml(b.fighterB.name.split(' ')[0]) + mBadge + '</div>' + mGauge + resSubHtml + '</td>' + cells + '</tr>';
       }).join('');
+      var footHtml = '';
+      if (vm.hasAnyResult) {
+        var footCells = vm.totals.map(function (t) {
+          if (!t.hasScore) return '<td class="center muted">—</td>';
+          var sub = t.bonusSum > 0 ? ('경기' + t.boutSum + '+보' + t.bonusSum) : ('적중 ' + t.hits + '/' + t.settledCount);
+          return '<td class="center"><div class="sr6-tot-pts">' + t.totalPoints + '점</div><div class="sr6-tot-sub">' + escHtml(sub) + '</div></td>';
+        }).join('');
+        footHtml = '<tfoot class="sr6-matrix-foot"><tr><td class="sr6-bout-col"><div>합계 (보너스 포함)</div><div class="sr6-tot-sub">보너스는 대회 합산 기준</div></td>' + footCells + '</tr></tfoot>';
+      }
       matrixHtml =
         '<div class="card">' +
           '<div class="card-head"><div><h2>' + (locked ? '10인 전체 픽보드 매트릭스 (자동 공개 완료)' : '내 픽 미리보기 · 블라인드 현황') + '</h2>' +
-          '<p>' + (locked ? '13:00 KST 마감 이후 10인 전체 픽이 공개되었습니다.' : '마감(13:00 KST) 전에는 본인 픽만 보이며, 타 멤버는 제출 완료 상태만 표시됩니다.') + '</p></div></div>' +
-          '<div class="table-scroll"><table style="min-width:900px;"><thead><tr><th>대진</th>' + headCols + '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>' +
+          '<p>' + (locked ? '13:00 KST 마감 이후 10인 전체 픽과 공식 결과·획득 점수가 공개되었습니다. (언더독·올킬·콤보 보너스는 대회 합산)' : '마감(13:00 KST) 전에는 본인 픽만 보이며, 타 멤버는 제출 완료 상태만 표시됩니다.') + '</p></div></div>' +
+          '<div class="table-scroll"><table class="sr6-matrix-table"><thead><tr><th>대진</th>' + headCols + '</tr></thead><tbody>' + bodyRows + '</tbody>' + footHtml + '</table></div>' +
         '</div>';
     }
 
@@ -1344,6 +1537,9 @@
     },
     isPadoAuth: isPadoAuth,
     formatResultBadgeText: formatResultBadgeText,
+    formatMatrixResultMeta: formatMatrixResultMeta,
+    getMatrixCellScoreInfo: getMatrixCellScoreInfo,
+    buildMatrixViewModel: buildMatrixViewModel,
     getLiveSnapshot: getLiveSnapshot,
     toggleLiveBout: toggleLiveBout,
     refresh: fetchStatusFromServer,

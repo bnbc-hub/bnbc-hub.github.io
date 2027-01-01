@@ -741,16 +741,9 @@
       const f = flatRoster.find(x => x && ((fId && x.id === fId) || (sObj.fighter && sObj.fighter.name && normNameMatch(x.name, sObj.fighter.name))));
       if (!f) return;
       if (acc.appliedBbLiveBoutIds.includes(boutKey)) {
-        // v193 SELF-HEAL: v187/v188 버그로 boutKey만 찍히고 실제 전적이 0-0인 오염 상태 자동 복구
-        const lr = f.bbLiveRecord || {};
-        const recZero = (Number(lr.w) || 0) === 0 && (Number(lr.l) || 0) === 0 && (Number(lr.d) || 0) === 0;
-        const totZero = (Number(f.wins) || 0) === 0 && (Number(f.losses) || 0) === 0 && (Number(f.draws) || 0) === 0;
-        if (opts.selfHeal !== false && recZero && totZero) {
-          acc.appliedBbLiveBoutIds = acc.appliedBbLiveBoutIds.filter(id => id !== boutKey);
-        } else {
-          results.push({ userId: sObj.userId, applied: false, reason: "ALREADY_APPLIED", boutKey });
-          return;
-        }
+        // v203: 탭 진입/폴링/중복 호출 시 절대 재누적하지 않음. 복구는 recomputeBbLiveFromMatchesV203() 전용.
+        results.push({ userId: sObj.userId, applied: false, reason: "ALREADY_APPLIED", boutKey });
+        return;
       }
       if (typeof f.elo !== "number") f.elo = 1000;
       if (typeof f.wins !== "number") f.wins = 0;
@@ -779,6 +772,9 @@
         } catch (e) {}
       }
       f.elo = Math.max(100, f.elo + eloDelta);
+      if (match.isOfficial) {
+        f.bbLiveEloDelta = (Number(f.bbLiveEloDelta) || 0) + eloDelta;
+      }
       if (isWin) {
         f.wins += 1;
         f.winStreak += 1;
@@ -817,7 +813,7 @@
           if (wasChamp) {
             div.champion.defenses = (Number(div.champion.defenses) || 0) + 1;
             const tkt = (pvp && pvp.PVP_CONFIG && pvp.PVP_CONFIG.CHAMP_DEFENSE_TICKET) ? pvp.PVP_CONFIG.CHAMP_DEFENSE_TICKET : 1;
-            acc.tickets = (Number(acc.tickets) || 0) + tkt;
+            if (!opts.replayMode) acc.tickets = (Number(acc.tickets) || 0) + tkt;
             beltEvent = `${f.name} 타이틀 ${div.champion.defenses}차 방어 성공!`;
           } else {
             div.champion = {
@@ -834,7 +830,7 @@
 
       // v178: BB_LIVE 실제 스탯/경험치 성장 1회 연동 (동일 boutKey 멱등성 공유)
       let growth = null;
-      if (match.isOfficial && pvp && typeof pvp.applyUnifiedMatchGrowth === "function") {
+      if (!opts.replayMode && match.isOfficial && pvp && typeof pvp.applyUnifiedMatchGrowth === "function") {
         try {
           const isFinishWin = isWin && /KO|TKO|SUB/i.test(method);
           growth = pvp.applyUnifiedMatchGrowth(f, "BB_LIVE", isWin, { isFinish: isFinishWin }, {
@@ -846,7 +842,7 @@
 
       // v178: 메인카드 이상 업셋 패배 페널티 (BB LIVE & BB 스파링 전용, 평소 스파링 AI 완전 제외)
       let upsetPenalty = null;
-      if (isLoss && pvp && typeof pvp.applyUpsetDefeatPenaltyV178 === "function") {
+      if (!opts.replayMode && isLoss && pvp && typeof pvp.applyUpsetDefeatPenaltyV178 === "function") {
         const oppF = (oObj && oObj.fighter) ? oObj.fighter : null;
         const _curWkForUpset180 = Number((league && league.currentWeek) || 1) || 1;
         upsetPenalty = pvp.applyUpsetDefeatPenaltyV178(f, oppF, boutKey, isRankedOfficialMatchV177(match), { currentWeekNumber: _curWkForUpset180 });
@@ -857,7 +853,7 @@
 
       // v179: 상성 숙련도 & 라이벌전 리벤지 기록 갱신
       const _gr179Ui = (typeof window !== "undefined") ? window.MMAGrowthV179 : null;
-      if (_gr179Ui && oObj && oObj.fighter) {
+      if (!opts.replayMode && _gr179Ui && oObj && oObj.fighter) {
         try {
           _gr179Ui.recordStyleMastery(f, oObj.fighter, match.isOfficial ? "BB_LIVE" : "BB_SPARRING");
           _gr179Ui.recordRivalryOutcome(f, oObj.fighter.id || oObj.fighter.name, isWin);
@@ -990,6 +986,7 @@
         } catch (e) {}
       }
       f.elo = Math.max(100, f.elo + eloDelta);
+      f.bbSparEloDelta = (Number(f.bbSparEloDelta) || 0) + eloDelta;
       if (isWin) {
         f.bbSparRecord.w = (Number(f.bbSparRecord.w) || 0) + 1;
         if (isKo || isSub) f.bbSparRecord.fin = (Number(f.bbSparRecord.fin) || 0) + 1;
@@ -1020,6 +1017,98 @@
     return { applied: results.some(r => r.applied), boutKey, results };
   }
   window.applyBbSparringResultToAccountsV189 = applyBbSparringResultToAccountsV189;
+  // v203: 완전 멱등(idempotent) BB LIVE 재계산 엔진
+  // 기존 부풀려진 bbLiveRecord/wins/losses/draws/finishes/ELO/appliedBbLiveBoutIds를 0 / 1000(+스파링 delta)으로 초기화한 뒤
+  // (weekKey, boutId) 기준 중복 제거된 공식 BB LIVE 경기만 딱 1회씩 재생(replay)한다. BB 스파링 전적/ELO는 100% 보존.
+  function recomputeBbLiveFromMatchesV203(matches, weekKey, league, accountsMap, opts) {
+    opts = opts || {};
+    if (!accountsMap || typeof accountsMap !== "object") return { applied: false, replayedCount: 0, resetFighters: 0 };
+    const defaultWk = String(weekKey || "W0");
+    // 1) 고유 (weekKey::boutId) 기준 중복 제거
+    const uniqueMap = new Map();
+    const list = Array.isArray(matches) ? matches : [];
+    for (const m of list) {
+      if (!m || !m.result || !isRankedOfficialMatchV177(m)) continue;
+      if (!m.isOfficial) continue;
+      const wk = String(m.weekKey || defaultWk);
+      const bId = String(m.boutId || m.matchId || "");
+      if (!bId) continue;
+      const key = `${wk}::${bId}`;
+      if (!uniqueMap.has(key)) {
+        uniqueMap.set(key, { match: m, weekKey: wk });
+      }
+    }
+    const uniqueBouts = Array.from(uniqueMap.values());
+    // 2) BB LIVE 전용 필드만 초기화 (BB 스파링 전적/ELO/티켓/자산은 100% 보존)
+    let resetFighters = 0;
+    const seenFighterObjs = new Set();
+    Object.values(accountsMap).forEach(acc => {
+      if (!acc || typeof acc !== "object") return;
+      acc.appliedBbLiveBoutIds = [];
+      const lightArr = acc.roster && acc.roster.LIGHT ? (Array.isArray(acc.roster.LIGHT) ? acc.roster.LIGHT : [acc.roster.LIGHT]) : [];
+      const heavyArr = acc.roster && acc.roster.HEAVY ? (Array.isArray(acc.roster.HEAVY) ? acc.roster.HEAVY : [acc.roster.HEAVY]) : [];
+      const flatRoster = [].concat(lightArr, heavyArr, Array.isArray(acc.fighters) ? acc.fighters : []);
+      flatRoster.forEach(f => {
+        if (!f || typeof f !== "object" || seenFighterObjs.has(f)) return;
+        seenFighterObjs.add(f);
+        if (!f.bbSparRecord || typeof f.bbSparRecord !== "object") {
+          f.bbSparRecord = { w: 0, l: 0, d: 0, fin: 0 };
+        }
+        const sparDelta = Number(f.bbSparEloDelta) || 0;
+        f.bbLiveRecord = { w: 0, l: 0, d: 0, fin: 0 };
+        f.bbLiveEloDelta = 0;
+        f.wins = 0;
+        f.losses = 0;
+        f.draws = 0;
+        f.winStreak = 0;
+        f.finishes = 0;
+        f.koWins = 0;
+        f.subWins = 0;
+        f.elo = Math.max(100, 1000 + sparDelta);
+        f.finishHistory = Array.isArray(f.finishHistory) ? f.finishHistory.filter(h => h && h.source === "BB_SPARRING") : [];
+        resetFighters++;
+      });
+    });
+    // 3) 중복 제거된 공식 BB LIVE 경기를 딱 1회씩 재생
+    let appliedAny = false;
+    let replayedCount = 0;
+    const replayOpts = Object.assign({}, opts, { replayMode: true, selfHeal: false });
+    for (const item of uniqueBouts) {
+      const r = applyBbLiveResultToAccountV175(item.match, item.weekKey, league, accountsMap, replayOpts);
+      if (r && r.applied) {
+        appliedAny = true;
+        replayedCount++;
+      }
+    }
+    return { applied: appliedAny, replayedCount, uniqueBoutCount: uniqueBouts.length, resetFighters };
+  }
+  function collectBbLiveMatchesForWeekV203(sched) {
+    const out = [];
+    const wk = (sched && sched.weekKey) || (store && store.weekKey) || "W0";
+    if (viewerState && viewerState.match && viewerState.match.isOfficial && viewerState.match.result) {
+      out.push(Object.assign({ weekKey: viewerState.match.weekKey || wk }, viewerState.match));
+    }
+    if (store && Array.isArray(store.weeklyMatchups)) {
+      for (const wm of store.weeklyMatchups) {
+        if (wm && wm.isOfficial && wm.result) out.push(Object.assign({ weekKey: wm.weekKey || wk }, wm));
+      }
+    }
+    if (sched && typeof getOrBuildBbLiveBracketV100 === "function") {
+      try {
+        const br = getOrBuildBbLiveBracketV100(sched);
+        if (br && Array.isArray(br.matchups)) {
+          for (const m of br.matchups) {
+            const hyd = hydrateBbLiveMatchForViewerV100(m, sched);
+            if (!hyd || !hyd.result) continue;
+            _bbLiveResultCacheV188[`${wk}::${m.matchId}`] = hyd.result;
+            out.push(Object.assign({ weekKey: hyd.weekKey || wk }, hyd));
+          }
+        }
+      } catch (e) {}
+    }
+    return out;
+  }
+  window.recomputeBbLiveFromMatchesV203 = recomputeBbLiveFromMatchesV203;
   window.applyBbLiveResultToAccountV175 = applyBbLiveResultToAccountV175;
     window.shouldRunAutoSundaySettlementV175 = shouldRunAutoSundaySettlementV175;
     window.runAutoSundaySettlementOnceV175 = runAutoSundaySettlementOnceV175;
@@ -1073,47 +1162,27 @@
       let appliedForMe = false;
       const curUid = store.currentUserId;
 
-      if (viewerState && viewerState.match && viewerState.match.isOfficial && viewerState.match.result) {
-        const r = applyBbLiveResultToAccountV175(viewerState.match, wk, store.league, tallyPool, {});
-        if (r && r.applied) {
-          appliedAny = true;
-          if (r.results && r.results.some(x => x.applied && x.userId === curUid)) appliedForMe = true;
-        }
+      const needsNormalizeV203 = Boolean(opts.force || opts.resetReplay || store.bbLiveNormalizedVersion !== "v203");
+      if (!needsNormalizeV203 && _talliedWeeksDoneV188.has(wk)) {
+        return false;
       }
-      if (Array.isArray(store.weeklyMatchups)) {
-        for (const wm of store.weeklyMatchups) {
-          if (wm && wm.isOfficial && wm.result) {
-            const r2 = applyBbLiveResultToAccountV175(wm, wk, store.league, tallyPool, {});
-            if (r2 && r2.applied) {
-              appliedAny = true;
-              if (r2.results && r2.results.some(x => x.applied && x.userId === curUid)) appliedForMe = true;
-            }
-          }
-        }
-      }
-      // v188 FIX: hydrate ALL matchups from weekly BB LIVE bracket (not just the 1 currently viewed bout!)
-      const br = getOrBuildBbLiveBracketV100(sched);
-      if (br && Array.isArray(br.matchups) && br.matchups.length) {
-        for (const m of br.matchups) {
-          const hyd = hydrateBbLiveMatchForViewerV100(m, sched);
-          if (!hyd || !hyd.result) continue;
-          _bbLiveResultCacheV188[`${wk}::${m.matchId}`] = hyd.result;
-          const r3 = applyBbLiveResultToAccountV175(hyd, wk, store.league, tallyPool, {});
-          if (r3 && r3.applied) {
-            appliedAny = true;
-            if (r3.results && r3.results.some(x => x.applied && x.userId === curUid)) appliedForMe = true;
-          }
-        }
+      const candidatesV203 = collectBbLiveMatchesForWeekV203(sched);
+      if (candidatesV203.length > 0) {
+        const rr = recomputeBbLiveFromMatchesV203(candidatesV203, wk, store.league, tallyPool, {});
+        appliedAny = Boolean(rr && rr.applied);
+        appliedForMe = appliedAny && Boolean(curUid);
+        store.bbLiveNormalizedVersion = "v203";
         _talliedWeeksDoneV188.add(wk);
-      }
-      if (appliedAny) {
-        if (appliedForMe) {
+        if (appliedForMe || needsNormalizeV203) {
           try { persist(); } catch (e) {}
+          if (bridge && typeof bridge.syncToCloud === "function") {
+            try { Promise.resolve(bridge.syncToCloud()).catch(() => {}); } catch (e) {}
+          }
         }
         try {
           if (typeof render === "function" && activeSubTab === "league") render();
         } catch (e) {}
-        if (appliedForMe) showToast("BB LIVE 20:20 KST 공식 집계가 완료되어 랭킹·벨트·전적에 반영되었습니다.");
+        if (appliedForMe && !opts.silent) showToast("BB LIVE 20:20 KST 공식 집계가 완료되어 랭킹·벨트·전적에 반영되었습니다.");
       }
       return appliedAny;
     } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[BNBC v193] checkAutoTallyBbLiveV176 error:', e); return false; }
@@ -5916,7 +5985,7 @@
         const _mRank175 = viewerState.match;
         if (_mRank175 && _mRank175.isOfficial && store && store.accounts) {
           const _wkRank175 = _mRank175.weekKey || (getKstScheduleV98().weekKey);
-          const _rk175 = applyBbLiveResultToAccountV175(_mRank175, _wkRank175, store.league, store.accounts, {});
+          const _rk175 = applyBbLiveResultToAccountV175(_mRank175, _wkRank175, store.league, store.accounts, { selfHeal: false });
           if (_rk175 && _rk175.applied) persist();
         }
       } catch (e) {}
@@ -8992,10 +9061,14 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
             });
           });
           const _overlayLeague = JSON.parse(JSON.stringify(store.league || { currentWeek: _sched193.weekNumber || 1, divisions: { LIGHT: {}, HEAVY: {} } }));
+          const _overlayMatches203 = [];
           for (const _m193 of _br193.matchups) {
             const _hyd193 = hydrateBbLiveMatchForViewerV100(_m193, _sched193);
             if (!_hyd193 || !_hyd193.result) continue;
-            applyBbLiveResultToAccountV175(_hyd193, _sched193.weekKey, _overlayLeague, _overlayAccs, { selfHeal: true });
+            _overlayMatches203.push(Object.assign({ weekKey: _hyd193.weekKey || _sched193.weekKey }, _hyd193));
+          }
+          if (_overlayMatches203.length > 0) {
+            recomputeBbLiveFromMatchesV203(_overlayMatches203, _sched193.weekKey, _overlayLeague, _overlayAccs, {});
           }
           activeAccountsForRank = _overlayAccs;
           activeLeagueForRank = _overlayLeague;
@@ -9815,17 +9888,8 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       }
       else if (act === "retallyBbLiveV193") {
         try {
-          const schedNow = getKstScheduleV98(Date.now());
-          const wkNow = schedNow && schedNow.weekKey;
-          if (wkNow && store && store.accounts) {
-            Object.values(store.accounts).forEach(a => {
-              if (a && Array.isArray(a.appliedBbLiveBoutIds)) {
-                a.appliedBbLiveBoutIds = a.appliedBbLiveBoutIds.filter(id => !String(id).startsWith(wkNow + "::"));
-              }
-            });
-          }
-          const ran = checkAutoTallyBbLiveV176(Date.now(), { force: true, selfHeal: true });
-          showToast(ran ? "BB LIVE 재집계 완료! 최신 전적·ELO가 반영되었습니다." : "재집계할 종료 경기가 없거나 이미 최신 상태입니다.");
+          const ran = checkAutoTallyBbLiveV176(Date.now(), { force: true, resetReplay: true, silent: true });
+          showToast(ran ? "BB LIVE 멱등 재집계 완료! 중복 전적·ELO가 초기화 후 정확히 재계산되었습니다." : "재집계할 종료 경기가 없거나 이미 최신 상태입니다.");
           render();
         } catch (e) {
           showToast("BB LIVE 재집계 오류: " + (e && e.message || e));

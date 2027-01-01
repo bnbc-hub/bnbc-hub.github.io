@@ -213,6 +213,49 @@ def _strip_ns(tag: str) -> str:
     return tag.split("}", 1)[-1] if "}" in tag else tag
 
 
+def _extract_yt_id(url: str) -> str:
+    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})", str(url or ""))
+    return m.group(1) if m else ""
+
+
+def _extract_thumb_from_node(node: ET.Element, link: str = "") -> str:
+    yt_id = ""
+    html_blobs: List[str] = []
+    for ch in node.iter():
+        ctag = _strip_ns(ch.tag).lower()
+        if ctag in ("thumbnail", "content") and ch.attrib.get("url"):
+            u = ch.attrib.get("url", "").strip()
+            if u.startswith(("http://", "https://")) and ("video" not in ch.attrib.get("type", "").lower()):
+                return u
+        elif ctag == "enclosure" and ch.attrib.get("url"):
+            t = ch.attrib.get("type", "").lower()
+            u = ch.attrib.get("url", "").strip()
+            if u.startswith(("http://", "https://")) and (not t or t.startswith("image/")):
+                return u
+        elif ctag == "videoid" and ch.text:
+            yt_id = ch.text.strip()
+        elif ctag in ("description", "encoded", "summary", "content") and ch.text:
+            html_blobs.append(ch.text)
+    if not yt_id:
+        yt_id = _extract_yt_id(link)
+    if yt_id:
+        return f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"
+    for blob in html_blobs:
+        m = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', blob, flags=re.IGNORECASE)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def _format_kst_short(raw_date: str) -> str:
+    ts = parse_published_ts(raw_date)
+    if ts > 0:
+        from datetime import timedelta
+        dt_kst = datetime.fromtimestamp(ts, tz=timezone(timedelta(hours=9)))
+        return dt_kst.strftime("%Y-%m-%d %H:%M")
+    return str(raw_date or "").strip()[:16]
+
+
 def parse_rss_items(
     xml_bytes: bytes,
     source: str,
@@ -232,6 +275,7 @@ def parse_rss_items(
             pub = (node.findtext("pubDate") or node.findtext("date") or "").strip()
             if not raw_title:
                 continue
+            thumb = _extract_thumb_from_node(node, link)
             tr = translate_mma_headline(raw_title, allow_network=allow_network)
             items.append({
                 "source": source,
@@ -239,6 +283,10 @@ def parse_rss_items(
                 "title": tr["ko"],
                 "orig_title": tr["orig"],
                 "url": link,
+                "thumb": thumb,
+                "image": thumb,
+                "thumbnail": thumb,
+                "date": _format_kst_short(pub),
                 "published_at": format_utc_iso(pub),
             })
         return items
@@ -264,6 +312,7 @@ def parse_rss_items(
                 pub = ch.text.strip()
         if not raw_title:
             continue
+        thumb = _extract_thumb_from_node(elem, link)
         tr = translate_mma_headline(raw_title, allow_network=allow_network)
         items.append({
             "source": source,
@@ -271,6 +320,10 @@ def parse_rss_items(
             "title": tr["ko"],
             "orig_title": tr["orig"],
             "url": link,
+            "thumb": thumb,
+            "image": thumb,
+            "thumbnail": thumb,
+            "date": _format_kst_short(pub),
             "published_at": format_utc_iso(pub),
         })
         if len(items) >= limit:
@@ -323,7 +376,7 @@ def build_news_payload(limit_total: int = 10, feeds: Optional[List[Tuple[str, st
 
     top_items = sort_and_dedupe_items(all_items, limit_total=limit_total)
     return {
-        "version": "v197",
+        "version": "v204",
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "feed_status": feed_status,
         "items": top_items,
