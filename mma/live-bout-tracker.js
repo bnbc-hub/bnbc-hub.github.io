@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v207 · 공통 실시간 진행 경기 빨간 LIVE 게이지 모듈
+ * BNBC v222 · 공통 실시간 진행 경기 빨간 LIVE 게이지 모듈
  * 적용: 초 RIZIN.6 시험예측 + 향후 모든 승부예측 대회(픽 제출 / 2027 시즌)
  * - 3단계 연동:
  *   1) UFC: ESPN Scoreboard state(pre/in/post, period, displayClock) 자동 반영
@@ -22,7 +22,7 @@
   var DEFAULT_EST_MINUTES_PER_BOUT = 22;
   var DEFAULT_PRELIM_MINUTES_PER_BOUT = 20;
   var DEFAULT_CARD_ORDER = 'bottom_to_top';
-  var STYLE_ID = 'bnbc-live-bout-tracker-css-v207';
+  var STYLE_ID = 'bnbc-live-bout-tracker-css-v222';
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -440,7 +440,7 @@
     }
 
     return (
-      '<div class="' + wrapCls + '" data-bnbc-live-bar="v207">' +
+      '<div class="' + wrapCls + '" data-bnbc-live-bar="v222">' +
         '<div class="bnbc-live-summary-top">' +
           '<div class="bnbc-live-summary-text">' + statusLabel + '</div>' +
           (metaTxt ? '<span class="bnbc-live-summary-meta">' + metaTxt + '</span>' : '') +

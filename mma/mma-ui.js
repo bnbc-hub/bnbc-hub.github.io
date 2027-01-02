@@ -1450,24 +1450,127 @@
   let bbLiveCachedBracket = null;
   let _bbLivePollTimerV173 = null;
   let _bbLivePollInFlightV213 = false;
+  let _bbLiveRefreshInFlightV222 = false;
+  let _lastBbLiveEntrySigV222 = "";
+
+  function isBbLivePreviewSafeV222(sched) {
+    if (!sched) return false;
+    return !sched.isLiveNow && !sched.isLocked && !sched.isPostMatch && !sched.isTallying && !sched.isTallyDone;
+  }
+
+  function computeBbLiveEntrySigV222(sched) {
+    try {
+      const s = sched || getKstScheduleV98();
+      const { rawEntries, myReg } = buildBbLiveEntriesMapV100(s);
+      const entrySig = rawEntries.map(e => `${e.weightClass}:${e.userId}:${e.fighterId}`).sort().join(",");
+      return `${s.weekKey}|${(myReg.LIGHT_LIST || []).map(x => x.fighterId).join("+")}|${(myReg.HEAVY_LIST || []).map(x => x.fighterId).join("+")}|${entrySig}|${s.isNumbered ? 1 : 0}`;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  async function fetchBbLiveDirectPostgrestV222(weekKey) {
+    const live = (typeof window !== "undefined") ? window.BNBC_SUPABASE_LIVE : null;
+    if (!live || !live.url || typeof fetch !== "function") return null;
+    const headers = (typeof live.getHeaders === "function")
+      ? live.getHeaders()
+      : { "Content-Type": "application/json", "apikey": live.key || "", "Authorization": "Bearer " + (live.key || "") };
+    const base = String(live.url).replace(/\/+$/, "");
+    const tasks = [
+      fetch(`${base}/rest/v1/rpc/get_bnbc_bb_live_card`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_week_key: weekKey || "" })
+      }).then(r => r.ok ? r.json() : null).catch(() => null)
+    ];
+    return Promise.all(tasks);
+  }
+
+  async function refreshBbLiveMatchupsV222(opts) {
+    const o = opts || {};
+    const manual = Boolean(o.manual);
+    const btn = o.sourceBtn || (typeof document !== "undefined" ? document.getElementById("bnbc-bb-refresh-matchups-v222") : null);
+    if (_bbLiveRefreshInFlightV222) return { ok: false, reason: "IN_FLIGHT" };
+    _bbLiveRefreshInFlightV222 = true;
+    const prevLabel = btn ? btn.textContent : "";
+    if (manual && btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ 갱신 중…";
+    }
+    try {
+      const sched = getKstScheduleV98();
+      const tasks = [];
+      if (bridge && typeof bridge.syncFromCloud === "function") {
+        try { tasks.push(Promise.resolve(bridge.syncFromCloud())); } catch (e) {}
+      }
+      if (bridge && typeof bridge.getBbLiveCardV173 === "function" && sched && sched.weekKey) {
+        try { tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey))); } catch (e2) {}
+      } else if (manual && sched && sched.weekKey) {
+        tasks.push(fetchBbLiveDirectPostgrestV222(sched.weekKey));
+      }
+      if (tasks.length) {
+        await Promise.allSettled(tasks);
+      }
+      const nextSig = computeBbLiveEntrySigV222(sched);
+      const previewSafe = isBbLivePreviewSafeV222(sched);
+      let count = 0;
+      if (previewSafe) {
+        bbLiveCachedBracket = null;
+        const br = getOrBuildBbLiveBracketV100(sched);
+        if (br) {
+          if (Array.isArray(br.matchups)) count = br.matchups.length;
+          else if (Array.isArray(br.allMatchups)) count = br.allMatchups.length;
+          else count = ((br.LIGHT || br.light || []).length + (br.HEAVY || br.heavy || []).length);
+        }
+        _lastBbLiveEntrySigV222 = nextSig;
+        render();
+        if (manual) showToast(`매치업 갱신 완료 (${count}경기)`);
+      } else {
+        const curBr = bbLiveCachedBracket;
+        if (curBr) {
+          if (Array.isArray(curBr.matchups)) count = curBr.matchups.length;
+          else if (Array.isArray(curBr.allMatchups)) count = curBr.allMatchups.length;
+          else count = ((curBr.LIGHT || curBr.light || []).length + (curBr.HEAVY || curBr.heavy || []).length);
+        }
+        if (manual) showToast(`진행/종료된 라이브 경기는 보호됩니다 (${count}경기)`);
+      }
+      return { ok: true, previewSafe, count, sig: nextSig };
+    } catch (err) {
+      if (manual) showToast(`매치업 갱신 실패: ${(err && err.message) || "네트워크 오류"}`);
+      return { ok: false, error: String((err && err.message) || err) };
+    } finally {
+      _bbLiveRefreshInFlightV222 = false;
+      if (manual && btn) {
+        btn.disabled = false;
+        btn.textContent = prevLabel || "🔄 매치업 새로고침";
+      }
+    }
+  }
+
   function ensureBbLivePollingV173() {
     if (typeof window === "undefined" || _bbLivePollTimerV173) return;
     _bbLivePollTimerV173 = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (activeSubTab !== "fight" && activeSubTab !== "bbsparring") return;
-      if (_bbLivePollInFlightV213) return;
+      if (_bbLivePollInFlightV213 || _bbLiveRefreshInFlightV222) return;
       _bbLivePollInFlightV213 = true;
       const tasks = [];
       if (bridge && typeof bridge.syncFromCloud === "function") {
         try { tasks.push(Promise.resolve(bridge.syncFromCloud())); } catch (e) {}
       }
-      if (bridge && typeof bridge.getBbLiveCardV173 === "function") {
-        try {
-          const sched = getKstSeasonScheduleV100();
-          if (sched && sched.weekKey) tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey)));
-        } catch (e2) {}
+      const sched = getKstScheduleV98();
+      if (bridge && typeof bridge.getBbLiveCardV173 === "function" && sched && sched.weekKey) {
+        try { tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey))); } catch (e2) {}
       }
-      Promise.allSettled(tasks).finally(() => { _bbLivePollInFlightV213 = false; });
+      Promise.allSettled(tasks).then(() => {
+        if (!isBbLivePreviewSafeV222(sched)) return;
+        const nextSig = computeBbLiveEntrySigV222(sched);
+        if (nextSig && nextSig !== _lastBbLiveEntrySigV222) {
+          _lastBbLiveEntrySigV222 = nextSig;
+          bbLiveCachedBracket = null;
+          render();
+        }
+      }).finally(() => { _bbLivePollInFlightV213 = false; });
     }, 15000);
   }
   ensureBbLivePollingV173();
@@ -2060,6 +2163,7 @@
     br._sig = regSig;
     br._mergedAccounts = mergedAccounts;
     bbLiveCachedBracket = br;
+    _lastBbLiveEntrySigV222 = regSig;
     return br;
   }
 
@@ -6709,6 +6813,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
       if (bridge && typeof bridge.registerBbLive === "function") {
         bridge.registerBbLive({ season: sched.season, weekKey: sched.weekKey, weightClass: normWc, fighterId: f.id, fighterName: f.name });
       }
+      _lastBbLiveEntrySigV222 = computeBbLiveEntrySigV222(sched);
       render();
       showToast(`[${normWc === "HEAVY" ? "중량급" : "경량급"}] ${f.name} BB LIVE 사전 참가 신청 완료 (${curList.length}/2 지정됨)`);
     },
@@ -7022,7 +7127,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
         const _acceptedStatus211 = opts && opts.roomStatus ? String(opts.roomStatus).toLowerCase() : "";
         const _isAccepted211 = _acceptedStatus211 === "accepted" || _acceptedStatus211 === "active" || _acceptedStatus211 === "live";
         if (!_isAccepted211) {
-          // v221: 도전 신청 즉시 1회 선차감(예약: 3/3 -> 2/3), 거절/취소/만료/전송실패 시 자동 환불(2/3 -> 3/3)
+          // v222: 도전 신청 즉시 1회 선차감(예약: 3/3 -> 2/3), 거절/취소/만료/전송실패 시 자동 환불(2/3 -> 3/3)
           let _reserved221 = null;
           if (pvp && typeof pvp.checkAndConsumeDailySparLimitV177 === "function") {
             _reserved221 = pvp.checkAndConsumeDailySparLimitV177(meAcc, Date.now());
@@ -8720,6 +8825,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             <button class="mma-btn sm ${bbLiveWeightFilter === "ALL" ? "primary" : ""}" data-act="bbWcFilter" data-wc="ALL">전체</button>
             <button class="mma-btn sm ${bbLiveWeightFilter === "LIGHT" ? "primary" : ""}" data-act="bbWcFilter" data-wc="LIGHT">경량급</button>
             <button class="mma-btn sm ${bbLiveWeightFilter === "HEAVY" ? "primary" : ""}" data-act="bbWcFilter" data-wc="HEAVY">중량급</button>
+            <button type="button" class="mma-btn sm" id="bnbc-bb-refresh-matchups-v222" data-act="bbRefreshMatchups" title="최신 Supabase DB 출전 신청 목록을 불러와 사전 대진 미리보기를 즉시 재계산합니다">🔄 매치업 새로고침</button>
           </div>
         </div>
         <div class="mma-bout-grid">${boutSelectorHtml}</div>
@@ -10288,6 +10394,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "bbCancel") actions.cancelBbLiveFighter(btn.dataset.wc, btn.dataset.fid || "");
       else if (act === "forceResyncV150") actions.forceResyncV150();
       else if (act === "bbWcFilter") { bbLiveWeightFilter = btn.dataset.wc || "ALL"; render(); }
+      else if (act === "bbRefreshMatchups") { refreshBbLiveMatchupsV222({ manual: true, sourceBtn: btn }); }
       else if (act === "coachCmdV167" && typeof window !== "undefined" && window.MMACoachV167 && viewerState && viewerState.match) {
         const cmdId = btn.dataset.cmd || "";
         const side = btn.dataset.side || "A";
@@ -10336,9 +10443,9 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "randomSparring") {
         try {
           const r221 = actions.runRandomSparring();
-          if (r221 && r221.ok === false && r221.reason) console.warn("[BNBC v221] BB sparring blocked:", r221.reason);
+          if (r221 && r221.ok === false && r221.reason) console.warn("[BNBC v222] BB sparring blocked:", r221.reason);
         } catch (err221) {
-          console.error("[BNBC v221] BB sparring click error:", err221);
+          console.error("[BNBC v222] BB sparring click error:", err221);
           showToast(`BB 스파링 오류: ${(err221 && err221.message) || "알 수 없는 오류"}`);
         }
       }
@@ -10417,7 +10524,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
-        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v221";
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v222";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;
