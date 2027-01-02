@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC CORE LAYER v228 (mma/bnbc-core.js)
+ * BNBC CORE LAYER v230 (mma/bnbc-core.js)
  * ============================================================================
  * 단일 표준 레이어:
  *  - normNick(v)   : SQL regexp_replace(lower(trim(...)), '[\s_]+', '', 'g') 1:1 일치
@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v228";
+  var VERSION = "v230";
   var FALLBACK_URL = "https://qvamlhpubjpzkqccnsor.supabase.co";
   var FALLBACK_ANON_KEY = "sb_publishable_V0XGipKZhQoHxv_Xh78afg_8y742U6l";
 
@@ -207,7 +207,8 @@
       nicknameNorm: sess.isLoggedIn ? normNick(sess.nickname) : "",
       nickNormCheck: normNick("IRON TURTLE") === normNick("iron_turtle"),
       lastRpcError: _lastRpcError ? { scope: _lastRpcError.scope, message: _lastRpcError.message, at: _lastRpcError.at } : null,
-      busEvents: Object.assign({}, _busEventCount)
+      busEvents: Object.assign({}, _busEventCount),
+      sparringEngine: (root.BNBC_SPARRING_ENGINE && typeof root.BNBC_SPARRING_ENGINE.getDiagnostics === 'function') ? root.BNBC_SPARRING_ENGINE.getDiagnostics() : null
     };
   }
 
