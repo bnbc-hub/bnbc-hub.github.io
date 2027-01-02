@@ -711,7 +711,26 @@
     if (!bId) return { applied: false, reason: "NO_BOUT_ID" };
     const boutKey = `${wk}::${bId}`;
     const res = match.result;
-    const winner = res.winner || "DRAW";
+    // v220: Normalize winner across "A"/"B", lowercase, winnerId, or winnerName (prevents win/loss inversion)
+    const _normNm220 = (s) => String(s || "").replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, "").trim().toLowerCase();
+    const resolveWinnerSideV220 = (rObj, mObj) => {
+      if (!rObj) return "DRAW";
+      const rawW = String(rObj.winner || "").trim();
+      const upW = rawW.toUpperCase();
+      if (upW === "A" || upW === "B" || upW === "DRAW") return upW;
+      const aId = mObj && mObj.sideA && (mObj.sideA.fighterId || (mObj.sideA.fighter && mObj.sideA.fighter.id));
+      const bId = mObj && mObj.sideB && (mObj.sideB.fighterId || (mObj.sideB.fighter && mObj.sideB.fighter.id));
+      const wId = rObj.winnerId || rObj.winnerFighterId || "";
+      if (wId && aId && String(wId) === String(aId)) return "A";
+      if (wId && bId && String(wId) === String(bId)) return "B";
+      const aNm = _normNm220(mObj && mObj.sideA && (mObj.sideA.fighterName || (mObj.sideA.fighter && mObj.sideA.fighter.name)));
+      const bNm = _normNm220(mObj && mObj.sideB && (mObj.sideB.fighterName || (mObj.sideB.fighter && mObj.sideB.fighter.name)));
+      const wNm = _normNm220(rObj.winnerName || rawW);
+      if (wNm && aNm && wNm === aNm) return "A";
+      if (wNm && bNm && wNm === bNm) return "B";
+      return "DRAW";
+    };
+    const winner = resolveWinnerSideV220(res, match);
     const method = String(res.method || "DEC");
     const wc = match.weightClass || "LIGHT";
     const pvp = opts.pvpEngine || ((typeof getEngines === "function") ? getEngines().pvp : null);
@@ -740,9 +759,10 @@
       const normNameMatch = (a, b) => String(a || "").replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, "").trim().toLowerCase() === String(b || "").replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, "").trim().toLowerCase();
       const f = flatRoster.find(x => x && ((fId && x.id === fId) || (sObj.fighter && sObj.fighter.name && normNameMatch(x.name, sObj.fighter.name))));
       if (!f) return;
-      if (acc.appliedBbLiveBoutIds.includes(boutKey)) {
-        // v203: 탭 진입/폴링/중복 호출 시 절대 재누적하지 않음. 복구는 recomputeBbLiveFromMatchesV203() 전용.
-        results.push({ userId: sObj.userId, applied: false, reason: "ALREADY_APPLIED", boutKey });
+      const fighterSidePre220 = sideKey === "sideA" ? "A" : "B";
+      const fighterBoutKey220 = `${boutKey}::${f.id || f.name || fighterSidePre220}`;
+      if (acc.appliedBbLiveBoutIds.includes(fighterBoutKey220)) {
+        results.push({ userId: sObj.userId, applied: false, reason: "ALREADY_APPLIED", boutKey: fighterBoutKey220 });
         return;
       }
       if (typeof f.elo !== "number") f.elo = 1000;
@@ -864,7 +884,7 @@
         } catch (e) {}
       }
 
-      acc.appliedBbLiveBoutIds.push(boutKey);
+      acc.appliedBbLiveBoutIds.push(fighterBoutKey220);
       if (acc.appliedBbLiveBoutIds.length > 200) acc.appliedBbLiveBoutIds.shift();
       results.push({ userId: sObj.userId, fighterName: f.name, applied: true, boutKey, isWin, isLoss, eloDelta, beltEvent, growth, upsetPenalty });
     }
@@ -1250,6 +1270,8 @@
     window.recomputeBbLiveFromMatchesV203 = recomputeBbLiveFromMatchesV203;
     window.getFighterOfficialBreakdownV205 = getFighterOfficialBreakdownV205;
     window.applyBbLiveResultToAccountV175 = applyBbLiveResultToAccountV175;
+    window.__BNBC_MMA_UI_READY_V220 = true;
+    window.getBnbcMmaStoreV220 = () => store;
     window.shouldRunAutoSundaySettlementV175 = shouldRunAutoSundaySettlementV175;
     window.runAutoSundaySettlementOnceV175 = runAutoSundaySettlementOnceV175;
   }
@@ -7035,7 +7057,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           });
           persist();
           render();
-          showToast(`${opp.ownerNick || opp.gymName || "상대"}님에게 BB 스파링 신청을 보냈습니다. 상대가 수락하면 시작됩니다.`);
+          showToast(`${opp.ownerNick || opp.gymName || "상대"}님에게 도전 신청을 보냈습니다. 상대가 수락하기 전까지 일일 횟수(3/3)가 차감되지 않습니다.`);
           return { ok: true, pending: true, status: "pending", roomId: sparRoomId211 };
         }
         // 수락 확정(accepted/active/live)된 경우에만 일일 3회 한도 차감 후 전투 시작
@@ -8529,9 +8551,11 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             ? `<span class="mma-streak-hot-v170"${streakTitle}>${stk}연승</span>`
             : `<span class="c-mint">${stk}연승</span>`;
           const scoreTitle = bnsScore > 0 ? ` title="3연승+ 보너스 +${bnsScore.toLocaleString()}점 반영"` : "";
-          return `<tr>
-          <td>${r.isChampion ? `<span class="mma-badge gold">C</span>` : r.priorityRank}</td>
-          <td style="white-space:nowrap;"><strong>${esc(normalizeFighterNameV122(r.fighter.name))}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
+          const _fDisp220 = normalizeFighterNameV122(r.fighter.name);
+          const _rowCls220 = r.isChampion ? ' class="mma-prio-champ-v220"' : (r.priorityRank === 1 ? ' class="mma-prio-top1-v220"' : '');
+          return `<tr${_rowCls220}>
+          <td>${r.isChampion ? `<span class="mma-badge title-v220">C</span>` : r.priorityRank}</td>
+          <td style="white-space:nowrap;"><strong class="bnbc-fp-clickable" data-fp-name="${esc(_fDisp220)}" title="클릭하여 선수 프로필 · H2H 보기">${esc(_fDisp220)}</strong> ${renderTierDotV110(r.fighter.effectiveGrade || r.fighter.grade, { hasBlackPot: hasBlackPotV110(r.fighter), sm: true })}${r.autoReplaced ? ` <span class="mma-badge warn">대체</span>` : ""}</td>
           <td class="num" style="white-space:nowrap;">${r.priority.wins}승 ${r.priority.losses}패</td>
           <td class="num" style="white-space:nowrap;">${r.priority.finishes}회 (${Math.round(r.priority.finishRate)}%)</td>
           <td class="num" style="white-space:nowrap;">${streakCell}</td>
@@ -8561,7 +8585,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             m.sideA.sponsor, m.sideB.sponsor,
             { isPopover: true, title: `${wcLbl} 1:1 비교` }
           );
-          return `<div class="mma-bout-card-wrap-v165"><button type="button" class="mma-bout-card ${isSel ? "active" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">
+          return `<div class="mma-bout-card-wrap-v165"><button type="button" class="mma-bout-card ${isSel ? "active" : ""}${m.isTitle ? " is-title-v220" : ""}" data-act="bbSwitchBout" data-mid="${esc(m.matchId)}">
             <div class="mma-row" style="justify-content:space-between;width:100%;">
               <span class="mma-badge ${m.weightClass === "HEAVY" ? "heavy" : "light"}">${wcLbl}</span>
               <span class="mma-row" style="gap:4px;">
@@ -8573,7 +8597,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
                   const _idB = (m.sideB && (m.sideB.fighterId || (m.sideB.fighter && m.sideB.fighter.id))) || "";
                   return _fl208.isRivalryPair(collectOfficialMatchesForRivalryV208(), _idA, _idB) ? `<span class="bnbc-rival-v207">라이벌전</span>` : "";
                 })()}
-                ${m.isTitle ? `<span class="mma-badge gold">TITLE</span>` : ""}
+                ${m.isTitle ? `<span class="mma-badge title-v220">TITLE</span>` : ""}
                 ${m.isSameGymMatch ? `<span class="mma-badge purple" title="타이틀전 한정 동일 관장 맞대결 허용">내전 타이틀전</span>` : ""}
                 ${m.isAiRookieMatch ? `<span class="mma-badge">vs AI 루키</span>` : ""}
                 ${(m.sideA.autoReplaced || m.sideB.autoReplaced) ? `<span class="mma-badge warn">[자동 대체]</span>` : ""}
@@ -10358,7 +10382,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
-        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v219";
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v220";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;

@@ -112,7 +112,7 @@
     var oppFighter = String(of.name || inv.opponentFighterName || inv.targetFighterName || inv.guestFighterName || '파이터').trim();
     var wcNorm = normalizeWeightClass(of.weightClass || of.wc || inv.opponentWeightClass || inv.weightClass || inv.weight_class);
     var wcLabel = wcNorm === 'HEAVY' ? '중량급' : (wcNorm === 'LIGHT' ? '경량급' : '체급 미지정');
-    return '⏳ ' + oppNick + '님의 ' + oppFighter + '(' + wcLabel + ')에게 보낸 BB 스파링 신청이 수락 대기 중입니다.';
+    return '⏳ ' + oppNick + '님의 ' + oppFighter + '(' + wcLabel + ')에게 보낸 BB 스파링 신청이 수락 대기 중입니다. (수락 전까지 횟수 미차감)';
   }
 
   function filterIncomingInvites(rooms, myNick, myId, dismissedMap) {
@@ -383,7 +383,7 @@
           showToast('❌ ' + oppNick + '님이 BB 스파링 신청을 거절/취소했습니다.', 'warn');
         }
       } else if (state.seenOutgoingInitialized && !prev && (st === 'pending' || st === 'waiting' || st === 'open' || st === 'invited')) {
-        showToast('⏳ ' + oppNick + '님에게 보낸 신청이 수락 대기 중입니다.', '');
+        showToast('⏳ ' + oppNick + '님에게 보낸 신청이 수락 대기 중입니다. (수락 전까지 횟수 미차감)', '');
       }
     });
 
@@ -583,7 +583,7 @@
 
   function notifySent(inv) {
     var oppNick = String((inv && (inv.opponentNick || inv.targetNick || inv.guestNick)) || '상대').trim();
-    showToast('⏳ ' + oppNick + '님에게 보낸 신청이 수락 대기 중입니다.', '');
+    showToast('⏳ ' + oppNick + '님에게 보낸 신청이 수락 대기 중입니다. (수락 전까지 횟수 미차감)', '');
   }
 
   function init() {
