@@ -1450,15 +1450,15 @@
   let bbLiveCachedBracket = null;
   let _bbLivePollTimerV173 = null;
   let _bbLivePollInFlightV213 = false;
-  let _bbLiveRefreshInFlightV222 = false;
-  let _lastBbLiveEntrySigV222 = "";
+  let _bbLiveRefreshInFlightV223 = false;
+  let _lastBbLiveEntrySigV223 = "";
 
-  function isBbLivePreviewSafeV222(sched) {
+  function isBbLivePreviewSafeV223(sched) {
     if (!sched) return false;
     return !sched.isLiveNow && !sched.isLocked && !sched.isPostMatch && !sched.isTallying && !sched.isTallyDone;
   }
 
-  function computeBbLiveEntrySigV222(sched) {
+  function computeBbLiveEntrySigV223(sched) {
     try {
       const s = sched || getKstScheduleV98();
       const { rawEntries, myReg } = buildBbLiveEntriesMapV100(s);
@@ -1469,7 +1469,7 @@
     }
   }
 
-  async function fetchBbLiveDirectPostgrestV222(weekKey) {
+  async function fetchBbLiveDirectPostgrestV223(weekKey) {
     const live = (typeof window !== "undefined") ? window.BNBC_SUPABASE_LIVE : null;
     if (!live || !live.url || typeof fetch !== "function") return null;
     const headers = (typeof live.getHeaders === "function")
@@ -1486,12 +1486,12 @@
     return Promise.all(tasks);
   }
 
-  async function refreshBbLiveMatchupsV222(opts) {
+  async function refreshBbLiveMatchupsV223(opts) {
     const o = opts || {};
     const manual = Boolean(o.manual);
-    const btn = o.sourceBtn || (typeof document !== "undefined" ? document.getElementById("bnbc-bb-refresh-matchups-v222") : null);
-    if (_bbLiveRefreshInFlightV222) return { ok: false, reason: "IN_FLIGHT" };
-    _bbLiveRefreshInFlightV222 = true;
+    const btn = o.sourceBtn || (typeof document !== "undefined" ? document.getElementById("bnbc-bb-refresh-matchups-v223") : null);
+    if (_bbLiveRefreshInFlightV223) return { ok: false, reason: "IN_FLIGHT" };
+    _bbLiveRefreshInFlightV223 = true;
     const prevLabel = btn ? btn.textContent : "";
     if (manual && btn) {
       btn.disabled = true;
@@ -1506,13 +1506,13 @@
       if (bridge && typeof bridge.getBbLiveCardV173 === "function" && sched && sched.weekKey) {
         try { tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey))); } catch (e2) {}
       } else if (manual && sched && sched.weekKey) {
-        tasks.push(fetchBbLiveDirectPostgrestV222(sched.weekKey));
+        tasks.push(fetchBbLiveDirectPostgrestV223(sched.weekKey));
       }
       if (tasks.length) {
         await Promise.allSettled(tasks);
       }
-      const nextSig = computeBbLiveEntrySigV222(sched);
-      const previewSafe = isBbLivePreviewSafeV222(sched);
+      const nextSig = computeBbLiveEntrySigV223(sched);
+      const previewSafe = isBbLivePreviewSafeV223(sched);
       let count = 0;
       if (previewSafe) {
         bbLiveCachedBracket = null;
@@ -1522,7 +1522,7 @@
           else if (Array.isArray(br.allMatchups)) count = br.allMatchups.length;
           else count = ((br.LIGHT || br.light || []).length + (br.HEAVY || br.heavy || []).length);
         }
-        _lastBbLiveEntrySigV222 = nextSig;
+        _lastBbLiveEntrySigV223 = nextSig;
         render();
         if (manual) showToast(`매치업 갱신 완료 (${count}경기)`);
       } else {
@@ -1539,7 +1539,7 @@
       if (manual) showToast(`매치업 갱신 실패: ${(err && err.message) || "네트워크 오류"}`);
       return { ok: false, error: String((err && err.message) || err) };
     } finally {
-      _bbLiveRefreshInFlightV222 = false;
+      _bbLiveRefreshInFlightV223 = false;
       if (manual && btn) {
         btn.disabled = false;
         btn.textContent = prevLabel || "🔄 매치업 새로고침";
@@ -1552,7 +1552,7 @@
     _bbLivePollTimerV173 = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (activeSubTab !== "fight" && activeSubTab !== "bbsparring") return;
-      if (_bbLivePollInFlightV213 || _bbLiveRefreshInFlightV222) return;
+      if (_bbLivePollInFlightV213 || _bbLiveRefreshInFlightV223) return;
       _bbLivePollInFlightV213 = true;
       const tasks = [];
       if (bridge && typeof bridge.syncFromCloud === "function") {
@@ -1563,10 +1563,10 @@
         try { tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey))); } catch (e2) {}
       }
       Promise.allSettled(tasks).then(() => {
-        if (!isBbLivePreviewSafeV222(sched)) return;
-        const nextSig = computeBbLiveEntrySigV222(sched);
-        if (nextSig && nextSig !== _lastBbLiveEntrySigV222) {
-          _lastBbLiveEntrySigV222 = nextSig;
+        if (!isBbLivePreviewSafeV223(sched)) return;
+        const nextSig = computeBbLiveEntrySigV223(sched);
+        if (nextSig && nextSig !== _lastBbLiveEntrySigV223) {
+          _lastBbLiveEntrySigV223 = nextSig;
           bbLiveCachedBracket = null;
           render();
         }
@@ -2163,7 +2163,7 @@
     br._sig = regSig;
     br._mergedAccounts = mergedAccounts;
     bbLiveCachedBracket = br;
-    _lastBbLiveEntrySigV222 = regSig;
+    _lastBbLiveEntrySigV223 = regSig;
     return br;
   }
 
@@ -6813,7 +6813,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
       if (bridge && typeof bridge.registerBbLive === "function") {
         bridge.registerBbLive({ season: sched.season, weekKey: sched.weekKey, weightClass: normWc, fighterId: f.id, fighterName: f.name });
       }
-      _lastBbLiveEntrySigV222 = computeBbLiveEntrySigV222(sched);
+      _lastBbLiveEntrySigV223 = computeBbLiveEntrySigV223(sched);
       render();
       showToast(`[${normWc === "HEAVY" ? "중량급" : "경량급"}] ${f.name} BB LIVE 사전 참가 신청 완료 (${curList.length}/2 지정됨)`);
     },
@@ -7049,6 +7049,40 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
       persist(); render(); showToast(`${f.name} 방출 완료`);
     },
 
+    cancelPendingSparringV223(roomId) {
+      const { pvp } = getEngines();
+      const meAcc = getMe();
+      const _uid = store.currentUserId || "guest";
+      const list = Array.isArray(store.pendingSparringRoomsV211) ? store.pendingSparringRoomsV211 : [];
+      const rec = list.find(r => r && r.roomId === roomId) || (store.lastSparStatusV223 && store.lastSparStatusV223.roomId === roomId ? { roomId, reservedDateKey: getKstDateKeyV103(), refunded: false } : null);
+      if (!rec) return { ok: false, reason: "ROOM_NOT_FOUND" };
+      const dk = rec.reservedDateKey || getKstDateKeyV103();
+      if (!rec.refunded) {
+        rec.refunded = true;
+        rec.status = "cancelled";
+        if (pvp && typeof pvp.refundDailySparLimitV221 === "function") {
+          const rf = pvp.refundDailySparLimitV221(meAcc, dk);
+          setSparringUsedTodayV223(_uid, dk, rf.used);
+        } else {
+          setSparringUsedTodayV223(_uid, dk, Math.max(0, getSparringUsedTodayV103(_uid, dk) - 1));
+        }
+      }
+      store.pendingSparringRoomsV211 = list.filter(r => r && r.roomId !== roomId);
+      const after = getBbSparringStatusUiV103();
+      store.lastSparStatusV223 = null;
+      const bn = (typeof window !== "undefined") ? window.BNBC_BB_SPARRING_BANNER : null;
+      if (bn && typeof bn.removeLocalOutgoing === "function") bn.removeLocalOutgoing(roomId);
+      const br = (typeof window !== "undefined") ? window.BNBC_MMA_BRIDGE : null;
+      const curUser = (br && typeof br.getCurrentUser === "function") ? br.getCurrentUser() : null;
+      if (br && typeof br.respondSparringInviteV174 === "function" && curUser) {
+        Promise.resolve(br.respondSparringInviteV174(roomId, curUser.nickname || _uid, curUser.pin || "", "cancel")).catch(() => {});
+      }
+      persist();
+      render();
+      showToast(`도전 신청을 취소했습니다. (${after.remaining}/${after.dailyLimit} 자동 환불 완료)`);
+      return { ok: true, remaining: after.remaining, dailyLimit: after.dailyLimit };
+    },
+
     releaseBenchFighter(benchId) {
       if (!checkAuthForMutation()) return;
       if (!benchId) return;
@@ -7127,14 +7161,28 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
         const _acceptedStatus211 = opts && opts.roomStatus ? String(opts.roomStatus).toLowerCase() : "";
         const _isAccepted211 = _acceptedStatus211 === "accepted" || _acceptedStatus211 === "active" || _acceptedStatus211 === "live";
         if (!_isAccepted211) {
-          // v222: 도전 신청 즉시 1회 선차감(예약: 3/3 -> 2/3), 거절/취소/만료/전송실패 시 자동 환불(2/3 -> 3/3)
+          // v223: 도전 신청 즉시 1회 선차감(account.sparDailyCount + localStorage 동시 동기화: 3/3 -> 2/3)
+          const _uid223 = store.currentUserId || "guest";
+          const _dk223 = getKstDateKeyV103();
+          const _curUsed223 = getBbSparringStatusUiV103().used;
+          if (meAcc) {
+            if (!meAcc.sparDailyCount || typeof meAcc.sparDailyCount !== "object") meAcc.sparDailyCount = {};
+            meAcc.sparDailyCount[_dk223] = _curUsed223;
+          }
           let _reserved221 = null;
           if (pvp && typeof pvp.checkAndConsumeDailySparLimitV177 === "function") {
             _reserved221 = pvp.checkAndConsumeDailySparLimitV177(meAcc, Date.now());
             if (!_reserved221 || !_reserved221.ok) {
-              showToast((_reserved221 && _reserved221.reason) || "오늘 BB 스파링 일일 3회 한도를 모두 사용했습니다.");
+              const _errLimit = (_reserved221 && _reserved221.reason) || "오늘 BB 스파링 일일 3회 한도를 모두 사용했습니다.";
+              store.lastSparStatusV223 = { type: "error", msg: _errLimit, createdAt: Date.now() };
+              showToast(_errLimit);
+              render();
               return { ok: false, reason: "DAILY_LIMIT_REACHED" };
             }
+            setSparringUsedTodayV223(_uid223, _reserved221.dateKey || _dk223, _reserved221.used);
+          } else {
+            const _nextU = setSparringUsedTodayV223(_uid223, _dk223, _curUsed223 + 1);
+            _reserved221 = { ok: true, used: _nextU, remaining: Math.max(0, 3 - _nextU), dailyLimit: 3, dateKey: _dk223 };
           }
           const sparRoomId211 = `SPAR_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
           const br = (typeof window !== "undefined") ? window.BNBC_MMA_BRIDGE : null;
@@ -7142,52 +7190,102 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
           const _wcNorm211 = normalizeWeightClassV209(myF.weightClass || myF.wc);
           const _taunt211 = getSanitizedTauntV208(selectedSparTauntV208);
           const _oppName221 = opp.ownerNick || opp.gymName || String(opp.userId || "");
+          const _oppGym223 = opp.gymName || _oppName221;
+          const _oppFighterObj = opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, grade: opp.fighter.effectiveGrade || opp.fighter.grade, elo: opp.fighter.elo || 1000, weightClass: normalizeWeightClassV209(opp.fighter.weightClass || opp.fighter.wc) } : {};
+          const _chalNick223 = (curUser211 && curUser211.nickname) || String(store.currentUserId || "");
           const _pendingRec221 = {
             roomId: sparRoomId211,
             status: "pending",
+            challengerNick: _chalNick223,
+            challengerId: String(store.currentUserId || ""),
             opponentNick: _oppName221,
-            opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, weightClass: normalizeWeightClassV209(opp.fighter.weightClass || opp.fighter.wc) } : {},
+            opponentGym: _oppGym223,
+            opponentId: String(opp.userId || ""),
+            weightClass: _wcNorm211 || "LIGHT",
+            challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000, weightClass: _wcNorm211, taunt: _taunt211 },
+            opponentFighter: _oppFighterObj,
             taunt: _taunt211,
-            reservedDateKey: (_reserved221 && _reserved221.dateKey) || "",
+            reservedDateKey: (_reserved221 && _reserved221.dateKey) || _dk223,
             refunded: false,
             createdAt: Date.now()
           };
           store.pendingSparringRoomsV211 = Array.isArray(store.pendingSparringRoomsV211) ? store.pendingSparringRoomsV211 : [];
           store.pendingSparringRoomsV211.push(_pendingRec221);
+          store.lastSparStatusV223 = {
+            type: "pending",
+            roomId: sparRoomId211,
+            oppName: _oppName221,
+            oppGym: _oppGym223,
+            oppFighter: _oppFighterObj.name || "파이터",
+            myFighter: myF.name || "내 파이터",
+            remaining: _reserved221.remaining,
+            dailyLimit: _reserved221.dailyLimit,
+            msg: `도전 신청 보냄 · 수락 대기 중 · 취소 시 ${Math.min(_reserved221.dailyLimit, _reserved221.remaining + 1)}/${_reserved221.dailyLimit} 환불`,
+            createdAt: Date.now()
+          };
+          if (_bn211 && typeof _bn211.registerLocalOutgoing === "function") {
+            _bn211.registerLocalOutgoing(_pendingRec221);
+          }
           persist();
           render();
-          showToast(`${_oppName221}님에게 도전 신청을 보냈습니다! 상대가 수락하면 시작됩니다. (${_reserved221 ? _reserved221.remaining + "/" + _reserved221.dailyLimit : "선차감"} · 거절/취소/만료 시 자동 환불)`);
+          showToast(`${_oppName221}님에게 도전 신청을 보냈습니다! (${_reserved221.remaining}/${_reserved221.dailyLimit} · 취소/거절 시 자동 환불)`);
+
+          const _refundOnFailV223 = (reasonStr) => {
+            if (!_pendingRec221.refunded) {
+              _pendingRec221.refunded = true;
+              _pendingRec221.status = "error";
+              if (pvp && typeof pvp.refundDailySparLimitV221 === "function") {
+                const rf = pvp.refundDailySparLimitV221(meAcc, _pendingRec221.reservedDateKey);
+                setSparringUsedTodayV223(_uid223, _pendingRec221.reservedDateKey, rf.used);
+              } else {
+                setSparringUsedTodayV223(_uid223, _pendingRec221.reservedDateKey, Math.max(0, getSparringUsedTodayV103(_uid223, _pendingRec221.reservedDateKey) - 1));
+              }
+              if (_bn211 && typeof _bn211.removeLocalOutgoing === "function") {
+                _bn211.removeLocalOutgoing(sparRoomId211);
+              }
+            }
+            const curLim = getBbSparringStatusUiV103();
+            store.lastSparStatusV223 = {
+              type: "error",
+              roomId: sparRoomId211,
+              oppName: _oppName221,
+              msg: `도전 신청 전송 실패: ${reasonStr} (${curLim.remaining}/${curLim.dailyLimit} 자동 복구됨)`,
+              createdAt: Date.now()
+            };
+            persist();
+            render();
+            showToast(`도전 신청 실패: ${reasonStr} (${curLim.remaining}/${curLim.dailyLimit} 복구됨)`);
+          };
+
           if (br && typeof br.createSparringInviteV174 === "function") {
             br.createSparringInviteV174({
               roomId: sparRoomId211,
               weekKey: wk180,
               status: "pending",
               hostId: String(store.currentUserId || ""),
-              challengerNick: (curUser211 && curUser211.nickname) || String(store.currentUserId || ""),
+              challengerNick: _chalNick223,
               challengerPin: (curUser211 && curUser211.pin) || "",
               guestId: String(opp.userId || ""),
               opponentNick: _oppName221,
               weightClass: _wcNorm211 || "LIGHT",
               taunt: _taunt211,
-              challengerFighter: { id: myF.id, name: myF.name, grade: myF.effectiveGrade || myF.grade, elo: myF.elo || 1000, weightClass: _wcNorm211, taunt: _taunt211 },
-              opponentFighter: opp.fighter ? { id: opp.fighter.id, name: opp.fighter.name, grade: opp.fighter.effectiveGrade || opp.fighter.grade, elo: opp.fighter.elo || 1000, weightClass: normalizeWeightClassV209(opp.fighter.weightClass || opp.fighter.wc) } : {},
+              challengerFighter: _pendingRec221.challengerFighter,
+              opponentFighter: _oppFighterObj,
               matchSeed: `${wk180}::SPAR::${store.currentUserId || "H"}::${opp.userId || "G"}::${Date.now()}`
             }).then((rpcRes) => {
               if (!rpcRes || !rpcRes.ok) {
-                const reason = (rpcRes && (rpcRes.error || (rpcRes.raw && rpcRes.raw.error))) || "서버 전송 확인 필요 (로컬 대기 유지)";
-                showToast(`BB 스파링 서버 알림: ${reason}`);
+                const statusTxt = rpcRes && rpcRes.status ? `HTTP ${rpcRes.status}` : "";
+                const codeTxt = rpcRes && rpcRes.code ? ` / ${rpcRes.code}` : "";
+                const errTxt = (rpcRes && (rpcRes.error || (rpcRes.raw && rpcRes.raw.error))) || "RPC 전송 실패";
+                _refundOnFailV223(`${statusTxt}${codeTxt} ${errTxt}`.trim());
+                return;
               }
               if (_bn211 && typeof _bn211.pollOnce === "function") _bn211.pollOnce();
             }).catch((err) => {
-              if (!_pendingRec221.refunded && pvp && typeof pvp.refundDailySparLimitV221 === "function") {
-                _pendingRec221.refunded = true;
-                _pendingRec221.status = "error";
-                pvp.refundDailySparLimitV221(meAcc, _pendingRec221.reservedDateKey);
-                persist();
-                render();
-              }
-              showToast(`도전 신청 전송 실패: ${(err && err.message) || "네트워크 오류"} (차감 횟수 자동 환불됨)`);
+              _refundOnFailV223((err && err.message) || "네트워크 오류");
             });
+          } else {
+            _refundOnFailV223("서버 브리지 미연결 (재로그인 필요)");
           }
           return { ok: true, pending: true, status: "pending", roomId: sparRoomId211, reserved: _reserved221 };
         }
@@ -7984,19 +8082,45 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
     }
   }
 
+  function setSparringUsedTodayV223(userId, dateKey, val) {
+    const safe = Math.max(0, Number(val) || 0);
+    const dk = dateKey || getKstDateKeyV103();
+    const ok = sanitizeOwnerKeyV104(userId || getOwnerKeyV98());
+    try {
+      localStorage.setItem(getSparringStorageKeyV103(ok, dk), String(safe));
+      if (userId && userId !== ok) {
+        const cfg = getBbSparringCfgV103();
+        localStorage.setItem(`${cfg.STORAGE_PREFIX}${userId}_${dk}`, String(safe));
+      }
+    } catch (e) {}
+    try {
+      const meAcc = getMe();
+      if (meAcc) {
+        if (!meAcc.sparDailyCount || typeof meAcc.sparDailyCount !== "object") meAcc.sparDailyCount = {};
+        meAcc.sparDailyCount[dk] = safe;
+      }
+    } catch (e) {}
+    return safe;
+  }
+
   function incrementSparringUsedTodayV103(userId, dateKey) {
     const next = getSparringUsedTodayV103(userId, dateKey) + 1;
-    try {
-      localStorage.setItem(getSparringStorageKeyV103(userId, dateKey), String(next));
-    } catch (e) {}
-    return next;
+    return setSparringUsedTodayV223(userId, dateKey, next);
   }
 
   function getBbSparringStatusUiV103() {
     const { pvp } = getEngines();
     const uid = store.currentUserId || "guest";
     const dk = getKstDateKeyV103();
-    const used = getSparringUsedTodayV103(uid, dk);
+    const lsUsed = getSparringUsedTodayV103(uid, dk);
+    let accUsed = 0;
+    try {
+      const meAcc = getMe();
+      if (meAcc && meAcc.sparDailyCount && typeof meAcc.sparDailyCount === "object") {
+        accUsed = Math.max(0, Number(meAcc.sparDailyCount[dk]) || 0);
+      }
+    } catch (e) {}
+    const used = Math.max(lsUsed, accUsed);
     if (pvp && typeof pvp.getBbSparringStatus === "function") {
       return pvp.getBbSparringStatus(Date.now(), used);
     }
@@ -8825,7 +8949,7 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
             <button class="mma-btn sm ${bbLiveWeightFilter === "ALL" ? "primary" : ""}" data-act="bbWcFilter" data-wc="ALL">전체</button>
             <button class="mma-btn sm ${bbLiveWeightFilter === "LIGHT" ? "primary" : ""}" data-act="bbWcFilter" data-wc="LIGHT">경량급</button>
             <button class="mma-btn sm ${bbLiveWeightFilter === "HEAVY" ? "primary" : ""}" data-act="bbWcFilter" data-wc="HEAVY">중량급</button>
-            <button type="button" class="mma-btn sm" id="bnbc-bb-refresh-matchups-v222" data-act="bbRefreshMatchups" title="최신 Supabase DB 출전 신청 목록을 불러와 사전 대진 미리보기를 즉시 재계산합니다">🔄 매치업 새로고침</button>
+            <button type="button" class="mma-btn sm" id="bnbc-bb-refresh-matchups-v223" data-act="bbRefreshMatchups" title="최신 Supabase DB 출전 신청 목록을 불러와 사전 대진 미리보기를 즉시 재계산합니다">🔄 매치업 새로고침</button>
           </div>
         </div>
         <div class="mma-bout-grid">${boutSelectorHtml}</div>
@@ -8958,6 +9082,21 @@ ${dropTarget.fighterName || "기존 선수"} 대신 ${f.name} 선수로 교체�
                 return (_mySel && _selOpp && _selOpp.fighter) ? `<button type="button" class="mma-h2h-btn-v165" data-act="openH2hV157" data-a="${esc(normalizeFighterNameV122(_mySel.name))}" data-b="${esc(normalizeFighterNameV122(_selOpp.fighter.name))}">상대전적·상세결과</button>` : "";
               })() : ""}
             </div>
+            ${(() => {
+              const st223 = store.lastSparStatusV223;
+              if (!st223 || !st223.msg) return "";
+              const isErr = st223.type === "error";
+              const bg = isErr ? "rgba(127,29,29,0.55)" : "rgba(120,53,15,0.48)";
+              const bd = isErr ? "#ef4444" : "#fbbf24";
+              const fg = isErr ? "#fee2e2" : "#fef3c7";
+              const infoLine = isErr
+                ? `⚠️ <strong>${esc(st223.msg)}</strong>`
+                : `⏳ <strong>${esc(st223.oppName || "")}</strong> (${esc(st223.oppGym || "")} · ${esc(st223.oppFighter || "")}) — ${esc(st223.msg)}`;
+              const cancelBtn = (!isErr && st223.roomId)
+                ? `<button type="button" class="mma-btn sm" data-act="cancelPendingSparV223" data-room-id="${esc(st223.roomId)}" style="background:#7c2d12;color:#fde68a;border:1px solid #fbbf24;">취소 (환불)</button>`
+                : "";
+              return `<div id="bnbc-spar-inline-status-v223" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:${bg};border:1px solid ${bd};color:${fg};display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:0.82rem;line-height:1.45;"><span>${infoLine}</span>${cancelBtn}</div>`;
+            })()}
             ${oppPool.length ? `<div class="mma-spar-opp-chips-v139">${oppPool.slice(0, 12).map(o => {
               const _st = o.fighter && o.fighter.stats;
               const _ovr = _st ? Math.round(["STR","POW","SPD","WR","BJJ","CRD","CHN","MNT"].reduce((s,k)=>s+Number(_st[k]||0),0)/8) : 0;
@@ -10394,7 +10533,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "bbCancel") actions.cancelBbLiveFighter(btn.dataset.wc, btn.dataset.fid || "");
       else if (act === "forceResyncV150") actions.forceResyncV150();
       else if (act === "bbWcFilter") { bbLiveWeightFilter = btn.dataset.wc || "ALL"; render(); }
-      else if (act === "bbRefreshMatchups") { refreshBbLiveMatchupsV222({ manual: true, sourceBtn: btn }); }
+      else if (act === "bbRefreshMatchups") { refreshBbLiveMatchupsV223({ manual: true, sourceBtn: btn }); }
       else if (act === "coachCmdV167" && typeof window !== "undefined" && window.MMACoachV167 && viewerState && viewerState.match) {
         const cmdId = btn.dataset.cmd || "";
         const side = btn.dataset.side || "A";
@@ -10440,12 +10579,13 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
       else if (act === "claimLegendHof") actions.claimLegendHof(btn.dataset.wc || "LIGHT");
       else if (act === "release") actions.releaseFighter(btn.dataset.id);
       else if (act === "releaseBench") actions.releaseBenchFighter(btn.dataset.bid);
+      else if (act === "cancelPendingSparV223") { actions.cancelPendingSparringV223(btn.dataset.roomId || ""); }
       else if (act === "randomSparring") {
         try {
           const r221 = actions.runRandomSparring();
-          if (r221 && r221.ok === false && r221.reason) console.warn("[BNBC v222] BB sparring blocked:", r221.reason);
+          if (r221 && r221.ok === false && r221.reason) console.warn("[BNBC v223] BB sparring blocked:", r221.reason);
         } catch (err221) {
-          console.error("[BNBC v222] BB sparring click error:", err221);
+          console.error("[BNBC v223] BB sparring click error:", err221);
           showToast(`BB 스파링 오류: ${(err221 && err221.message) || "알 수 없는 오류"}`);
         }
       }
@@ -10524,7 +10664,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
-        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v222";
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v223";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;

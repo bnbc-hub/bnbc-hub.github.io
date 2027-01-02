@@ -1,6 +1,6 @@
 /* ============================================================================
- * BNBC v222 · 실시간 연동·자동화 상태 새로고침 헬퍼 (`✓ 픽 제출 · 규칙` 탭)
- * 핵심 수정 (v222):
+ * BNBC v223 · 실시간 연동·자동화 상태 새로고침 헬퍼 (`✓ 픽 제출 · 규칙` 탭)
+ * 핵심 수정 (v223):
  *   1) PostgREST 직결 호출: window.BNBC_SUPABASE_LIVE.{url, key, getHeaders} 직접 지원
  *      (배열/객체 응답 모두 파싱, PGRST202 / HTTP 상태 / 네트워크 오류 투명 표시)
  *   2) 버튼 '확인 중…' 영구 정지 수정: finally { _inFlight = false; renderPanel(); } + 6초 타임아웃
@@ -209,7 +209,7 @@
     if (typeof window !== 'undefined' && window.__BNBC_SUPABASE_CLIENT && typeof window.__BNBC_SUPABASE_CLIENT.rpc === 'function') {
       return { mode: 'sdk', client: window.__BNBC_SUPABASE_CLIENT };
     }
-    // v222: Direct PostgREST via window.BNBC_SUPABASE_LIVE.{url, key, getHeaders}
+    // v223: Direct PostgREST via window.BNBC_SUPABASE_LIVE.{url, key, getHeaders}
     var url = (live && live.url) || (typeof window !== 'undefined' && window.SUPABASE_URL) || '';
     var key = (live && live.key) || (typeof window !== 'undefined' && window.SUPABASE_KEY) || '';
     if (url && key) {
@@ -328,7 +328,7 @@
 
       var results = await Promise.all([supaPromise, evPromise, newsPromise, trPromise]);
       var report = {
-        version: 'v222',
+        version: 'v223',
         checkedAt: new Date(nowMs).toISOString(),
         chips: [
           results[0],
@@ -344,7 +344,7 @@
       return report;
     } catch (unexpected) {
       var failReport = {
-        version: 'v222',
+        version: 'v223',
         checkedAt: new Date(nowMs).toISOString(),
         error: String(unexpected && unexpected.message || unexpected),
         chips: [
@@ -357,16 +357,16 @@
       _lastReport = failReport;
       return failReport;
     } finally {
-      // v222: ALWAYS clear lock BEFORE re-rendering so button NEVER gets stuck on '확인 중…'
+      // v223: ALWAYS clear lock BEFORE re-rendering so button NEVER gets stuck on '확인 중…'
       _inFlight = false;
       renderPanel();
     }
   }
 
   function injectStyles() {
-    if (typeof document === 'undefined' || document.getElementById('bnbc-sync-health-style-v222')) return;
+    if (typeof document === 'undefined' || document.getElementById('bnbc-sync-health-style-v223')) return;
     var st = document.createElement('style');
-    st.id = 'bnbc-sync-health-style-v222';
+    st.id = 'bnbc-sync-health-style-v223';
     st.textContent = [
       '.bnbc-sh-wrap{margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;flex-direction:column;gap:8px;}',
       '.bnbc-sh-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
@@ -408,7 +408,7 @@
     var checkedLabel = _lastReport ? fmtShortTime(_lastReport.checkedAt) : '미확인';
     var html = '<div class="bnbc-sh-wrap" role="region" aria-label="실시간 연동 및 자동화 상태">'
       + '<div class="bnbc-sh-head">'
-      + '<div class="bnbc-sh-title">실시간 연동·자동화 상태 <span style="font-weight:600;opacity:0.72;">(v222 · ' + escHtml(checkedLabel) + ')</span></div>'
+      + '<div class="bnbc-sh-title">실시간 연동·자동화 상태 <span style="font-weight:600;opacity:0.72;">(v223 · ' + escHtml(checkedLabel) + ')</span></div>'
       + '<button type="button" class="bnbc-sh-btn" id="bnbc-sync-health-refresh-btn"' + (_inFlight ? ' disabled' : '') + '>'
       + (_inFlight ? '확인 중…' : '🔄 연동·자동화 상태 확인')
       + '</button></div>'

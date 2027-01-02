@@ -441,8 +441,16 @@
       p_match_seed: String(payload.matchSeed || "")
     }).then(function (res) {
       if (res && res.ok) return Object.assign({}, res, { roomId: roomId });
-      return { ok: false, fallback: true, raw: res };
-    }).catch(function () { return { ok: false, fallback: true }; });
+      return { ok: false, fallback: false, error: (res && (res.error || res.message)) || "RPC_REJECTED", raw: res };
+    }).catch(function (err) {
+      return {
+        ok: false,
+        fallback: false,
+        status: err && err.status,
+        code: err && err.code,
+        error: (err && err.message) || "NETWORK_ERROR"
+      };
+    });
   }
   function listSparringRoomsV174(memberId) {
     const user = getCurrentUser();
@@ -457,19 +465,25 @@
         return [];
       }).catch(function () { return []; });
   }
-  function respondSparringInviteV174(roomId, guestId, guestPin, accept, startedAtMs) {
-    if (!roomId || !guestId) return Promise.resolve({ ok: false, fallback: true });
+  function respondSparringInviteV174(roomId, guestId, guestPin, acceptOrAction, startedAtMs) {
+    if (!roomId || !guestId) return Promise.resolve({ ok: false, error: "MISSING_ROOM_OR_USER" });
     const user = getCurrentUser();
     const nick = String(guestId || (user && user.nickname) || "");
     const pin = String(guestPin || (user && user.pin) || "");
+    const pAction = (typeof acceptOrAction === "string" && (acceptOrAction === "accept" || acceptOrAction === "decline" || acceptOrAction === "cancel"))
+      ? acceptOrAction
+      : (acceptOrAction ? "accept" : "decline");
     return callRpc("respond_bnbc_sparring_invite", {
       p_room_id: String(roomId),
       p_nickname: nick,
       p_pin: pin,
-      p_action: accept ? "accept" : "decline"
+      p_action: pAction
     }).then(function (res) {
-      return (res && res.ok) ? res : { ok: false, fallback: true, raw: res };
-    }).catch(function () { return { ok: false, fallback: true }; });
+      if (res && res.ok) return res;
+      return { ok: false, error: (res && (res.error || res.message)) || "RPC_REJECTED", raw: res };
+    }).catch(function (err) {
+      return { ok: false, status: err && err.status, code: err && err.code, error: (err && err.message) || "NETWORK_ERROR" };
+    });
   }
   function finishSparringRoomV174(roomId, memberId, memberPin, resultJson) {
     if (!roomId || !resultJson) return Promise.resolve({ ok: false, fallback: true });
