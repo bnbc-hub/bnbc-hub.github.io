@@ -1465,9 +1465,10 @@
       // v113: High-density beat counts (5m: 170~215, 3m: 105~135)
       const targetBeats = roundSec >= 240 ? randInt(rng, 178, 206) : randInt(rng, 110, 128);
       activeBeatScale = 58 / Math.max(1, targetBeats);
-      activeDmgScale = activeBeatScale * (roundSec >= 240 ? 0.64 : 0.70);
-      activeKoScale = activeBeatScale * (roundSec >= 240 ? 0.38 : 0.45);
-      activeSubScale = activeBeatScale * (roundSec >= 240 ? 3.25 : 1.95);
+      // v217: Realistic MMA finish balance (target DEC 30-45%, KO/TKO 30-40%, SUB 18-30%, spread R1/R2/R3)
+      activeDmgScale = activeBeatScale * (roundSec >= 240 ? 0.78 : 0.79);
+      activeKoScale = activeBeatScale * (roundSec >= 240 ? 1.38 : 1.05);
+      activeSubScale = activeBeatScale * (roundSec >= 240 ? 3.55 : 3.60);
 
       const isFinalRound = r === totalRounds;
       const triggerLast10Brawl = isFinalRound && rng() < 0.18;
@@ -1485,7 +1486,7 @@
 
       // Round tempo parameters
       const feintBaseProb = r === 1 ? 0.24 : (r === 2 ? 0.18 : 0.13);
-      const urgencyMod = r === 1 ? 0.90 : (r === 2 ? 1.02 : 1.12);
+      const urgencyMod = r === 1 ? 0.96 : (r === 2 ? 1.00 : 1.06);
       const maxComboCap = r === 1 ? 2 : (r === 2 ? 3 : 4);
 
       while (roundBeats < regularBeats && !roundFinished) {
@@ -1526,7 +1527,7 @@
             const roll = rng();
 
             // 3-Stage Submission Attempt
-            if (subReadyPos && roll < (0.07 + (pos === "BACK_CONTROL" || pos === "MOUNT" ? 0.05 : 0) + (actor.stats.BJJ - 45) * 0.0020) * urgencyMod) {
+            if (subReadyPos && roll < (0.065 + (pos === "BACK_CONTROL" || pos === "MOUNT" ? 0.06 : pos === "FULL_GUARD" ? -0.015 : 0) + (actor.stats.BJJ - 45) * 0.0024) * urgencyMod) {
               const candSubs = V112_SUB_NAMES.filter(s => s.pos.includes(pos));
               const subMeta = candSubs.length > 0 ? pick(rng, candSubs) : V112_SUB_NAMES[0];
               actor.statsLog.subAttempts += 1;
@@ -1557,7 +1558,10 @@
                   : defMntSub < 48
                     ? clamp((48 - defMntSub) * 0.0045, 0.02, 0.10)
                     : 0;
-                const finishChance = clamp(0.08 + (subOff - subDef) * 0.006 + (100 - defender.stamina) * 0.0015 + (pos === "BACK_CONTROL" ? 0.07 : pos === "MOUNT" ? 0.05 : 0) + mntSubAdj, 0.03, 0.56) * wcRule.subScale * activeSubScale;
+                // v217: Balanced subOff vs subDef weight & capped fatigue effect (prevents R2 SUB snowball)
+                const fatigueSub = Math.min(0.09, (100 - defender.stamina) * 0.0010);
+                const posBonus = pos === "BACK_CONTROL" ? 0.08 : pos === "MOUNT" ? 0.05 : pos === "FULL_GUARD" ? -0.02 : 0;
+                const finishChance = clamp(0.14 + (subOff - subDef) * 0.0070 + fatigueSub + posBonus + mntSubAdj, 0.03, 0.62) * wcRule.subScale * activeSubScale;
                 const fightDeep = rng() < 0.72;
                 pushEvent({
                   round: r, timeSec: currentTime, phase: "SUB_FIGHT", state: "GROUND", pocket: "P1_ULTRA_CLOSE", groundPos: pos,
@@ -1664,7 +1668,7 @@
             });
 
             // TKO check from heavy GnP
-            if (gnpLanded && defender.hp <= 20 && (pos === "MOUNT" || pos === "BACK_CONTROL") && rng() < 0.34 * wcRule.koScale * activeKoScale) {
+            if (gnpLanded && defender.hp <= 34 && (pos === "MOUNT" || pos === "BACK_CONTROL" || (pos === "SIDE_CONTROL" && defender.hp <= 22)) && rng() < (defender.hp <= 18 ? 0.48 : 0.24) * wcRule.koScale * activeKoScale) {
               roundFinished = true; winner = actor.side; method = "KO/TKO";
               finishRound = r; finishTime = formatSecV112(currentTime); finishMove = "파운딩 TKO";
               pushEvent({
@@ -2025,13 +2029,17 @@
               text: `${isSig ? "★시그니처! " : ""}${actor.name}의 ${step > 1 ? step + "타 " : ""}${move.name} 적중! (${targetPart} ${rawDmg.toFixed(1)})${cutTriggered ? " — 출혈 발생!" : ""}`
             });
 
-            // KO / TKO Check
-            if (targetPart === "HEAD" && (defender.hp <= 26 || isSig || (defender.glassJaw && defender.hp <= 36))) {
-              const baseKo = (defender.hp <= 10 ? 0.46 : defender.hp <= 20 ? 0.22 : 0.045)
+            // KO / TKO Check (v217: power vs chin + stamina + damage curve)
+            if (targetPart === "HEAD" && (defender.hp <= 46 || isSig || (defender.glassJaw && defender.hp <= 58))) {
+              const powStat = (actor.extStats && actor.extStats.PWR) || (actor.stats && actor.stats.POW) || 55;
+              const chnStat = (defender.stats && defender.stats.CHN) || 55;
+              const powEdge = clamp(1 + (powStat - chnStat) * 0.012, 0.65, 1.55);
+              const hpTier = defender.hp <= 12 ? 0.50 : defender.hp <= 24 ? 0.30 : defender.hp <= 38 ? 0.14 : (isSig ? 0.055 : 0.030);
+              const baseKo = hpTier * powEdge
                 * wcRule.koScale * (isSig ? 1.55 : 1.0) * (defender.glassJaw ? 1.35 : 1.0)
                 * (actor.traits.has("T_C10") && actor.hp < defender.hp ? 1.18 : 1.0)
                 * (defender.traits.has("T_C01") ? 0.80 : 1.0);
-              if (rng() < clamp(baseKo * activeKoScale, 0.0, 0.55)) {
+              if (rng() < clamp(baseKo * activeKoScale, 0.0, 0.58)) {
                 actor.statsLog.knockdowns += 1;
                 roundFinished = true;
                 winner = actor.side;

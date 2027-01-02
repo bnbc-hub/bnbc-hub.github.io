@@ -10358,7 +10358,7 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
-        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v214";
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v218";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;
@@ -10367,6 +10367,9 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         try {
           const parsedRep = JSON.parse(rep);
           parsedRep.buildVersion = _diagVer212;
+          parsedRep.automationHealth = (typeof window !== "undefined" && window.__BNBC_AUTOMATION_HEALTH)
+            ? window.__BNBC_AUTOMATION_HEALTH
+            : null;
           parsedRep.newsStatus = (typeof window !== "undefined" && window.__BNBC_NEWS_STATUS)
             ? window.__BNBC_NEWS_STATUS
             : { loaded: false, itemCount: 0, withThumbCount: 0, updatedAt: "", latestPublishedAt: "", isStaleOver24h: true, source: "none" };

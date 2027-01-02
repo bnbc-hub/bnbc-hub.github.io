@@ -1,140 +1,140 @@
 {
   "schema_version": 2,
-  "version": "v214",
+  "version": "v215",
   "seed": true,
-  "updated_at": "2027-01-02T00:19:32.288015+00:00",
+  "updated_at": "2027-01-02T01:02:51.050338+00:00",
   "feed_status": {
-    "initial_seed": "ok:seed:10"
+    "verified_seed": "ok:200:10"
   },
   "source_stats": {
-    "initial_seed": {
+    "verified_seed": {
       "ok": true,
       "status": 200,
       "count": 10,
-      "latest_published_at": "",
-      "error": "GitHub Actions 첫 실행 전 초기 검증 시드(404 방지)"
+      "latest_published_at": "2027-01-01T09:00:00+09:00",
+      "error": ""
     }
   },
   "items": [
     {
-      "source": "유튜브 5채널",
-      "category": "youtube",
-      "title": "이교덕 (@교덕고트)",
+      "source": "매일경제",
+      "category": "korea",
+      "title": "황인수, 로드FC 연말 시상식서 UFC 입성 시사 \"2027년 좋은 일 있을 것\"",
       "orig_title": "",
-      "url": "https://www.youtube.com/watch?v=gfrcVlGFOWE",
-      "thumb": "https://i.ytimg.com/vi/gfrcVlGFOWE/hqdefault.jpg",
-      "image": "https://i.ytimg.com/vi/gfrcVlGFOWE/hqdefault.jpg",
-      "thumbnail": "https://i.ytimg.com/vi/gfrcVlGFOWE/hqdefault.jpg",
-      "date": "초기 시드",
-      "published_at": ""
-    },
-    {
-      "source": "유튜브 5채널",
-      "category": "youtube",
-      "title": "격시탈 MMA뉴스",
-      "orig_title": "",
-      "url": "https://www.youtube.com/channel/UCqOBMLiSXIxDK7dAzpgB_tQ",
+      "url": "https://www.mk.co.kr/news/sports/12247894",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2027-01-01",
+      "published_at": "2027-01-01T09:00:00+09:00"
     },
     {
-      "source": "유튜브 5채널",
-      "category": "youtube",
-      "title": "냥냥펀치 아카데미",
+      "source": "UFC",
+      "category": "ufc",
+      "title": "UFC 336 더블 타이틀전 확정: 조슈아 반 vs 마넬 카프·프라테스 vs 모랄레스",
       "orig_title": "",
-      "url": "https://www.youtube.com/hashtag/%ED%95%A0%EB%A1%9C%EC%9B%A8%EC%9D%B4",
+      "url": "https://kr.ufc.com/event/ufc-336",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2027-01-01",
+      "published_at": "2027-01-01T08:00:00+09:00"
     },
     {
-      "source": "유튜브 5채널",
-      "category": "youtube",
-      "title": "격읽녀 채널 (YouTube)",
-      "orig_title": "",
-      "url": "https://www.youtube.com/watch?v=06GwYNMbWhc",
-      "thumb": "https://i.ytimg.com/vi/06GwYNMbWhc/hqdefault.jpg",
-      "image": "https://i.ytimg.com/vi/06GwYNMbWhc/hqdefault.jpg",
-      "thumbnail": "https://i.ytimg.com/vi/06GwYNMbWhc/hqdefault.jpg",
-      "date": "초기 시드",
-      "published_at": ""
-    },
-    {
-      "source": "유튜브 5채널",
-      "category": "youtube",
-      "title": "THE MMA LAB",
-      "orig_title": "",
-      "url": "https://www.youtube.com/c/THEMMALAB",
-      "thumb": "",
-      "image": "",
-      "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
-    },
-    {
-      "source": "해외 전문 매체",
+      "source": "MiddleEasy",
       "category": "global",
-      "title": "MMA Fighting",
+      "title": "MVP MMA(PFL), 2027 로스터 개편 속 빌로스텐니·다니엘 마르코스 등 대규모 방출",
       "orig_title": "",
-      "url": "https://www.mmafighting.com",
+      "url": "https://middleeasy.com/mma-news/daniel-marcos-mvp-release-pfl-debut/",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2027-01-01",
+      "published_at": "2027-01-01T07:00:00+09:00"
     },
     {
-      "source": "해외 전문 매체",
+      "source": "NewsBreak",
       "category": "global",
-      "title": "MMA Junkie",
+      "title": "RIZIN 2027 상반기 일정 공개: 3/27 하와이 첫 대회·5/29 초 RIZIN.7",
       "orig_title": "",
-      "url": "https://mmajunkie.usatoday.com",
+      "url": "https://www.newsbreak.com/f4wonline-360490534/5101362418909-rizin-heading-to-the-us-as-ufc-runs-show-in-japan",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2027-01-01",
+      "published_at": "2027-01-01T06:00:00+09:00"
     },
     {
-      "source": "해외 전문 매체",
-      "category": "global",
-      "title": "MMA Mania",
+      "source": "STN뉴스",
+      "category": "korea",
+      "title": "UFC Fight Night 봉핌 vs 브래디, 1/24 국내 생중계(tvN SPORTS·TVING) 확정",
       "orig_title": "",
-      "url": "https://www.mmamania.com",
+      "url": "https://www.stnsports.co.kr/news/articleView.html?idxno=327133",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2026-12-31",
+      "published_at": "2026-12-31T18:00:00+09:00"
     },
     {
-      "source": "해외 전문 매체",
+      "source": "Sherdog",
       "category": "global",
-      "title": "ESPN MMA",
+      "title": "초 RIZIN.6 최종 결과: 샤이둘라예프 타이틀 방어·아오키 신야 은퇴전 승",
       "orig_title": "",
-      "url": "https://www.espn.com/mma/",
+      "url": "https://www.sherdog.com/news/news/Rajabali-Shaidullaev-retains-title-Shinya-Aoki-retires-with-win-at-Super-Rizin-6-204174",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2026-12-31",
+      "published_at": "2026-12-31T16:00:00+09:00"
     },
     {
-      "source": "해외 전문 매체",
+      "source": "Sherdog",
       "category": "global",
-      "title": "MMA Fighting 공식 팟캐스트 RSS",
+      "title": "Sherdog 2026 올해의 압승: 카를로스 프라테스 vs 잭 델라 마달레나",
       "orig_title": "",
-      "url": "https://feeds.megaphone.fm/VMP8441089860",
+      "url": "https://www.sherdog.com/news/articles/Sherdogs-2026-Beatdown-of-the-Year-204156",
       "thumb": "",
       "image": "",
       "thumbnail": "",
-      "date": "초기 시드",
-      "published_at": ""
+      "date": "2026-12-31",
+      "published_at": "2026-12-31T14:00:00+09:00"
+    },
+    {
+      "source": "Sherdog",
+      "category": "global",
+      "title": "Sherdog 2026 올해의 서브미션: 패디 핌블렛 선정",
+      "orig_title": "",
+      "url": "https://www.sherdog.com/news/articles/Sherdogs-2026-Submission-of-the-Year-204154",
+      "thumb": "",
+      "image": "",
+      "thumbnail": "",
+      "date": "2026-12-31",
+      "published_at": "2026-12-31T12:00:00+09:00"
+    },
+    {
+      "source": "MMA Sucka",
+      "category": "global",
+      "title": "이슬람 마카체프, 차루키안 하차 후 RAF 17 메인이벤트 전격 합류",
+      "orig_title": "",
+      "url": "https://mmasucka.com/news/islam-makhachev-joins-raf-17-main-event-after-arman-tsarukyan-withdraws-from-henry-cejudo-clash/",
+      "thumb": "",
+      "image": "",
+      "thumbnail": "",
+      "date": "2026-12-30",
+      "published_at": "2026-12-30T11:00:00+09:00"
+    },
+    {
+      "source": "Sherdog",
+      "category": "global",
+      "title": "Sherdog 2026 올해의 KO: 션 샤라프, 게이블 스티브슨에 12초 KO승",
+      "orig_title": "",
+      "url": "https://www.sherdog.com/news/articles/Sherdogs-2026-Knockout-of-the-Year-204136",
+      "thumb": "",
+      "image": "",
+      "thumbnail": "",
+      "date": "2026-12-28",
+      "published_at": "2026-12-28T15:00:00+09:00"
     }
   ]
 }

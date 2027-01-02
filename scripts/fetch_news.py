@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 SCHEMA_VERSION = 2
-BUILD_VERSION = "v214"
+BUILD_VERSION = "v215"
 
 RSS_FEEDS: List[Tuple[str, str, str]] = [
     ("MMA Fighting", "https://www.mmafighting.com/rss/current", "global"),
@@ -119,6 +119,9 @@ MMA_PHRASE_MAP: List[Tuple[str, str]] = [
     ("official", "공식"),
     ("rankings", "랭킹"),
     ("schedule", "일정"),
+    ("Def.", "승"),
+    ("TKO", "TKO"),
+    ("Sub", "서브미션"),
 ]
 
 
@@ -178,7 +181,7 @@ def apply_mma_postprocess(text: str) -> str:
     return t
 
 
-def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
+def _translate_google_gtx(text: str, timeout: float = 6.0) -> str:
     q = urllib.parse.quote(text)
     url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q={q}"
     req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/2.14"})
@@ -224,6 +227,27 @@ def translate_mma_headline(title: str, allow_network: bool = True) -> Dict[str, 
 
     local = apply_mma_postprocess(orig)
     return {"ko": local if local != orig else f"[해외 격투기] {orig}", "orig": orig}
+
+
+
+def is_placeholder_or_homepage_item(title: str, url: str, source: str) -> bool:
+    t = re.sub(r"^\[해외\s*격투기\]\s*", "", str(title or "").strip(), flags=re.IGNORECASE).strip()
+    s = str(source or "").strip()
+    if not t:
+        return True
+    if s and t.lower() == s.lower():
+        return True
+    u = str(url or "").strip()
+    if u:
+        parsed = urllib.parse.urlparse(u)
+        if parsed.scheme in ("http", "https") and (parsed.path in ("", "/") and not parsed.query):
+            return True
+    return False
+
+
+def translate_to_ko(title: str, allow_network: bool = True) -> Dict[str, str]:
+    """Alias wrapper for translating English MMA headlines to natural Korean with orig_title preserved."""
+    return translate_mma_headline(title, allow_network=allow_network)
 
 
 def _strip_ns(tag: str) -> str:
@@ -295,7 +319,7 @@ def parse_rss_items(
             raw_title = (node.findtext("title") or "").strip()
             link = (node.findtext("link") or "").strip()
             pub = (node.findtext("pubDate") or node.findtext("date") or "").strip()
-            if not raw_title:
+            if not raw_title or is_placeholder_or_homepage_item(raw_title, link, source):
                 continue
             thumb = _extract_thumb_from_node(node, link)
             tr = translate_mma_headline(raw_title, allow_network=allow_network)
@@ -332,7 +356,7 @@ def parse_rss_items(
                     link = ch.text.strip()
             elif ctag in ("published", "updated") and ch.text and not pub:
                 pub = ch.text.strip()
-        if not raw_title:
+        if not raw_title or is_placeholder_or_homepage_item(raw_title, link, source):
             continue
         thumb = _extract_thumb_from_node(elem, link)
         tr = translate_mma_headline(raw_title, allow_network=allow_network)
@@ -360,7 +384,7 @@ def sort_and_dedupe_items(items: List[Dict[str, str]], limit_total: int = 10) ->
     for it in sorted(items, key=lambda x: parse_published_ts(x.get("published_at", "")), reverse=True):
         url_key = (it.get("url") or "").strip().lower()
         title_key = re.sub(r"\s+", " ", (it.get("title") or "").strip().lower())
-        if (not url_key and not title_key):
+        if (not url_key and not title_key) or is_placeholder_or_homepage_item(it.get('title', ''), it.get('url', ''), it.get('source', '')):
             continue
         if (url_key and url_key in seen_urls) or (title_key and title_key in seen_titles):
             continue

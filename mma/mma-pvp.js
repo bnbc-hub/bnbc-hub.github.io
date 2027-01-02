@@ -714,11 +714,17 @@
     const KST_OFFSET = 9 * 60 * 60 * 1000;
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const anchorMs = Date.UTC(2026, 11, 28, 0, 0, 0) - KST_OFFSET; // 2026-12-28(월) 00:00 KST
-    const rawDiff = nowMs - anchorMs;
-    const weekIndex = rawDiff < 0 ? 0 : Math.floor(rawDiff / weekMs);
+    // v217: Thursday 00:00 KST automatic BB LIVE schedule rollover
+    // Mon–Wed 23:59 KST => current week's Wednesday event
+    // Thu 00:00–Sun 23:59 KST => automatically roll over to NEXT week's Wednesday event
+    const thuAnchorMs = anchorMs + 3 * 24 * 60 * 60 * 1000; // 2026-12-31(목) 00:00 KST
+    const weekIndex = nowMs < thuAnchorMs ? 0 : (Math.floor((nowMs - thuAnchorMs) / weekMs) + 1);
     const weekNumber = weekIndex + 1;
     const season = 1;
     const weekKey = `S${season}W${String(weekNumber).padStart(2, "0")}`;
+    const prevWeekNumber = weekIndex > 0 ? weekIndex : 0;
+    const prevWeekKey = prevWeekNumber > 0 ? `S${season}W${String(prevWeekNumber).padStart(2, "0")}` : null;
+    const rolledOverToNextWeek = nowMs >= thuAnchorMs && (new Date(nowMs + KST_OFFSET).getUTCDay() >= 4 || new Date(nowMs + KST_OFFSET).getUTCDay() === 0);
     const isNumbered = weekNumber % 2 === 0;
     const eventType = isNumbered ? "NUMBERED_TITLE" : "FIGHT_NIGHT";
     const eventTitle = isNumbered ? "BB LIVE · 넘버링 (BB 타이틀전)" : "BB LIVE · 파이트 나이트";
@@ -801,6 +807,11 @@
       bannerText,
       bannerSubText,
       bannerCta,
+      prevWeekKey,
+      prevWeekNumber,
+      rolledOverToNextWeek,
+      lastResultLabel: "지난주 결과·다시보기",
+      targetWedDateKst: new Date(wedStartMs + KST_OFFSET).toISOString().slice(0, 10),
       nextWedStartMs,
       nextNumberedWeek: nextWeekNumber,
       nextNumberedStartMs
