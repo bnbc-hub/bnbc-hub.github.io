@@ -15,6 +15,7 @@
     module.exports = factory(root);
   } else {
     root.BNBCMmaBridge = factory(root);
+    root.BNBC_MMA_BRIDGE = root.BNBCMmaBridge;
   }
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
@@ -1055,7 +1056,7 @@
               };
             }
           })
-          .catch(function () {});
+          .catch(function (e) { if (root.BNBC_CORE) root.BNBC_CORE.recordError('mma-bridge', e); });
       });
 
     const pPred = callRpc("get_bnbc_mma_latest_prediction_scores", {})
@@ -1069,7 +1070,7 @@
           };
         }
       })
-      .catch(function () {});
+      .catch(function (e) { if (root.BNBC_CORE) root.BNBC_CORE.recordError('mma-bridge', e); });
 
     const pQuizMission = fetchWeeklyQuizProgressV161(true);
     const pQuizLv = fetchQuizLevelRewardsV162(true);

@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v226 · 선수 개별 프로필 + 고도화된 상대전적(H2H) 모달
+ * BNBC v228 · 선수 개별 프로필 + 고도화된 상대전적(H2H) 모달
  * - 랭킹 / 타이틀전 우선권 / BB LIVE 관전 카드 / BB 스파링 목록 등에서 선수 이름 클릭 시 오픈
  * - 기본 정보, 통합/BB LIVE/BB 스파링 분리 전적, KO/TKO/SUB/DEC 피니시 분포 바,
  *   주요 스탯, 최근 경기 히스토리, H2H 상대별 비교 뷰
@@ -28,7 +28,9 @@
   }
 
   function normName(s) {
-    return String(s || '').replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, '').trim().toLowerCase();
+    var cleaned = String(s || '').replace(/^\[(?:NPC|AI\s*루키)\]\s*/gi, '');
+    if (typeof window !== 'undefined' && window.BNBC_CORE && typeof window.BNBC_CORE.normNick === 'function') return window.BNBC_CORE.normNick(cleaned);
+    return cleaned.trim().toLowerCase().replace(/[\s_]+/g, '');
   }
 
   function calcPct(part, total) {
@@ -71,9 +73,10 @@
     var seen = new Set();
     if (typeof window === 'undefined') return out;
     var pools = [];
-    if (window.BNBC_MMA_BRIDGE && typeof window.BNBC_MMA_BRIDGE.getHubAccounts === 'function') {
+    var _fpBr = window.BNBC_MMA_BRIDGE || window.BNBCMmaBridge || null;
+    if (_fpBr && typeof _fpBr.getHubAccounts === 'function') {
       try {
-        var h = window.BNBC_MMA_BRIDGE.getHubAccounts();
+        var h = _fpBr.getHubAccounts();
         if (h) pools.push(h);
       } catch (_e) {}
     }
@@ -125,13 +128,13 @@
   }
 
   function injectStyles() {
-    if (typeof document === 'undefined' || document.getElementById('bnbc-fp-modal-style-v226')) return;
+    if (typeof document === 'undefined' || document.getElementById('bnbc-fp-modal-style-v228')) return;
     var st = document.createElement('style');
-    st.id = 'bnbc-fp-modal-style-v226';
+    st.id = 'bnbc-fp-modal-style-v228';
     st.textContent = [
       '.bnbc-fp-backdrop{position:fixed;inset:0;z-index:100050;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(4px);}',
       '.bnbc-fp-modal{width:100%;max-width:620px;max-height:88vh;overflow-y:auto;border-radius:16px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 24px 60px rgba(0,0,0,0.55);padding:18px;font-family:inherit;}',
-      '/* v226: modal matches MMA MANAGER dark surface */',
+      '/* v228: modal matches MMA MANAGER dark surface */',
       '.bnbc-fp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;}',
       '.bnbc-fp-name{font-size:1.25rem;font-weight:900;line-height:1.2;}',
       '.bnbc-fp-sub{font-size:0.8rem;color:#cbd5e1;margin-top:3px;}',
