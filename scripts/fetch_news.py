@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-BNBC MMA v197: 뉴스/유튜브 10슬라이드 히어로 배너 수집 & 한국어 격투기 헤드라인 의역 파이프라인
+BNBC MMA v214: 뉴스/유튜브 10슬라이드 히어로 배너 수집 & 한국어 격투기 헤드라인 의역 파이프라인
+- schema_version: 2 (source_stats / updated_at / feed_status / items)
 - RSS (<item>) 및 Atom/YouTube (<entry>) 모두 파싱 지원
-- pubDate / published / updated 타임스탬프 UTC 정규화 후 최신순 정렬 & 중복 제거
-- 피드별 독립 예외 격리(403/404/타임아웃 시 해당 피드만 건너뛰고 stderr 로그)
+- pubDate / published / updated 타임스탬프 UTC 정규화 후 최신순 정렬 & URL+제목 중복 제거
+- 피드별 독립 예외 격리(403/404/타임아웃 시 해당 피드만 건너뛰고 요약 테이블 출력)
 - 무료 번역 엔드포인트(Google Translate gtx / MyMemory) 안전 폴백 + 로컬 격투기 용어 사전
-- --output 지정 시 원자적 파일 저장 (기존 정상 파일 훼손 방지)
+- --output 지정 시 원자적 파일 저장 (전체 피드 실패 시 기존 정상 파일 보존 및 exit(1))
 """
 from __future__ import annotations
 
@@ -20,14 +21,21 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urljoin
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+SCHEMA_VERSION = 2
+BUILD_VERSION = "v214"
 
 RSS_FEEDS: List[Tuple[str, str, str]] = [
     ("MMA Fighting", "https://www.mmafighting.com/rss/current", "global"),
     ("MMA Junkie", "https://mmajunkie.usatoday.com/feed", "global"),
     ("Sherdog", "https://www.sherdog.com/rss/news.xml", "global"),
+    ("LowKick MMA", "https://www.lowkickmma.com/feed/", "global"),
+    ("Bloody Elbow", "https://bloodyelbow.com/feed/", "global"),
+    # YouTube Atom 피드 예시 (채널 ID 유지 시 자동 병합, 404/타임아웃 시 격리)
+    ("격시탈 MMA뉴스", "https://www.youtube.com/feeds/videos.xml?channel_id=UCqOBMLiSXIxDK7dAzpgB_tQ", "youtube"),
 ]
 
 FIGHTER_GLOSSARY: List[Tuple[str, str]] = [
@@ -142,6 +150,14 @@ def format_utc_iso(raw_date: str) -> str:
     return str(raw_date or "").strip()
 
 
+def _format_kst_short(raw_date: str) -> str:
+    ts = parse_published_ts(raw_date)
+    if ts > 0:
+        dt_kst = datetime.fromtimestamp(ts, tz=timezone(timedelta(hours=9)))
+        return dt_kst.strftime("%Y-%m-%d %H:%M")
+    return str(raw_date or "").strip()[:16]
+
+
 def is_english_dominant(text: str) -> bool:
     s = str(text or "").strip()
     if not s:
@@ -165,7 +181,7 @@ def apply_mma_postprocess(text: str) -> str:
 def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
     q = urllib.parse.quote(text)
     url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q={q}"
-    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.97"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/2.14"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         if isinstance(data, list) and data and isinstance(data[0], list):
@@ -177,7 +193,7 @@ def _translate_google_gtx(text: str, timeout: float = 4.0) -> str:
 def _translate_mymemory(text: str, timeout: float = 4.0) -> str:
     q = urllib.parse.quote(text)
     url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ko"
-    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/1.97"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BNBC-MMA-Hub/2.14"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         tr = (data.get("responseData") or {}).get("translatedText") or ""
@@ -226,11 +242,19 @@ def _extract_thumb_from_node(node: ET.Element, link: str = "") -> str:
         ctag = _strip_ns(ch.tag).lower()
         if ctag in ("thumbnail", "content") and ch.attrib.get("url"):
             u = ch.attrib.get("url", "").strip()
+            if u.startswith("//"):
+                u = "https:" + u
+            elif link and u and not u.startswith(("http://", "https://", "data:")):
+                u = urljoin(link, u)
             if u.startswith(("http://", "https://")) and ("video" not in ch.attrib.get("type", "").lower()):
                 return u
         elif ctag == "enclosure" and ch.attrib.get("url"):
             t = ch.attrib.get("type", "").lower()
             u = ch.attrib.get("url", "").strip()
+            if u.startswith("//"):
+                u = "https:" + u
+            elif link and u and not u.startswith(("http://", "https://", "data:")):
+                u = urljoin(link, u)
             if u.startswith(("http://", "https://")) and (not t or t.startswith("image/")):
                 return u
         elif ctag == "videoid" and ch.text:
@@ -252,15 +276,6 @@ def _extract_thumb_from_node(node: ET.Element, link: str = "") -> str:
             if cand.startswith(("http://", "https://")):
                 return cand
     return ""
-
-
-def _format_kst_short(raw_date: str) -> str:
-    ts = parse_published_ts(raw_date)
-    if ts > 0:
-        from datetime import timedelta
-        dt_kst = datetime.fromtimestamp(ts, tz=timezone(timedelta(hours=9)))
-        return dt_kst.strftime("%Y-%m-%d %H:%M")
-    return str(raw_date or "").strip()[:16]
 
 
 def parse_rss_items(
@@ -339,53 +354,97 @@ def parse_rss_items(
 
 
 def sort_and_dedupe_items(items: List[Dict[str, str]], limit_total: int = 10) -> List[Dict[str, str]]:
-    seen = set()
+    seen_urls = set()
+    seen_titles = set()
     deduped: List[Dict[str, str]] = []
     for it in sorted(items, key=lambda x: parse_published_ts(x.get("published_at", "")), reverse=True):
-        key = (it.get("url") or "").strip().lower() or re.sub(r"\s+", " ", (it.get("title") or "").strip().lower())
-        if not key or key in seen:
+        url_key = (it.get("url") or "").strip().lower()
+        title_key = re.sub(r"\s+", " ", (it.get("title") or "").strip().lower())
+        if (not url_key and not title_key):
             continue
-        seen.add(key)
+        if (url_key and url_key in seen_urls) or (title_key and title_key in seen_titles):
+            continue
+        if url_key:
+            seen_urls.add(url_key)
+        if title_key:
+            seen_titles.add(title_key)
         deduped.append(it)
         if len(deduped) >= limit_total:
             break
     return deduped
 
 
-def build_news_payload(limit_total: int = 10, feeds: Optional[List[Tuple[str, str, str]]] = None) -> Dict[str, object]:
+def format_source_stats_table(source_stats: Dict[str, Dict[str, object]]) -> str:
+    lines = [
+        "[fetch_news] === Feed Summary ===",
+        f"{'Source':<20} {'OK':<5} {'HTTP':<6} {'Count':<6} {'Latest':<20} Error",
+        "-" * 82,
+    ]
+    for src, st in source_stats.items():
+        ok_txt = "PASS" if st.get("ok") else "FAIL"
+        http_txt = str(st.get("status", "-"))
+        cnt_txt = str(st.get("count", 0))
+        latest_txt = str(st.get("latest_published_at", "") or "-")[:19]
+        err_txt = str(st.get("error", "") or "-")
+        lines.append(f"{src:<20} {ok_txt:<5} {http_txt:<6} {cnt_txt:<6} {latest_txt:<20} {err_txt}")
+    return "\n".join(lines)
+
+
+def build_news_payload(
+    limit_total: int = 10,
+    feeds: Optional[List[Tuple[str, str, str]]] = None,
+    allow_network: bool = True,
+    timeout: float = 10.0,
+) -> Dict[str, object]:
     active_feeds = feeds if feeds is not None else RSS_FEEDS
     all_items: List[Dict[str, str]] = []
     feed_status: Dict[str, str] = {}
+    source_stats: Dict[str, Dict[str, object]] = {}
 
     for source, url, cat in active_feeds:
         try:
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; BNBC-MMA-Hub/1.97)"},
+                headers={"User-Agent": "Mozilla/5.0 (compatible; BNBC-MMA-Hub/2.14; +https://bnbc-hub.github.io)"},
             )
-            with urllib.request.urlopen(req, timeout=8.0) as resp:
-                status = getattr(resp, "status", resp.getcode())
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = int(getattr(resp, "status", resp.getcode()) or 200)
                 body = resp.read()
-                parsed = parse_rss_items(body, source, cat, limit=8)
+                parsed = parse_rss_items(body, source, cat, limit=8, allow_network=allow_network)
+                latest_pub = ""
+                if parsed:
+                    newest = max(parsed, key=lambda x: parse_published_ts(x.get("published_at", "")))
+                    latest_pub = newest.get("published_at", "")
                 feed_status[source] = f"ok:{status}:{len(parsed)}"
-                print(
-                    f"[fetch_news] {source}: HTTP {status}, parsed {len(parsed)} items",
-                    file=sys.stderr,
-                )
+                source_stats[source] = {
+                    "ok": True,
+                    "status": status,
+                    "count": len(parsed),
+                    "latest_published_at": latest_pub,
+                    "error": "",
+                }
                 all_items.extend(parsed)
         except Exception as exc:
-            feed_status[source] = f"error:{type(exc).__name__}"
-            print(
-                f"[fetch_news] {source}: FAILED ({type(exc).__name__}: {exc})",
-                file=sys.stderr,
-            )
+            err_name = type(exc).__name__
+            feed_status[source] = f"error:{err_name}"
+            source_stats[source] = {
+                "ok": False,
+                "status": 0,
+                "count": 0,
+                "latest_published_at": "",
+                "error": f"{err_name}: {exc}",
+            }
             continue
+
+    print(format_source_stats_table(source_stats), file=sys.stderr)
 
     top_items = sort_and_dedupe_items(all_items, limit_total=limit_total)
     return {
-        "version": "v204",
+        "schema_version": SCHEMA_VERSION,
+        "version": BUILD_VERSION,
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "feed_status": feed_status,
+        "source_stats": source_stats,
         "items": top_items,
     }
 
@@ -406,19 +465,20 @@ def atomic_write_json(path: Path, payload: Dict[str, object]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Fetch latest BNBC MMA news JSON")
+    parser = argparse.ArgumentParser(description="Fetch latest BNBC MMA news JSON (schema v2)")
     parser.add_argument("--output", type=str, default="", help="Optional output path (e.g. data/news.json)")
     parser.add_argument("--limit", type=int, default=10, help="Max total items")
     args = parser.parse_args(argv)
 
     payload = build_news_payload(limit_total=max(1, args.limit))
-    if not payload["items"]:
-        print("[fetch_news] ERROR: 0 news items collected across all feeds.", file=sys.stderr)
+    items = payload.get("items") or []
+    if not items:
+        print("[fetch_news] ERROR: 0 news items collected across all feeds; preserving existing output file.", file=sys.stderr)
         return 1
 
     if args.output:
         atomic_write_json(Path(args.output), payload)
-        print(f"[fetch_news] Wrote {len(payload['items'])} sorted items to {args.output}", file=sys.stderr)
+        print(f"[fetch_news] Wrote {len(items)} sorted items (schema v{SCHEMA_VERSION}) to {args.output}", file=sys.stderr)
     else:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0

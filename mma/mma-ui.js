@@ -1427,20 +1427,25 @@
   }
   let bbLiveCachedBracket = null;
   let _bbLivePollTimerV173 = null;
+  let _bbLivePollInFlightV213 = false;
   function ensureBbLivePollingV173() {
     if (typeof window === "undefined" || _bbLivePollTimerV173) return;
     _bbLivePollTimerV173 = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (activeSubTab !== "fight" && activeSubTab !== "bbsparring") return;
+      if (_bbLivePollInFlightV213) return;
+      _bbLivePollInFlightV213 = true;
+      const tasks = [];
       if (bridge && typeof bridge.syncFromCloud === "function") {
-        try { bridge.syncFromCloud(); } catch (e) {}
+        try { tasks.push(Promise.resolve(bridge.syncFromCloud())); } catch (e) {}
       }
       if (bridge && typeof bridge.getBbLiveCardV173 === "function") {
         try {
           const sched = getKstSeasonScheduleV100();
-          if (sched && sched.weekKey) bridge.getBbLiveCardV173(sched.weekKey);
+          if (sched && sched.weekKey) tasks.push(Promise.resolve(bridge.getBbLiveCardV173(sched.weekKey)));
         } catch (e2) {}
       }
+      Promise.allSettled(tasks).finally(() => { _bbLivePollInFlightV213 = false; });
     }, 15000);
   }
   ensureBbLivePollingV173();
@@ -10353,12 +10358,20 @@ function computeUnifiedPinFighterRankingsV105(filterWc = "ALL") {
         }
       }
       else if (act === "copyDiagReport") {
-        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v212";
+        const _diagVer212 = (typeof window !== "undefined" && window.BNBC_BUILD_VERSION) || "v214";
         if (!bridge || typeof bridge.getDiagnosticsReport !== "function") {
           showToast("진단 기능을 사용할 수 없습니다.");
           return;
         }
-        const rep = bridge.getDiagnosticsReport();
+        let rep = bridge.getDiagnosticsReport();
+        try {
+          const parsedRep = JSON.parse(rep);
+          parsedRep.buildVersion = _diagVer212;
+          parsedRep.newsStatus = (typeof window !== "undefined" && window.__BNBC_NEWS_STATUS)
+            ? window.__BNBC_NEWS_STATUS
+            : { loaded: false, itemCount: 0, withThumbCount: 0, updatedAt: "", latestPublishedAt: "", isStaleOver24h: true, source: "none" };
+          rep = JSON.stringify(parsedRep, null, 2);
+        } catch (_eDiag) {}
         if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
           navigator.clipboard.writeText(rep)
             .then(() => showToast("진단 JSON 복사 완료! (PIN 마스킹됨)"))

@@ -15,6 +15,8 @@
   var DEFAULT_TOTAL_MEMBERS = 10;
   var _expanded = false;
   var _pollTimer = null;
+  var _visBound = false;
+  var _lastRenderSig = '';
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -143,7 +145,7 @@
       '#tab-mma-gym .bnbc-pres-grid-v210{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.24);display:flex;flex-wrap:wrap;gap:6px;}' +
       '#tab-mma-gym .bnbc-pres-chip-v210{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(30,41,59,0.75);border:1px solid rgba(148,163,184,0.25);font-size:0.72rem;color:#f8fafc;}' +
       '#tab-mma-gym .bnbc-pres-chip-v210 .time{color:#cbd5e1;font-size:0.66rem;}' +
-      '#tab-mma-gym .bnbc-pres-ver-v212{display:inline-block;padding:1px 7px;border-radius:999px;font-size:0.66rem;font-weight:900;letter-spacing:0.03em;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:1px solid rgba(186,230,253,0.45);}' +
+      '#tab-mma-gym .bnbc-pres-ver-v214{display:inline-block;padding:1px 7px;border-radius:999px;font-size:0.66rem;font-weight:900;letter-spacing:0.03em;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:1px solid rgba(186,230,253,0.45);}' +
       '@media (max-width:600px){#tab-mma-gym .bnbc-pres-bar-v210{padding:8px 9px;font-size:0.74rem;}}';
     document.head.appendChild(st);
   }
@@ -180,7 +182,7 @@
         '<div class="bnbc-pres-right-v210">' +
           '<span style="color:#cbd5e1;">온라인 <strong style="color:#6ee7b7;">' + summary.onlineCount + '/' + summary.total + '명</strong>' +
           (summary.recentCount > 0 ? ' · 방금 전 <strong style="color:#fde68a;">' + summary.recentCount + '명</strong>' : '') + '</span>' +
-          '<button type="button" class="bnbc-pres-btn-v210" data-act="togglePresenceV210">' + (isExp ? '접속 현황 ▲' : '접속 현황 ▼') + '</button>' + '<span class="bnbc-pres-ver-v212" title="BNBC 통합 빌드 v212">v212</span>' +
+          '<button type="button" class="bnbc-pres-btn-v210" data-act="togglePresenceV210">' + (isExp ? '접속 현황 ▲' : '접속 현황 ▼') + '</button>' + '<span class="bnbc-pres-ver-v214" title="BNBC 통합 빌드 v214">v214</span>' +
         '</div>' +
       '</div>' +
       gridHtml +
@@ -203,15 +205,24 @@
       if (typeof document !== 'undefined' && document.hidden) return;
       if (typeof onRefresh === 'function') onRefresh();
     }, ms);
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    if (!_visBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      _visBound = true;
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden && typeof onRefresh === 'function') onRefresh();
       });
     }
   }
 
+  function shouldRerender(sig) {
+    var next = String(sig || '');
+    if (next && next === _lastRenderSig) return false;
+    _lastRenderSig = next;
+    return true;
+  }
+
   return {
     ONLINE_MS: ONLINE_MS,
+    shouldRerender: shouldRerender,
     RECENT_MS: RECENT_MS,
     classifyPresence: classifyPresence,
     buildRosterList: buildRosterList,

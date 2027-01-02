@@ -1475,14 +1475,16 @@
         }
       }, 30000);
     }
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    if (!state._visBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      state._visBound = true;
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden && isSr6TabActive() && isLockedAt(Date.now()) && state.sourceMode === 'supabase') {
           fetchStatusFromServer();
         }
       });
     }
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    if (!state._resBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      state._resBound = true;
       window.addEventListener('bnbc:trial-results-updated', function () {
         state.autoBouts = getAutoBoutsForEvent();
         renderAll();
