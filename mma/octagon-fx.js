@@ -1,5 +1,5 @@
 /*!
- * BNBC Octagon VFX Engine v240
+ * BNBC Octagon VFX Engine v241
  * Lightweight 60fps Canvas 2D effects registry (31 presets, zero innerHTML, particle cap <= 180)
  * Shared by: 평소 스파링 / BB 스파링 / BB LIVE
  */
@@ -219,7 +219,7 @@
   }
 
 
-  // === v240 60fps Dynamic Motion Physics (ease-out / spring / zoom pulse / squash & stretch) ===
+  // === v241 60fps Dynamic Motion Physics (ease-out / spring / zoom pulse / squash & stretch) ===
   const motionState = {
     t: 0,
     zoom: 1,

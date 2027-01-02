@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC SPARRING SYNC ENGINE v240 (mma/sparring-sync-engine.js)
+ * BNBC SPARRING SYNC ENGINE v241 (mma/sparring-sync-engine.js)
  * ============================================================================
  * 공용 실시간 경기 상태 머신 (BB 스파링 / BB LIVE / 2027 시즌 토너먼트 공용):
  *  - 5단계 FSM: IDLE -> PENDING -> ACCEPTED_LAUNCHING -> RUNNING -> FINISHED
@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v240";
+  var VERSION = "v241";
   var PHASES = ["IDLE", "PENDING", "ACCEPTED_LAUNCHING", "RUNNING", "FINISHED"];
   var FAST_POLL_MS = 2000;
   var IDLE_POLL_MS = 8000;
@@ -43,8 +43,61 @@
   var _pollTimer = null;
   var _pollHandler = null;
   var _startedRoomIds = {};
+  var _finishedRoomIds = {};
+  var _FINISHED_LS_KEY = "bnbc_finished_spar_rooms_v241";
+  var ACTIVE_MAX_MS = 18 * 60 * 1000; // 5min x 3R (15m) + 3m buffer
+  var PENDING_MAX_MS = 30 * 60 * 1000; // 30m unanswered invite expiry
+  var TERMINAL_STATUSES = { finished: 1, completed: 1, ended: 1, declined: 1, cancelled: 1, canceled: 1, expired: 1 };
   var _logs = [];
   var _visBound = false;
+
+  function _loadFinishedRoomIds() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var raw = localStorage.getItem(_FINISHED_LS_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") _finishedRoomIds = parsed;
+        }
+      }
+    } catch (_e) {}
+  }
+  function _saveFinishedRoomIds() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var keys = Object.keys(_finishedRoomIds);
+        if (keys.length > 200) {
+          keys.sort(function (a, b) { return (_finishedRoomIds[b] || 0) - (_finishedRoomIds[a] || 0); });
+          var trimmed = {};
+          keys.slice(0, 200).forEach(function (k) { trimmed[k] = _finishedRoomIds[k]; });
+          _finishedRoomIds = trimmed;
+        }
+        localStorage.setItem(_FINISHED_LS_KEY, JSON.stringify(_finishedRoomIds));
+      }
+    } catch (_e) {}
+  }
+  function markRoomFinished(rid) {
+    var s = String(rid || "").trim();
+    if (!s) return false;
+    _finishedRoomIds[s] = Date.now();
+    _saveFinishedRoomIds();
+    return true;
+  }
+  function isRoomFinished(rid) {
+    var s = String(rid || "").trim();
+    if (!s) return false;
+    return Boolean(_finishedRoomIds[s]);
+  }
+  function isTerminalRoomObj(r) {
+    if (!r || typeof r !== "object") return false;
+    var st = String(r.status || "").trim().toLowerCase();
+    if (TERMINAL_STATUSES[st]) return true;
+    if (r.winner || r.result || r.result_json || r.resultJson) return true;
+    var rid = String(r.roomId || r.room_id || r.id || "").trim();
+    if (rid && isRoomFinished(rid)) return true;
+    return false;
+  }
+  _loadFinishedRoomIds();
 
   function shortRoomId(rid) {
     var s = String(rid || "").trim();
@@ -81,6 +134,10 @@
     var m = (meta && typeof meta === "object") ? meta : {};
     var rid = String(m.roomId || _roomId || "");
 
+    // Prevent zombie resurrection of already-finished roomIds
+    if ((target === "ACCEPTED_LAUNCHING" || target === "RUNNING") && rid && isRoomFinished(rid)) {
+      return { ok: false, reason: "ALREADY_FINISHED", roomId: rid, phase: _phase };
+    }
     // Prevent duplicate launch for same roomId
     if (target === "ACCEPTED_LAUNCHING" && rid && _startedRoomIds[rid]) {
       return { ok: false, reason: "DUPLICATE_ROOM_LAUNCH", roomId: rid, phase: _phase };
@@ -98,6 +155,9 @@
     if (typeof m.pendingCount === "number") _pendingCount = Math.max(0, m.pendingCount);
     if (m.startedAtMs) _startedAtMs = Number(m.startedAtMs) || Date.now();
     if (m.winner) _winner = String(m.winner);
+    if (target === "FINISHED" && rid) {
+      markRoomFinished(rid);
+    }
     if (target === "IDLE") {
       _roomId = "";
       _winner = "";
@@ -287,7 +347,7 @@
       ? s.logs.map(function (l) { return "<div style='font-family:monospace;font-size:0.72rem;opacity:0.9;'>" + esc(l) + "</div>"; }).join("")
       : "<div style='font-size:0.72rem;opacity:0.7;'>아직 기록된 실행 로그가 없습니다.</div>";
 
-    return '<div class="bnbc-spar-sync-bar-v240" style="margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0;font-size:0.78rem;">'
+    return '<div class="bnbc-spar-sync-bar-v241" style="margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0;font-size:0.78rem;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">'
       + '<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">'
       + '<strong>' + connTxt + '</strong>'
@@ -296,8 +356,8 @@
       + '</span>'
       + '<span style="display:inline-flex;align-items:center;gap:8px;">'
       + '<span style="opacity:0.75;font-size:0.73rem;">동기화 ' + esc(syncTxt) + (s.fastMode ? ' · 2s' : ' · 8s') + '</span>'
-      + '<button type="button" class="mma-btn sm" data-act="jumpOctagonV240" style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#064e3b;border:1px solid #34d399;color:#d1fae5;">📺 경기 바로 보기</button>'
-      + '<button type="button" class="mma-btn sm" data-act="syncSparEngineV240" ' + (s.inFlight ? 'disabled ' : '') + 'style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#0f172a;border:1px solid #38bdf8;color:#bae6fd;">' + (s.inFlight ? '동기화 중...' : '🔄 즉시 동기화') + '</button>'
+      + '<button type="button" class="mma-btn sm" data-act="jumpOctagonV241" style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#064e3b;border:1px solid #34d399;color:#d1fae5;">📺 경기 바로 보기</button>'
+      + '<button type="button" class="mma-btn sm" data-act="syncSparEngineV241" ' + (s.inFlight ? 'disabled ' : '') + 'style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#0f172a;border:1px solid #38bdf8;color:#bae6fd;">' + (s.inFlight ? '동기화 중...' : '🔄 즉시 동기화') + '</button>'
       + '</span></div>'
       + '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:0.72rem;color:#93c5fd;">실행 검증 로그 (최근 ' + s.logs.length + '줄)</summary>'
       + '<div style="margin-top:4px;display:flex;flex-direction:column;gap:2px;">' + logsHtml + '</div></details>'
@@ -312,15 +372,17 @@
     return String(v || "").trim().toLowerCase().replace(/[\s_]+/g, "");
   }
 
-  function updateBusyFromRooms(rooms) {
+  function updateBusyFromRooms(rooms, extraFinishedSet) {
     var next = {};
     (Array.isArray(rooms) ? rooms : []).forEach(function (r) {
       if (!r) return;
+      if (isTerminalRoomObj(r)) return;
       var st = String(r.status || "").toLowerCase();
       if (st !== "active" && st !== "accepted") return;
       var rid = String(r.roomId || r.room_id || r.id || "ACTIVE");
-      var _rTs238 = Number(r.startedAtMs || r.started_at_ms || (r.updated_at ? new Date(r.updated_at).getTime() : 0) || (r.created_at ? new Date(r.created_at).getTime() : 0) || 0);
-      if (_rTs238 > 0 && (Date.now() - _rTs238) > 25 * 60 * 1000) return;
+      if (extraFinishedSet && typeof extraFinishedSet.has === "function" && extraFinishedSet.has(rid)) return;
+      var _rTs241 = Number(r.startedAtMs || r.started_at_ms || (r.updated_at ? new Date(r.updated_at).getTime() : 0) || (r.created_at ? new Date(r.created_at).getTime() : 0) || 0);
+      if (_rTs241 > 0 && (Date.now() - _rTs241) > ACTIVE_MAX_MS) return;
       var c = _normN(r.challengerNick || r.challenger_nick || r.hostNick || "");
       var o = _normN(r.opponentNick || r.opponent_nick || r.targetNick || "");
       if (c) next[c] = rid;
@@ -329,21 +391,46 @@
     _busyUsers = next;
   }
 
-  function isSelfBusy() {
+  function isSelfBusy(ctx) {
+    var c = (ctx && typeof ctx === "object") ? ctx : {};
+    // 1. If result screen is already revealed, bout is FINISHED regardless of stale UI/server state
+    if (c.lastSpoilerRevealed === true || c.revealed === true) {
+      if (_phase === "ACCEPTED_LAUNCHING" || _phase === "RUNNING") {
+        try { forceClearStuckRoom("RESULT_REVEALED_AUTO_UNLOCK"); } catch (_e) {}
+      }
+      return false;
+    }
+    // 2. Terminal room status / winner / result present
+    var cst = String(c.roomStatus || "").trim().toLowerCase();
+    if (TERMINAL_STATUSES[cst] || c.winner || c.result) {
+      if (_phase === "ACCEPTED_LAUNCHING" || _phase === "RUNNING") {
+        try { forceClearStuckRoom("TERMINAL_ROOM_AUTO_UNLOCK"); } catch (_e) {}
+      }
+      return false;
+    }
+    // 3. Not in an active phase
     if (_phase !== "ACCEPTED_LAUNCHING" && _phase !== "RUNNING") return false;
-    var _ts238 = Number((typeof _startedAtMs !== "undefined" ? _startedAtMs : 0) || 0);
-    if (_ts238 > 0 && (Date.now() - _ts238) > 25 * 60 * 1000) {
-      try { forceClearStuckRoom("ZOMBIE_AUTO_EXPIRED_25M"); } catch (_e) {}
+    // 4. Already recorded in persistent finishedRoomIds or passed ledger
+    var checkRid = String(c.roomId || _roomId || "").trim();
+    if (checkRid && (isRoomFinished(checkRid) || (c.recorded === true))) {
+      try { forceClearStuckRoom("RECORDED_ROOM_AUTO_UNLOCK"); } catch (_e) {}
+      return false;
+    }
+    // 5. Realistic 18-minute expiry (5min x 3R + 3m buffer)
+    var _ts241 = Number((typeof _startedAtMs !== "undefined" ? _startedAtMs : 0) || 0);
+    if (_ts241 > 0 && (Date.now() - _ts241) > ACTIVE_MAX_MS) {
+      try { forceClearStuckRoom("ZOMBIE_AUTO_EXPIRED_18M"); } catch (_e) {}
       return false;
     }
     return true;
   }
   function forceClearStuckRoom(reason) {
+    if (_roomId) markRoomFinished(_roomId);
     _phase = "IDLE";
     _roomId = "";
     _winner = "";
     if (typeof _startedAtMs !== "undefined") _startedAtMs = 0;
-    try { if (typeof _log === "function") _log("IDLE 복구: " + (reason || "MANUAL_CLEAR")); } catch (_e) {}
+    try { pushLog("IDLE 복구: " + (reason || "MANUAL_CLEAR")); } catch (_e) {}
     return { ok: true, phase: _phase, reason: reason || "MANUAL_CLEAR" };
   }
 
@@ -394,6 +481,11 @@
     isSelfBusy: isSelfBusy,
     forceClearStuckRoom: forceClearStuckRoom,
     isUserBusy: isUserBusy,
+    markRoomFinished: markRoomFinished,
+    isRoomFinished: isRoomFinished,
+    isTerminalRoomObj: isTerminalRoomObj,
+    ACTIVE_MAX_MS: ACTIVE_MAX_MS,
+    PENDING_MAX_MS: PENDING_MAX_MS,
     pushLog: pushLog,
     reset: reset
   };

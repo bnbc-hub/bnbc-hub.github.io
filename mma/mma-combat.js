@@ -2536,7 +2536,7 @@
 
 
   if (typeof globalThis !== "undefined") {
-    globalThis.BNBC_COMBAT_AUDIT_V240 = function (rawFighter) {
+    globalThis.BNBC_COMBAT_AUDIT_V241 = function (rawFighter) {
       const r = rawFighter || {};
       const sigs = [];
       if (r.signatureMove) sigs.push(typeof r.signatureMove === "string" ? r.signatureMove : r.signatureMove.moveId);
