@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC SPARRING SYNC ENGINE v231 (mma/sparring-sync-engine.js)
+ * BNBC SPARRING SYNC ENGINE v237 (mma/sparring-sync-engine.js)
  * ============================================================================
  * 공용 실시간 경기 상태 머신 (BB 스파링 / BB LIVE / 2027 시즌 토너먼트 공용):
  *  - 5단계 FSM: IDLE -> PENDING -> ACCEPTED_LAUNCHING -> RUNNING -> FINISHED
@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v231";
+  var VERSION = "v237";
   var PHASES = ["IDLE", "PENDING", "ACCEPTED_LAUNCHING", "RUNNING", "FINISHED"];
   var FAST_POLL_MS = 2000;
   var IDLE_POLL_MS = 8000;
@@ -287,7 +287,7 @@
       ? s.logs.map(function (l) { return "<div style='font-family:monospace;font-size:0.72rem;opacity:0.9;'>" + esc(l) + "</div>"; }).join("")
       : "<div style='font-size:0.72rem;opacity:0.7;'>아직 기록된 실행 로그가 없습니다.</div>";
 
-    return '<div class="bnbc-spar-sync-bar-v231" style="margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0;font-size:0.78rem;">'
+    return '<div class="bnbc-spar-sync-bar-v237" style="margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0;font-size:0.78rem;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">'
       + '<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">'
       + '<strong>' + connTxt + '</strong>'
@@ -296,12 +296,46 @@
       + '</span>'
       + '<span style="display:inline-flex;align-items:center;gap:8px;">'
       + '<span style="opacity:0.75;font-size:0.73rem;">동기화 ' + esc(syncTxt) + (s.fastMode ? ' · 2s' : ' · 8s') + '</span>'
-      + '<button type="button" class="mma-btn sm" data-act="jumpOctagonV231" style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#064e3b;border:1px solid #34d399;color:#d1fae5;">📺 경기 바로 보기</button>'
-      + '<button type="button" class="mma-btn sm" data-act="syncSparEngineV231" ' + (s.inFlight ? 'disabled ' : '') + 'style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#0f172a;border:1px solid #38bdf8;color:#bae6fd;">' + (s.inFlight ? '동기화 중...' : '🔄 즉시 동기화') + '</button>'
+      + '<button type="button" class="mma-btn sm" data-act="jumpOctagonV237" style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#064e3b;border:1px solid #34d399;color:#d1fae5;">📺 경기 바로 보기</button>'
+      + '<button type="button" class="mma-btn sm" data-act="syncSparEngineV237" ' + (s.inFlight ? 'disabled ' : '') + 'style="padding:3px 9px;font-size:0.73rem;border-radius:6px;background:#0f172a;border:1px solid #38bdf8;color:#bae6fd;">' + (s.inFlight ? '동기화 중...' : '🔄 즉시 동기화') + '</button>'
       + '</span></div>'
       + '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:0.72rem;color:#93c5fd;">실행 검증 로그 (최근 ' + s.logs.length + '줄)</summary>'
       + '<div style="margin-top:4px;display:flex;flex-direction:column;gap:2px;">' + logsHtml + '</div></details>'
       + '</div>';
+  }
+
+
+  var _busyUsers = {}; // normNick -> roomId
+
+  function _normN(v) {
+    if (root.BNBC_CORE && typeof root.BNBC_CORE.normNick === "function") return root.BNBC_CORE.normNick(v);
+    return String(v || "").trim().toLowerCase().replace(/[\s_]+/g, "");
+  }
+
+  function updateBusyFromRooms(rooms) {
+    var next = {};
+    (Array.isArray(rooms) ? rooms : []).forEach(function (r) {
+      if (!r) return;
+      var st = String(r.status || "").toLowerCase();
+      if (st !== "active" && st !== "accepted") return;
+      var rid = String(r.roomId || r.room_id || r.id || "ACTIVE");
+      var c = _normN(r.challengerNick || r.challenger_nick || r.hostNick || "");
+      var o = _normN(r.opponentNick || r.opponent_nick || r.targetNick || "");
+      if (c) next[c] = rid;
+      if (o) next[o] = rid;
+    });
+    _busyUsers = next;
+  }
+
+  function isSelfBusy() {
+    return _phase === "ACCEPTED_LAUNCHING" || _phase === "RUNNING";
+  }
+
+  function isUserBusy(nick, rooms) {
+    if (Array.isArray(rooms)) updateBusyFromRooms(rooms);
+    var n = _normN(nick);
+    if (!n) return false;
+    return Boolean(_busyUsers[n]);
   }
 
   function reset() {
@@ -317,6 +351,7 @@
     _consecutiveErrs = 0;
     _inFlight = false;
     _startedRoomIds = {};
+    _busyUsers = {};
     _logs = [];
     emitState();
   }
@@ -339,6 +374,9 @@
     getSnapshot: getSnapshot,
     getDiagnostics: getDiagnostics,
     renderStatusBarHtml: renderStatusBarHtml,
+    updateBusyFromRooms: updateBusyFromRooms,
+    isSelfBusy: isSelfBusy,
+    isUserBusy: isUserBusy,
     pushLog: pushLog,
     reset: reset
   };

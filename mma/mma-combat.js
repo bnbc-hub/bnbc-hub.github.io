@@ -254,8 +254,11 @@
     if (moveList.length < 10) moveList = allMoves.slice(0, Math.min(30, allMoves.length));
 
     const sigSet = new Set();
-    if (raw.signatureMove) sigSet.add(raw.signatureMove);
-    if (Array.isArray(raw.signatureMoves)) raw.signatureMoves.forEach(id => { if (id) sigSet.add(id); });
+    if (raw.signatureMove) sigSet.add(typeof raw.signatureMove === "string" ? raw.signatureMove : raw.signatureMove.moveId);
+    if (Array.isArray(raw.signatureMoves)) raw.signatureMoves.forEach(it => {
+      const id = typeof it === "string" ? it : (it && (it.moveId || it.id));
+      if (id) sigSet.add(id);
+    });
 
     const focusKey = (raw.tactic && TACTIC_FOCUS[raw.tactic.focus]) ? raw.tactic.focus : "BALANCE";
     const paceKey = (raw.tactic && TACTIC_PACE[raw.tactic.pace]) ? raw.tactic.pace : "NORMAL";
@@ -2530,3 +2533,27 @@
     GRADE_RANK_V211, getRageThresholdPctV211, getRageModifiersV211, evaluateRageTriggerV211
   };
 });
+
+
+  if (typeof globalThis !== "undefined") {
+    globalThis.BNBC_COMBAT_AUDIT_V237 = function (rawFighter) {
+      const r = rawFighter || {};
+      const sigs = [];
+      if (r.signatureMove) sigs.push(typeof r.signatureMove === "string" ? r.signatureMove : r.signatureMove.moveId);
+      if (Array.isArray(r.signatureMoves)) {
+        r.signatureMoves.forEach(it => {
+          const id = typeof it === "string" ? it : (it && (it.moveId || it.id));
+          if (id && !sigs.includes(id)) sigs.push(id);
+        });
+      }
+      return {
+        name: r.name || "FIGHTER",
+        archetypeCode: r.archetypeCode || "STANDARD_ALLROUNDER",
+        style: (r.tactic && r.tactic.style) || "BALANCED",
+        traitsCount: Array.isArray(r.traits) ? r.traits.length : 0,
+        signatureMoves: sigs,
+        hasStats: Boolean(r.stats || r.effectiveStats || r.baseStats),
+        hasSponsor: Boolean(r.sponsor)
+      };
+    };
+  }

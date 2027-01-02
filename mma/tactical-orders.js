@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC TACTICAL ORDERS v231 (mma/tactical-orders.js)
+ * BNBC TACTICAL ORDERS v237 (mma/tactical-orders.js)
  * ============================================================================
  * BB 스파링 & BB LIVE 공용 세컨드 작전 명령 모듈.
  * - 기존 combat 엔진 / SQL 스키마를 깨뜨리지 않는 경량 확장 레이어.
@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v231";
+  var VERSION = "v237";
   var ORDERS = [
     {
       id: "PRESSURE",
@@ -100,6 +100,9 @@
     if (root.BNBC_CORE && root.BNBC_CORE.bus && typeof root.BNBC_CORE.bus.emit === "function") {
       root.BNBC_CORE.bus.emit("tactical:order", { roomId: roomId, mode: mode, corner: corner, gymName: gymName, orderId: ord.id, label: ord.label, modifiers: ord.modifiers, logLine: logLine, round: round });
     }
+    if (root.BNBC_SPARRING_LIVE_CHAT && typeof root.BNBC_SPARRING_LIVE_CHAT.postEvent === "function") {
+      root.BNBC_SPARRING_LIVE_CHAT.postEvent({ roomId: roomId, kind: "order", corner: corner === "B" ? "blue" : "red", senderNick: gymName, payload: { orderId: ord.id, label: ord.label, logLine: logLine } });
+    }
     return { ok: true, order: ord, modifiers: Object.assign({}, ord.modifiers), logLine: logLine, cooldownUntil: cdUntil, corner: corner };
   }
 
@@ -148,14 +151,14 @@
       var isActive = active && active.orderId === ord.id;
       var disabled = locked || cdLeft > 0;
       var badge = locked ? (" (R" + ord.minRound + "+)") : (cdLeft > 0 ? (" (" + cdLeft + "s)") : "");
-      var bg = isActive ? "linear-gradient(135deg,#b45309,#dc2626)" : "rgba(30,41,59,0.9)";
-      var bd = isActive ? "#fbbf24" : "#475569";
+      var bg = isActive ? "linear-gradient(135deg,#1e3a8a,#b45309)" : "rgba(15,23,42,0.92)";
+      var bd = isActive ? "#fbbf24" : "rgba(148,163,184,0.35)";
       var op = disabled ? "0.52" : "1";
-      return '<button type="button" class="mma-btn sm bnbc-tac-btn-v231" data-act="issueTacticalOrderV231" data-room-id="' + esc(roomId) + '" data-mode="' + esc(mode) + '" data-corner="' + esc(corner) + '" data-order-id="' + esc(ord.id) + '" title="' + esc(ord.shortDesc) + '" ' + (disabled ? 'disabled ' : '') + 'style="background:' + bg + ';border:1px solid ' + bd + ';color:#f8fafc;opacity:' + op + ';padding:6px 10px;border-radius:8px;font-size:0.78rem;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';">' + esc(ord.label + badge) + '</button>';
+      return '<button type="button" class="mma-btn sm bnbc-tac-btn-v237" data-act="issueTacticalOrderV237" data-room-id="' + esc(roomId) + '" data-mode="' + esc(mode) + '" data-corner="' + esc(corner) + '" data-order-id="' + esc(ord.id) + '" title="' + esc(ord.shortDesc) + '" ' + (disabled ? 'disabled ' : '') + 'style="background:' + bg + ';border:1px solid ' + bd + ';color:#f8fafc;opacity:' + op + ';padding:6px 10px;border-radius:8px;font-size:0.78rem;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';">' + esc(ord.label + badge) + '</button>';
     }).join("");
 
     var activeTxt = active ? ('현재 작전: <strong>' + esc(active.label) + '</strong> · ' + esc(active.gymName || "")) : '작전 명령을 눌러 경기 흐름을 바꾸세요';
-    return '<div class="bnbc-tactical-bar-v231" data-room-id="' + esc(roomId) + '" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(251,191,36,0.45);color:#e2e8f0;">'
+    return '<div class="bnbc-tactical-bar-v237" data-room-id="' + esc(roomId) + '" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(251,191,36,0.45);color:#e2e8f0;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:0.78rem;">'
       + '<span style="color:#fbbf24;font-weight:700;">🎮 실시간 세컨드 작전 명령</span>'
       + '<span style="color:#cbd5e1;">' + activeTxt + '</span>'

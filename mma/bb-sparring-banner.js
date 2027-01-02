@@ -1,5 +1,5 @@
 /**
- * BNBC v231 · BB 스파링 상시 알림 버튼 + 수신/발신 상단 배너 + 중앙 허브 모달 팝업 + 상태 토스트
+ * BNBC v237 · BB 스파링 상시 알림 버튼 + 수신/발신 상단 배너 + 중앙 허브 모달 팝업 + 상태 토스트
  * - 메인 페이지(전체 요약 · 랭킹 탭) 포함 모든 탭에서 로그인 시 상시 `⚔ BB 스파링 알림` 버튼 표시
  * - 배지 카운트 N 표시 (수신 대기: 레드·골드 펄스 / 발신 대기: 앰버 / 0건: 클릭 가능 기본 상태)
  * - 새 수신 도전(pending) 감지 시 어느 탭에서든 1회 자동 중앙 팝업 오픈 (닫아도 버튼 배지 유지)
@@ -16,12 +16,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var BANNER_ID = 'bnbc-bb-spar-invite-banner-v231';
-  var OUT_BANNER_ID = 'bnbc-bb-sparring-out-banner-v231';
-  var MODAL_ID = 'bnbc-bb-spar-modal-backdrop-v231';
-  var TOAST_ID = 'bnbc-bb-spar-toast-v231';
-  var STYLE_ID = 'bnbc-bb-spar-invite-css-v231';
-  var HUB_BTN_ID = 'bnbc-spar-hub-btn-v231';
+  var BANNER_ID = 'bnbc-bb-spar-invite-banner-v237';
+  var OUT_BANNER_ID = 'bnbc-bb-sparring-out-banner-v237';
+  var MODAL_ID = 'bnbc-bb-spar-modal-backdrop-v237';
+  var TOAST_ID = 'bnbc-bb-spar-toast-v237';
+  var STYLE_ID = 'bnbc-bb-spar-invite-css-v237';
+  var HUB_BTN_ID = 'bnbc-spar-hub-btn-v237';
   var HUB_SLOT_ID = 'bnbc-spar-hub-btn-slot';
 
   var state = {
@@ -393,64 +393,64 @@
     var st = document.createElement('style');
     st.id = STYLE_ID;
     st.textContent =
-      '@keyframes bnbcSparGlowV231{' +
+      '@keyframes bnbcSparGlowV237{' +
         '0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,0.75),0 0 16px rgba(239,68,68,0.45);}' +
         '50%{box-shadow:0 0 0 2px rgba(251,191,36,1),0 0 24px rgba(245,158,11,0.85);}' +
       '}' +
-      '@keyframes bnbcSparBtnPulseV231{' +
+      '@keyframes bnbcSparBtnPulseV237{' +
         '0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.55);}' +
         '50%{box-shadow:0 0 0 6px rgba(239,68,68,0);}' +
       '}' +
       /* 상시 노출 헤더 버튼 (라이트/다크 모두 선명한 고대비) */
       '.bnbc-spar-hub-btn-slot{display:inline-flex;align-items:center;vertical-align:middle;}' +
-      '.bnbc-spar-hub-btn-v231{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;' +
+      '.bnbc-spar-hub-btn-v237{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;' +
         'font-size:0.78rem;font-weight:900;cursor:pointer;line-height:1.2;white-space:nowrap;' +
         'background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(148,163,184,0.55);' +
         'transition:transform .12s ease,box-shadow .12s ease;}' +
-      '.bnbc-spar-hub-btn-v231:hover{transform:translateY(-1px);border-color:#fbbf24;}' +
-      '.bnbc-spar-hub-btn-v231.is-incoming{background:linear-gradient(135deg,#7f1d1d,#b45309);color:#fef3c7;border-color:#fbbf24;animation:bnbcSparBtnPulseV231 1.5s infinite;}' +
-      '.bnbc-spar-hub-btn-v231.is-outgoing{background:linear-gradient(135deg,#78350f,#92400e);color:#fde68a;border-color:#f59e0b;}' +
-      '.bnbc-spar-hub-badge-v231{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;' +
+      '.bnbc-spar-hub-btn-v237:hover{transform:translateY(-1px);border-color:#fbbf24;}' +
+      '.bnbc-spar-hub-btn-v237.is-incoming{background:linear-gradient(135deg,#7f1d1d,#b45309);color:#fef3c7;border-color:#fbbf24;animation:bnbcSparBtnPulseV237 1.5s infinite;}' +
+      '.bnbc-spar-hub-btn-v237.is-outgoing{background:linear-gradient(135deg,#78350f,#92400e);color:#fde68a;border-color:#f59e0b;}' +
+      '.bnbc-spar-hub-badge-v237{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;' +
         'font-size:0.7rem;font-weight:900;background:#334155;color:#e2e8f0;}' +
-      '.bnbc-spar-hub-btn-v231.is-incoming .bnbc-spar-hub-badge-v231{background:#ef4444;color:#fff;}' +
-      '.bnbc-spar-hub-btn-v231.is-outgoing .bnbc-spar-hub-badge-v231{background:#f59e0b;color:#111827;}' +
+      '.bnbc-spar-hub-btn-v237.is-incoming .bnbc-spar-hub-badge-v237{background:#ef4444;color:#fff;}' +
+      '.bnbc-spar-hub-btn-v237.is-outgoing .bnbc-spar-hub-badge-v237{background:#f59e0b;color:#111827;}' +
       /* 상단 수신/발신 배너 */
-      '.bnbc-spar-banner-v231{margin:10px 0;padding:12px 14px;border-radius:14px;' +
+      '.bnbc-spar-banner-v237{margin:10px 0;padding:12px 14px;border-radius:14px;' +
         'background:linear-gradient(135deg,#450a0a 0%,#7c2d12 52%,#78350f 100%);' +
         'color:#fef3c7;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
-        'animation:bnbcSparGlowV231 1.8s ease-in-out infinite;border:1px solid #fbbf24;box-sizing:border-box;max-width:100%;}' +
-      '.bnbc-spar-msg-v231{font-size:0.86rem;font-weight:800;line-height:1.4;flex:1;min-width:200px;word-break:keep-all;}' +
-      '.bnbc-spar-cnt-v231{display:inline-block;margin-right:6px;padding:2px 7px;border-radius:999px;background:#f59e0b;color:#111827;font-size:0.7rem;font-weight:900;}' +
-      '.bnbc-spar-btns-v231{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
-      '.bnbc-spar-btn-v231{border:none;border-radius:10px;padding:7px 14px;font-size:0.8rem;font-weight:900;cursor:pointer;}' +
-      '.bnbc-spar-btn-v231.yes{background:#22c55e;color:#052e16;}' +
-      '.bnbc-spar-btn-v231.no{background:#ef4444;color:#fff;}' +
-      '.bnbc-spar-btn-v231.go{background:#0284c7;color:#f0f9ff;}' +
-      '.bnbc-spar-btn-v231.later{background:rgba(148,163,184,0.22);color:#e2e8f0;border:1px solid rgba(148,163,184,0.45);}' +
-      '.bnbc-spar-btn-v231:disabled{opacity:0.55;cursor:not-allowed;}' +
-      '.bnbc-spar-banner-out-v231{margin:8px 0 12px;padding:11px 14px;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,rgba(8,47,73,0.92),rgba(15,23,42,0.92));border:1px solid rgba(56,189,248,0.55);color:#e0f2fe;font-size:0.86rem;line-height:1.4;box-sizing:border-box;max-width:100%;}' +
-      '.bnbc-spar-btn-v231-cancel{border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.65);color:#fde68a;border-radius:8px;padding:6px 11px;font-weight:800;font-size:0.8rem;cursor:pointer;}' +
-      '.bnbc-spar-btn-v231-go{border:1px solid rgba(56,189,248,0.55);background:rgba(12,74,110,0.75);color:#bae6fd;border-radius:8px;padding:6px 11px;font-weight:800;font-size:0.8rem;cursor:pointer;}' +
+        'animation:bnbcSparGlowV237 1.8s ease-in-out infinite;border:1px solid #fbbf24;box-sizing:border-box;max-width:100%;}' +
+      '.bnbc-spar-msg-v237{font-size:0.86rem;font-weight:800;line-height:1.4;flex:1;min-width:200px;word-break:keep-all;}' +
+      '.bnbc-spar-cnt-v237{display:inline-block;margin-right:6px;padding:2px 7px;border-radius:999px;background:#f59e0b;color:#111827;font-size:0.7rem;font-weight:900;}' +
+      '.bnbc-spar-btns-v237{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
+      '.bnbc-spar-btn-v237{border:none;border-radius:10px;padding:7px 14px;font-size:0.8rem;font-weight:900;cursor:pointer;}' +
+      '.bnbc-spar-btn-v237.yes{background:#22c55e;color:#052e16;}' +
+      '.bnbc-spar-btn-v237.no{background:#ef4444;color:#fff;}' +
+      '.bnbc-spar-btn-v237.go{background:#0284c7;color:#f0f9ff;}' +
+      '.bnbc-spar-btn-v237.later{background:rgba(148,163,184,0.22);color:#e2e8f0;border:1px solid rgba(148,163,184,0.45);}' +
+      '.bnbc-spar-btn-v237:disabled{opacity:0.55;cursor:not-allowed;}' +
+      '.bnbc-spar-banner-out-v237{margin:8px 0 12px;padding:11px 14px;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,rgba(8,47,73,0.92),rgba(15,23,42,0.92));border:1px solid rgba(56,189,248,0.55);color:#e0f2fe;font-size:0.86rem;line-height:1.4;box-sizing:border-box;max-width:100%;}' +
+      '.bnbc-spar-btn-v237-cancel{border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.65);color:#fde68a;border-radius:8px;padding:6px 11px;font-weight:800;font-size:0.8rem;cursor:pointer;}' +
+      '.bnbc-spar-btn-v237-go{border:1px solid rgba(56,189,248,0.55);background:rgba(12,74,110,0.75);color:#bae6fd;border-radius:8px;padding:6px 11px;font-weight:800;font-size:0.8rem;cursor:pointer;}' +
       /* 중앙 알림 허브 모달 (z-index: 100010, 항상 딥 다크 고대비) */
-      '.bnbc-spar-modal-backdrop-v231{position:fixed;inset:0;z-index:100010;background:rgba(2,6,23,0.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}' +
-      '.bnbc-spar-modal-card-v231{width:100%;max-width:480px;max-height:85vh;overflow-y:auto;background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 55%,#1f2937 100%);border:2px solid #fbbf24;border-radius:18px;padding:20px 20px 18px;color:#f8fafc;box-shadow:0 20px 60px rgba(0,0,0,0.7),0 0 28px rgba(245,158,11,0.3);box-sizing:border-box;}' +
-      '.bnbc-spar-modal-card-v231.is-incoming{background:linear-gradient(145deg,#1e1b4b 0%,#450a0a 55%,#0f172a 100%);animation:bnbcSparGlowV231 2s ease-in-out infinite;}' +
-      '.bnbc-spar-modal-title-v231{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:1.02rem;font-weight:900;color:#fde68a;margin-bottom:12px;}' +
-      '.bnbc-spar-sec-v231{margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.68);border:1px solid rgba(148,163,184,0.28);}' +
-      '.bnbc-spar-sec-title-v231{font-size:0.78rem;font-weight:900;color:#93c5fd;margin-bottom:6px;letter-spacing:0.02em;}' +
-      '.bnbc-spar-sec-title-v231.in{color:#fca5a5;}' +
-      '.bnbc-spar-sec-title-v231.out{color:#fde68a;}' +
-      '.bnbc-spar-item-v231{padding:8px 0;border-top:1px solid rgba(148,163,184,0.18);font-size:0.86rem;line-height:1.45;color:#f8fafc;word-break:keep-all;}' +
-      '.bnbc-spar-item-v231:first-of-type{border-top:none;padding-top:2px;}' +
-      '.bnbc-spar-item-acts-v231{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}' +
-      '.bnbc-spar-modal-taunt-v231{margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(15,23,42,0.65);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:0.8rem;font-weight:700;}' +
-      '.bnbc-spar-modal-warn-v231{margin-top:8px;color:#fda4af;font-size:0.8rem;font-weight:800;}' +
-      '.bnbc-spar-empty-v231{padding:14px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px dashed rgba(148,163,184,0.38);color:#cbd5e1;font-size:0.86rem;line-height:1.5;text-align:center;}' +
-      '.bnbc-spar-modal-actions-v231{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;}' +
-      '.bnbc-spar-toast-v231{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100020;max-width:min(92vw,420px);padding:11px 16px;border-radius:12px;font-size:0.84rem;font-weight:800;line-height:1.4;color:#f8fafc;box-shadow:0 12px 32px rgba(0,0,0,0.48);border:1px solid rgba(56,189,248,0.55);background:rgba(15,23,42,0.96);text-align:center;box-sizing:border-box;}' +
-      '.bnbc-spar-toast-v231.ok{border-color:#22c55e;background:rgba(6,78,59,0.96);color:#dcfce7;}' +
-      '.bnbc-spar-toast-v231.warn{border-color:#f59e0b;background:rgba(120,53,15,0.96);color:#fef3c7;}' +
-      '.bnbc-spar-toast-v231.err{border-color:#ef4444;background:rgba(127,29,29,0.96);color:#fee2e2;}';
+      '.bnbc-spar-modal-backdrop-v237{position:fixed;inset:0;z-index:100010;background:rgba(2,6,23,0.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}' +
+      '.bnbc-spar-modal-card-v237{width:100%;max-width:480px;max-height:85vh;overflow-y:auto;background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 55%,#1f2937 100%);border:2px solid #fbbf24;border-radius:18px;padding:20px 20px 18px;color:#f8fafc;box-shadow:0 20px 60px rgba(0,0,0,0.7),0 0 28px rgba(245,158,11,0.3);box-sizing:border-box;}' +
+      '.bnbc-spar-modal-card-v237.is-incoming{background:linear-gradient(145deg,#1e1b4b 0%,#450a0a 55%,#0f172a 100%);animation:bnbcSparGlowV237 2s ease-in-out infinite;}' +
+      '.bnbc-spar-modal-title-v237{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:1.02rem;font-weight:900;color:#fde68a;margin-bottom:12px;}' +
+      '.bnbc-spar-sec-v237{margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.68);border:1px solid rgba(148,163,184,0.28);}' +
+      '.bnbc-spar-sec-title-v237{font-size:0.78rem;font-weight:900;color:#93c5fd;margin-bottom:6px;letter-spacing:0.02em;}' +
+      '.bnbc-spar-sec-title-v237.in{color:#fca5a5;}' +
+      '.bnbc-spar-sec-title-v237.out{color:#fde68a;}' +
+      '.bnbc-spar-item-v237{padding:8px 0;border-top:1px solid rgba(148,163,184,0.18);font-size:0.86rem;line-height:1.45;color:#f8fafc;word-break:keep-all;}' +
+      '.bnbc-spar-item-v237:first-of-type{border-top:none;padding-top:2px;}' +
+      '.bnbc-spar-item-acts-v237{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}' +
+      '.bnbc-spar-modal-taunt-v237{margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(15,23,42,0.65);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:0.8rem;font-weight:700;}' +
+      '.bnbc-spar-modal-warn-v237{margin-top:8px;color:#fda4af;font-size:0.8rem;font-weight:800;}' +
+      '.bnbc-spar-empty-v237{padding:14px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px dashed rgba(148,163,184,0.38);color:#cbd5e1;font-size:0.86rem;line-height:1.5;text-align:center;}' +
+      '.bnbc-spar-modal-actions-v237{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;}' +
+      '.bnbc-spar-toast-v237{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100020;max-width:min(92vw,420px);padding:11px 16px;border-radius:12px;font-size:0.84rem;font-weight:800;line-height:1.4;color:#f8fafc;box-shadow:0 12px 32px rgba(0,0,0,0.48);border:1px solid rgba(56,189,248,0.55);background:rgba(15,23,42,0.96);text-align:center;box-sizing:border-box;}' +
+      '.bnbc-spar-toast-v237.ok{border-color:#22c55e;background:rgba(6,78,59,0.96);color:#dcfce7;}' +
+      '.bnbc-spar-toast-v237.warn{border-color:#f59e0b;background:rgba(120,53,15,0.96);color:#fef3c7;}' +
+      '.bnbc-spar-toast-v237.err{border-color:#ef4444;background:rgba(127,29,29,0.96);color:#fee2e2;}';
     document.head.appendChild(st);
   }
 
@@ -465,7 +465,7 @@
     }
     var el = document.createElement('div');
     el.id = TOAST_ID;
-    el.className = 'bnbc-spar-toast-v231' + (tone ? ' ' + tone : '');
+    el.className = 'bnbc-spar-toast-v237' + (tone ? ' ' + tone : '');
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.textContent = String(msg || '');
@@ -481,7 +481,7 @@
     var inCnt = state.invites.length;
     var outCnt = getMergedOutgoingInvites().length;
     var total = inCnt + outCnt;
-    var cls = 'bnbc-spar-hub-btn-v231';
+    var cls = 'bnbc-spar-hub-btn-v237';
     var tip = 'BB 스파링 도전 알림 열기';
     if (inCnt > 0) {
       cls += ' is-incoming';
@@ -492,7 +492,7 @@
     }
     return '<button type="button" id="' + HUB_BTN_ID + '" class="' + cls + '" title="' + escHtml(tip) + '" aria-label="' + escHtml(tip) + '">' +
       '<span>⚔ BB 스파링 알림</span>' +
-      '<span class="bnbc-spar-hub-badge-v231">' + total + '</span>' +
+      '<span class="bnbc-spar-hub-badge-v237">' + total + '</span>' +
     '</button>';
   }
 
@@ -546,14 +546,14 @@
     var i = Math.min(Math.max(0, Number(idx) || 0), invites.length - 1);
     var inv = invites[i];
     var rid = getRoomId(inv);
-    var cntHtml = invites.length > 1 ? '<span class="bnbc-spar-cnt-v231">' + (i + 1) + ' / ' + invites.length + '건</span>' : '';
+    var cntHtml = invites.length > 1 ? '<span class="bnbc-spar-cnt-v237">' + (i + 1) + ' / ' + invites.length + '건</span>' : '';
     var cleanTaunt = sanitizeTaunt(inv);
     var tauntHtml = cleanTaunt ? '<div style="margin-top:3px;font-size:0.78rem;color:#fde68a;font-weight:700;">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
-    return '<div id="' + BANNER_ID + '" class="bnbc-spar-banner-v231" data-room-id="' + escHtml(rid) + '">' +
-      '<div class="bnbc-spar-msg-v231">' + cntHtml + escHtml(formatChallengeMessage(inv)) + tauntHtml + '</div>' +
-      '<div class="bnbc-spar-btns-v231">' +
-        '<button type="button" class="bnbc-spar-btn-v231 yes" data-spar-act="accept">예</button>' +
-        '<button type="button" class="bnbc-spar-btn-v231 no" data-spar-act="decline">아니오</button>' +
+    return '<div id="' + BANNER_ID + '" class="bnbc-spar-banner-v237" data-room-id="' + escHtml(rid) + '">' +
+      '<div class="bnbc-spar-msg-v237">' + cntHtml + escHtml(formatChallengeMessage(inv)) + tauntHtml + '</div>' +
+      '<div class="bnbc-spar-btns-v237">' +
+        '<button type="button" class="bnbc-spar-btn-v237 yes" data-spar-act="accept">예</button>' +
+        '<button type="button" class="bnbc-spar-btn-v237 no" data-spar-act="decline">아니오</button>' +
       '</div>' +
     '</div>';
   }
@@ -565,11 +565,11 @@
     var cleanTaunt = sanitizeTaunt(inv);
     var tauntHtml = cleanTaunt ? '<div style="margin-top:3px;font-size:0.78rem;color:#fde68a;font-weight:700;">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
     var cntHtml = outgoing.length > 1 ? '<span style="margin-right:6px;background:rgba(56,189,248,0.22);border:1px solid rgba(56,189,248,0.5);padding:1px 6px;border-radius:999px;font-size:0.72rem;font-weight:800;">대기 ' + outgoing.length + '건</span>' : '';
-    return '<div id="' + OUT_BANNER_ID + '" class="bnbc-spar-banner-out-v231" role="status" aria-live="polite">' +
+    return '<div id="' + OUT_BANNER_ID + '" class="bnbc-spar-banner-out-v237" role="status" aria-live="polite">' +
       '<div>' + cntHtml + escHtml(formatOutgoingMessage(inv)) + tauntHtml + '</div>' +
-      '<div class="bnbc-spar-btns-v231">' +
-        '<button type="button" class="bnbc-spar-btn-v231-cancel" data-spar-out-act="cancel">신청 취소</button>' +
-        '<button type="button" class="bnbc-spar-btn-v231-go" data-spar-out-act="goto">스파링 탭 이동</button>' +
+      '<div class="bnbc-spar-btns-v237">' +
+        '<button type="button" class="bnbc-spar-btn-v237-cancel" data-spar-out-act="cancel">신청 취소</button>' +
+        '<button type="button" class="bnbc-spar-btn-v237-go" data-spar-out-act="goto">스파링 탭 이동</button>' +
       '</div>' +
     '</div>';
   }
@@ -595,17 +595,17 @@
 
     var bodyHtml = '';
     if (eligible.length > 0) {
-      bodyHtml += '<div class="bnbc-spar-sec-v231">' +
-        '<div class="bnbc-spar-sec-title-v231 in">📥 받은 도전 (' + eligible.length + '건)</div>' +
+      bodyHtml += '<div class="bnbc-spar-sec-v237">' +
+        '<div class="bnbc-spar-sec-title-v237 in">📥 받은 도전 (' + eligible.length + '건)</div>' +
         eligible.map(function (inv) {
           var rid = getRoomId(inv);
           var cleanTaunt = sanitizeTaunt(inv);
-          var tHtml = cleanTaunt ? '<div class="bnbc-spar-modal-taunt-v231">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
-          return '<div class="bnbc-spar-item-v231" data-in-room-id="' + escHtml(rid) + '">' +
+          var tHtml = cleanTaunt ? '<div class="bnbc-spar-modal-taunt-v237">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
+          return '<div class="bnbc-spar-item-v237" data-in-room-id="' + escHtml(rid) + '">' +
             '<div>' + escHtml(formatChallengeMessage(inv)) + '</div>' + tHtml +
-            '<div class="bnbc-spar-item-acts-v231">' +
-              '<button type="button" class="bnbc-spar-btn-v231 yes" data-spar-modal-act="accept" data-room-id="' + escHtml(rid) + '">예 (수락)</button>' +
-              '<button type="button" class="bnbc-spar-btn-v231 no" data-spar-modal-act="decline" data-room-id="' + escHtml(rid) + '">아니오 (거절)</button>' +
+            '<div class="bnbc-spar-item-acts-v237">' +
+              '<button type="button" class="bnbc-spar-btn-v237 yes" data-spar-modal-act="accept" data-room-id="' + escHtml(rid) + '">예 (수락)</button>' +
+              '<button type="button" class="bnbc-spar-btn-v237 no" data-spar-modal-act="decline" data-room-id="' + escHtml(rid) + '">아니오 (거절)</button>' +
             '</div>' +
           '</div>';
         }).join('') +
@@ -613,16 +613,16 @@
     }
 
     if (outList.length > 0) {
-      bodyHtml += '<div class="bnbc-spar-sec-v231">' +
-        '<div class="bnbc-spar-sec-title-v231 out">📤 보낸 도전 (' + outList.length + '건)</div>' +
+      bodyHtml += '<div class="bnbc-spar-sec-v237">' +
+        '<div class="bnbc-spar-sec-title-v237 out">📤 보낸 도전 (' + outList.length + '건)</div>' +
         outList.map(function (inv) {
           var rid = getRoomId(inv);
           var cleanTaunt = sanitizeTaunt(inv);
-          var tHtml = cleanTaunt ? '<div class="bnbc-spar-modal-taunt-v231">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
-          return '<div class="bnbc-spar-item-v231" data-out-room-id="' + escHtml(rid) + '">' +
+          var tHtml = cleanTaunt ? '<div class="bnbc-spar-modal-taunt-v237">💬 &quot;' + escHtml(cleanTaunt) + '&quot;</div>' : '';
+          return '<div class="bnbc-spar-item-v237" data-out-room-id="' + escHtml(rid) + '">' +
             '<div>' + escHtml(formatOutgoingMessage(inv, q)) + '</div>' + tHtml +
-            '<div class="bnbc-spar-item-acts-v231">' +
-              '<button type="button" class="bnbc-spar-btn-v231-cancel" data-spar-modal-act="cancel-out" data-room-id="' + escHtml(rid) + '">취소 (횟수 환불)</button>' +
+            '<div class="bnbc-spar-item-acts-v237">' +
+              '<button type="button" class="bnbc-spar-btn-v237-cancel" data-spar-modal-act="cancel-out" data-room-id="' + escHtml(rid) + '">취소 (횟수 환불)</button>' +
             '</div>' +
           '</div>';
         }).join('') +
@@ -633,37 +633,37 @@
       var statItems = [];
       state.activeRooms.forEach(function (r) {
         var opp = String(r.opponentNick || r.targetNick || r.challengerNick || '상대').trim();
-        statItems.push('<div class="bnbc-spar-item-v231">🟢 <strong>진행 중</strong> · ' + escHtml(opp) + '</div>');
+        statItems.push('<div class="bnbc-spar-item-v237">🟢 <strong>진행 중</strong> · ' + escHtml(opp) + '</div>');
       });
       state.recentRooms.forEach(function (r) {
         var opp = String(r.opponentNick || r.targetNick || r.challengerNick || '상대').trim();
         var stKo = norm(r.status) === 'finished' || norm(r.status) === 'completed' ? '완료' : '종료';
-        statItems.push('<div class="bnbc-spar-item-v231">⚪ <strong>' + stKo + '</strong> · ' + escHtml(opp) + ' (' + escHtml(r.status || '') + ')</div>');
+        statItems.push('<div class="bnbc-spar-item-v237">⚪ <strong>' + stKo + '</strong> · ' + escHtml(opp) + ' (' + escHtml(r.status || '') + ')</div>');
       });
-      bodyHtml += '<div class="bnbc-spar-sec-v231">' +
-        '<div class="bnbc-spar-sec-title-v231">📋 진행 중 · 최근 상태</div>' +
+      bodyHtml += '<div class="bnbc-spar-sec-v237">' +
+        '<div class="bnbc-spar-sec-title-v237">📋 진행 중 · 최근 상태</div>' +
         statItems.join('') +
       '</div>';
     }
 
     if (!eligible.length && !outList.length) {
       var winNote = inWindow ? '금~일 운영 중' : '금~일 운영';
-      bodyHtml += '<div class="bnbc-spar-empty-v231">' +
+      bodyHtml += '<div class="bnbc-spar-empty-v237">' +
         '현재 대기 중인 BB 스파링 도전이 없습니다.<br>' +
         '(' + winNote + ' · 오늘 남은 횟수 <strong>' + q.remaining + '/' + q.limit + '</strong>)' +
       '</div>';
     }
 
-    return '<div id="' + MODAL_ID + '" class="bnbc-spar-modal-backdrop-v231" role="dialog" aria-modal="true" aria-label="BB 스파링 알림" data-room-id="' + escHtml(firstRid) + '">' +
-      '<div class="bnbc-spar-modal-card-v231' + (hasIncoming ? ' is-incoming' : '') + '">' +
-        '<div class="bnbc-spar-modal-title-v231">' +
+    return '<div id="' + MODAL_ID + '" class="bnbc-spar-modal-backdrop-v237" role="dialog" aria-modal="true" aria-label="BB 스파링 알림" data-room-id="' + escHtml(firstRid) + '">' +
+      '<div class="bnbc-spar-modal-card-v237' + (hasIncoming ? ' is-incoming' : '') + '">' +
+        '<div class="bnbc-spar-modal-title-v237">' +
           '<span>' + (hasIncoming ? '⚔️ BB 스파링 도전 도착' : '⚔️ BB 스파링 알림') + '</span>' +
-          '<span class="bnbc-spar-cnt-v231">오늘 ' + q.remaining + '/' + q.limit + '</span>' +
+          '<span class="bnbc-spar-cnt-v237">오늘 ' + q.remaining + '/' + q.limit + '</span>' +
         '</div>' +
         '<div>' + bodyHtml + '</div>' +
-        '<div class="bnbc-spar-modal-actions-v231">' +
-          '<button type="button" class="bnbc-spar-btn-v231 go" data-spar-modal-act="goto">BB 스파링 탭으로 바로 가기</button>' +
-          '<button type="button" class="bnbc-spar-btn-v231 later" data-spar-modal-act="later">' + (hasIncoming ? '나중에 보기' : '닫기') + '</button>' +
+        '<div class="bnbc-spar-modal-actions-v237">' +
+          '<button type="button" class="bnbc-spar-btn-v237 go" data-spar-modal-act="goto">BB 스파링 탭으로 바로 가기</button>' +
+          '<button type="button" class="bnbc-spar-btn-v237 later" data-spar-modal-act="later">' + (hasIncoming ? '나중에 보기' : '닫기') + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -762,12 +762,17 @@
   function respondToInvite(inv, accept, sourceEl) {
     if (!inv || state.busy) return;
     var rid = getRoomId(inv);
+    if (accept && typeof window !== 'undefined' && window.BNBC_SPARRING_ENGINE && typeof window.BNBC_SPARRING_ENGINE.isSelfBusy === 'function' && window.BNBC_SPARRING_ENGINE.isSelfBusy()) {
+      var busyMsg = '현재 다른 BB 스파링 진행 중입니다. 종료 후 수락해 주세요.';
+      showToast('⚠️ ' + busyMsg, 'err');
+      return;
+    }
     if (accept && !isSameWeightClassInvite(inv)) {
       var warnMsg = 'BB 스파링은 같은 체급끼리만 대결할 수 있습니다.';
       if (sourceEl) {
-        var target = sourceEl.querySelector('.bnbc-spar-item-v231, .bnbc-spar-msg-v231');
+        var target = sourceEl.querySelector('.bnbc-spar-item-v237, .bnbc-spar-msg-v237');
         if (target && target.innerHTML.indexOf(warnMsg) === -1) {
-          target.innerHTML += '<div class="bnbc-spar-modal-warn-v231">⚠️ ' + escHtml(warnMsg) + '</div>';
+          target.innerHTML += '<div class="bnbc-spar-modal-warn-v237">⚠️ ' + escHtml(warnMsg) + '</div>';
         }
       }
       showToast('⚠️ ' + warnMsg, 'err');
@@ -1058,6 +1063,7 @@
         state.lastSyncAt = Date.now();
         state.lastSyncError = '';
         if (typeof window !== 'undefined' && window.BNBC_SPARRING_ENGINE) {
+          window.BNBC_SPARRING_ENGINE.updateBusyFromRooms(rooms);
           window.BNBC_SPARRING_ENGINE.markSyncOk({ pendingCount: (state.invites.length + state.outgoingInvites.length) });
           window.BNBC_SPARRING_ENGINE.tryAutoResumeFromRooms(rooms, function (rm) { triggerLiveSparringLaunch(rm, 'resume'); });
         }

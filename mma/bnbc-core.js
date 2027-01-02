@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC CORE LAYER v231 (mma/bnbc-core.js)
+ * BNBC CORE LAYER v237 (mma/bnbc-core.js)
  * ============================================================================
  * 단일 표준 레이어:
  *  - normNick(v)   : SQL regexp_replace(lower(trim(...)), '[\s_]+', '', 'g') 1:1 일치
@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v231";
+  var VERSION = "v237";
   var FALLBACK_URL = "https://qvamlhpubjpzkqccnsor.supabase.co";
   var FALLBACK_ANON_KEY = "sb_publishable_V0XGipKZhQoHxv_Xh78afg_8y742U6l";
 
@@ -197,6 +197,19 @@
     });
   }
 
+
+  var ERROR_MESSAGES_KO = {
+    SENDER_BUSY: "현재 다른 BB 스파링 진행 중입니다. 종료 후 이용해 주세요.",
+    RECEIVER_BUSY: "상대방이 현재 다른 BB 스파링 진행 중입니다. 종료 후 이용해 주세요."
+  };
+
+  function formatErrorKo(err) {
+    var raw = String((err && (err.error || err.code || err.message)) || err || "");
+    if (/SENDER_BUSY/i.test(raw)) return ERROR_MESSAGES_KO.SENDER_BUSY;
+    if (/RECEIVER_BUSY/i.test(raw)) return ERROR_MESSAGES_KO.RECEIVER_BUSY;
+    return sanitizeErr(raw);
+  }
+
   function getHealth() {
     var br = getBridge();
     var sess = getSession();
@@ -218,6 +231,8 @@
     getSession: getSession,
     getBridge: getBridge,
     rpc: rpc,
+    ERROR_MESSAGES_KO: ERROR_MESSAGES_KO,
+    formatErrorKo: formatErrorKo,
     recordError: recordError,
     bus: { on: on, off: off, emit: emit },
     getHealth: getHealth
