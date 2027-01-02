@@ -1,5 +1,5 @@
 /* ============================================================================
- * BNBC v220 · 선수 개별 프로필 + 고도화된 상대전적(H2H) 모달
+ * BNBC v221 · 선수 개별 프로필 + 고도화된 상대전적(H2H) 모달
  * - 랭킹 / 타이틀전 우선권 / BB LIVE 관전 카드 / BB 스파링 목록 등에서 선수 이름 클릭 시 오픈
  * - 기본 정보, 통합/BB LIVE/BB 스파링 분리 전적, KO/TKO/SUB/DEC 피니시 분포 바,
  *   주요 스탯, 최근 경기 히스토리, H2H 상대별 비교 뷰
@@ -125,45 +125,45 @@
   }
 
   function injectStyles() {
-    if (typeof document === 'undefined' || document.getElementById('bnbc-fp-modal-style-v220')) return;
+    if (typeof document === 'undefined' || document.getElementById('bnbc-fp-modal-style-v221')) return;
     var st = document.createElement('style');
-    st.id = 'bnbc-fp-modal-style-v220';
+    st.id = 'bnbc-fp-modal-style-v221';
     st.textContent = [
       '.bnbc-fp-backdrop{position:fixed;inset:0;z-index:100050;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(4px);}',
       '.bnbc-fp-modal{width:100%;max-width:620px;max-height:88vh;overflow-y:auto;border-radius:16px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 24px 60px rgba(0,0,0,0.55);padding:18px;font-family:inherit;}',
-      'html[data-theme="light"] .bnbc-fp-modal{background:#ffffff;color:#0f172a;border-color:#cbd5e1;}',
+      '/* v221: modal matches MMA MANAGER dark surface */',
       '.bnbc-fp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;}',
       '.bnbc-fp-name{font-size:1.25rem;font-weight:900;line-height:1.2;}',
       '.bnbc-fp-sub{font-size:0.8rem;color:#cbd5e1;margin-top:3px;}',
-      'html[data-theme="light"] .bnbc-fp-sub{color:#475569;}',
+      '',
       '.bnbc-fp-close{background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;}',
-      'html[data-theme="light"] .bnbc-fp-close{background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;}',
+      '',
       '.bnbc-fp-tabs{display:flex;gap:6px;margin-bottom:12px;}',
       '.bnbc-fp-tab{flex:1;padding:7px 10px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-weight:800;font-size:0.8rem;cursor:pointer;}',
       '.bnbc-fp-tab.active{background:linear-gradient(135deg,#f59e0b,#dc2626);color:#ffffff;border-color:#fbbf24;}',
-      'html[data-theme="light"] .bnbc-fp-tab{background:#f1f5f9;color:#334155;border-color:#cbd5e1;}',
+      '',
       'html[data-theme="light"] .bnbc-fp-tab.active{background:linear-gradient(135deg,#f59e0b,#dc2626);color:#ffffff;border-color:#d97706;}',
       '.bnbc-fp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}',
       '.bnbc-fp-kpi{padding:9px;border-radius:10px;background:#1e293b;border:1px solid #334155;}',
-      'html[data-theme="light"] .bnbc-fp-kpi{background:#f8fafc;border-color:#cbd5e1;}',
+      '',
       '.bnbc-fp-kpi .k{font-size:0.7rem;color:#cbd5e1;font-weight:700;}',
-      'html[data-theme="light"] .bnbc-fp-kpi .k{color:#475569;}',
+      '',
       '.bnbc-fp-kpi .v{font-size:0.95rem;font-weight:900;margin-top:2px;}',
       '.bnbc-fp-bars{display:flex;flex-direction:column;gap:5px;margin:10px 0 14px;}',
       '.bnbc-fp-bar-row{display:grid;grid-template-columns:46px 1fr 48px;gap:8px;align-items:center;font-size:0.76rem;font-weight:700;}',
       '.bnbc-fp-bar-bg{height:8px;border-radius:999px;background:#1e293b;overflow:hidden;}',
-      'html[data-theme="light"] .bnbc-fp-bar-bg{background:#e2e8f0;}',
+      '',
       '.bnbc-fp-bar-fill{height:100%;border-radius:999px;}',
       '.bnbc-fp-hist-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:#1e293b;border:1px solid #334155;font-size:0.78rem;margin-bottom:5px;}',
-      'html[data-theme="light"] .bnbc-fp-hist-item{background:#f8fafc;border-color:#cbd5e1;}',
+      '',
       '.bnbc-fp-badge-live{background:#dc2626;color:#fff;padding:1px 6px;border-radius:999px;font-size:0.66rem;font-weight:800;}',
       '.bnbc-fp-badge-spar{background:#059669;color:#fff;padding:1px 6px;border-radius:999px;font-size:0.66rem;font-weight:800;}',
       '.bnbc-fp-h2h-row{width:100%;text-align:left;padding:8px 10px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;cursor:pointer;font-size:0.8rem;}',
       '.bnbc-fp-h2h-row.active{border-color:#fbbf24;box-shadow:0 0 0 1px #fbbf24;}',
-      'html[data-theme="light"] .bnbc-fp-h2h-row{background:#f8fafc;color:#0f172a;border-color:#cbd5e1;}',
+      '',
       '.bnbc-fp-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;}',
       '.bnbc-fp-stat{padding:6px;border-radius:8px;background:#1e293b;border:1px solid #334155;text-align:center;font-size:0.72rem;}',
-      'html[data-theme="light"] .bnbc-fp-stat{background:#f8fafc;border-color:#cbd5e1;}',
+      '',
       '.bnbc-fp-clickable{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;}'
     ].join('\n');
     document.head.appendChild(st);

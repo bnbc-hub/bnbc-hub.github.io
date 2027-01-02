@@ -2574,6 +2574,18 @@
     return { ok: true, used: used + 1, remaining: Math.max(0, limit - (used + 1)), dailyLimit: limit, dateKey };
   }
 
+  // v221: Refund 1 reserved daily BB sparring attempt on rejected / cancelled / expired / RPC error
+  function refundDailySparLimitV221(account, dateKey) {
+    if (!account) return { ok: false, reason: "NO_ACCOUNT", used: 0, remaining: 0, dailyLimit: 3 };
+    if (!account.sparDailyCount || typeof account.sparDailyCount !== "object") account.sparDailyCount = {};
+    const dk = dateKey || getBbSparringStatus(Date.now(), 0).dateKey;
+    const limit = BB_SPARRING_CONFIG.DAILY_LIMIT || 3;
+    const cur = Math.max(0, Number(account.sparDailyCount[dk]) || 0);
+    const next = Math.max(0, cur - 1);
+    account.sparDailyCount[dk] = next;
+    return { ok: true, used: next, remaining: Math.max(0, limit - next), dailyLimit: limit, dateKey: dk };
+  }
+
   function canUseForcedSparringV177(account, weekKey, nowMs = Date.now()) {
     if (!account) return { ok: false, reason: "계정 정보가 없습니다." };
     const status = getBbSparringStatus(nowMs, 0);
@@ -2937,7 +2949,7 @@
 
   return {
     applyUpsetDefeatPenaltyV178, applyUnifiedMatchGrowth,
-    FORCED_SPARRING_COST_V177, checkAndConsumeDailySparLimitV177, canUseForcedSparringV177, consumeForcedSparringV177,
+    FORCED_SPARRING_COST_V177, checkAndConsumeDailySparLimitV177, refundDailySparLimitV221, canUseForcedSparringV177, consumeForcedSparringV177,
     PVP_CONFIG, GYMS, GYM_MOVE_COSTS_V140, GYM_ROOMS_V140, SPONSORS_V143, TIER_FALLBACK_SPONSOR_V147, getSponsorDefV143, getFallbackSponsorByTierV147, getAvailableSponsorsForTierV147, accountHasChampionBeltV143, enforceGlobalSponsorEligibilityV143, enforceGymTierSponsorCompatibilityV147, applySponsorPenaltyV143, getFighterOwnedMovesV142, getGymRoomUsageV140, useGymFacilityRoomV140, createLeagueState, ensureFighterPvpFields,
     ensureFighterModeRecords: ensureFighterModeRecordsPvp,
     resolveMatchModeKey, ensureAccountPvpFields,
