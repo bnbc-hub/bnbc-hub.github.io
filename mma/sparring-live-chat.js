@@ -1,9 +1,9 @@
 /**
  * ============================================================================
- * BNBC SPARRING LIVE CHAT v237 (mma/sparring-live-chat.js)
+ * BNBC SPARRING LIVE CHAT v239 (mma/sparring-live-chat.js)
  * ============================================================================
  * 좌(RED 코너 관장) / 우(BLUE 코너 관장) 실시간 코너 채팅 + 양방향 작전 명령 동기화.
- * - 클라이언트 + 서버 이중 욕설 필터 (sanitizeCornerChatV237)
+ * - 클라이언트 + 서버 이중 욕설 필터 (sanitizeCornerChatV239)
  * - SQL 미실행/오프라인 시에도 에러 없이 로컬 반영 + graceful 안내
  * - PIN 원문 노출/저장 0건
  * ============================================================================
@@ -11,7 +11,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v237";
+  var VERSION = "v239";
   var MAX_LEN = 40;
   var PRESETS = ["화이팅!", "가드 올려!", "지금 압박!"];
   var BAD_RE = /(시발|씨발|ㅅㅂ|ㅂㅅ|병신|개새끼|존나|좆|미친놈|니애미|fuck|shit|bitch|asshole|nigger|faggot|retard)/i;
@@ -21,7 +21,10 @@
   var _offlineWarned = {};
   var _pollTimers = {};
 
-  function sanitizeCornerChatV237(raw) {
+  function normCornerNick(v) {
+    return String(v == null ? "" : v).replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLowerCase().replace(/[\s_]+/g, "");
+  }
+  function sanitizeCornerChatV239(raw) {
     var txt = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
     if (!txt) return { ok: false, reason: "EMPTY", error: "메시지를 입력해 주세요." };
     if (txt.length > MAX_LEN) txt = txt.slice(0, MAX_LEN);
@@ -63,7 +66,7 @@
     var payload = (o.payload && typeof o.payload === "object") ? o.payload : {};
 
     if (kind === "chat") {
-      var chk = sanitizeCornerChatV237(payload.text);
+      var chk = sanitizeCornerChatV239(payload.text);
       if (!chk.ok) return Promise.resolve(chk);
       payload = { text: chk.text };
     }
@@ -175,23 +178,23 @@
       var inputHtml = "";
       if (corner === myCorner) {
         var presetBtns = PRESETS.map(function (p) {
-          return '<button type="button" class="mma-btn sm" data-act="sendCornerPresetV237" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" data-text="' + esc(p) + '" style="padding:2px 6px;font-size:0.68rem;">' + esc(p) + '</button>';
+          return '<button type="button" class="mma-btn sm" data-act="sendCornerPresetV239" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" data-text="' + esc(p) + '" style="padding:2px 6px;font-size:0.68rem;">' + esc(p) + '</button>';
         }).join("");
         inputHtml = '<div style="display:flex;gap:4px;margin-top:6px;">'
-          + '<input type="text" maxlength="40" class="bnbc-corner-input-v237" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" placeholder="코너 응원/지시 (최대 40자 · 욕설 금지)" style="flex:1;min-width:0;padding:4px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.74rem;">'
-          + '<button type="button" class="mma-btn sm" data-act="sendCornerChatV237" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" style="padding:4px 10px;font-size:0.73rem;">전송</button>'
+          + '<input type="text" maxlength="40" class="bnbc-corner-input-v239" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" placeholder="코너 응원/지시 (최대 40자 · 욕설 금지)" style="flex:1;min-width:0;padding:4px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.74rem;">'
+          + '<button type="button" class="mma-btn sm" data-act="sendCornerChatV239" data-room-id="' + esc(roomId) + '" data-corner="' + corner + '" style="padding:4px 10px;font-size:0.73rem;">전송</button>'
           + '</div>'
           + '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">' + presetBtns + '</div>';
       }
 
-      return '<div class="bnbc-corner-panel-v237 ' + corner + '" style="flex:1;min-width:220px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.78);border:1px solid ' + accent + ';">'
+      return '<div class="bnbc-corner-panel-v239 ' + corner + '" style="flex:1;min-width:220px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.78);border:1px solid ' + accent + ';">'
         + '<div style="font-size:0.74rem;font-weight:700;color:' + accent + ';margin-bottom:5px;">' + esc(corner.toUpperCase()) + ' · ' + esc(label) + '</div>'
         + '<div style="display:flex;flex-direction:column;gap:4px;min-height:42px;">' + bubbles + '</div>'
         + inputHtml
         + '</div>';
     }
 
-    return '<div class="bnbc-corner-chat-grid-v237" data-room-id="' + esc(roomId) + '" style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;">'
+    return '<div class="bnbc-corner-chat-grid-v239" data-room-id="' + esc(roomId) + '" style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;">'
       + panel("red", redLabel, "#f87171")
       + panel("blue", blueLabel, "#60a5fa")
       + '</div>';
@@ -213,7 +216,8 @@
     VERSION: VERSION,
     MAX_LEN: MAX_LEN,
     PRESETS: PRESETS,
-    sanitizeCornerChatV237: sanitizeCornerChatV237,
+    normCornerNick: normCornerNick,
+    sanitizeCornerChatV239: sanitizeCornerChatV239,
     postEvent: postEvent,
     pollEvents: pollEvents,
     getCornerEvents: getCornerEvents,

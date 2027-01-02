@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * BNBC CORE LAYER v237 (mma/bnbc-core.js)
+ * BNBC CORE LAYER v239 (mma/bnbc-core.js)
  * ============================================================================
  * 단일 표준 레이어:
  *  - normNick(v)   : SQL regexp_replace(lower(trim(...)), '[\s_]+', '', 'g') 1:1 일치
@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "v237";
+  var VERSION = "v239";
   var FALLBACK_URL = "https://qvamlhpubjpzkqccnsor.supabase.co";
   var FALLBACK_ANON_KEY = "sb_publishable_V0XGipKZhQoHxv_Xh78afg_8y742U6l";
 
